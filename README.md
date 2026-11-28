@@ -1,5 +1,5 @@
 # InterWallets
-**Version 1.3.0** · InterWallets · 2026-11-28
+**Version 1.4.0** · InterWallets · 2026-11-28
 
 ---
 
@@ -41,12 +41,14 @@ pnpm build
 ## 4. Documentación del equipo
 
 **[SPEC]**
+- Consultá la [estructura del repositorio](docs/repository-structure.md) para ubicar archivos, carpetas y el diseño de Pencil.
 - Consultá la [guía de agentes y skills](docs/ai/README.md) para preparar Codex y Claude Code.
 - Consultá el [flujo de Git](docs/git-workflow.md) para integrar y promover funcionalidades.
 
 ## 5. Historial de cambios
 
 **[NOTE]**
+- 1.4.0 · Guía de estructura del repositorio y ubicación del diseño en Pencil.
 - 1.3.0 · Guía de desarrollo local para terminales y Docker Compose.
 - 1.2.0 · Configuración de entorno compartida por el arranque en terminales y Compose.
 - 1.1.0 · Arranque mediante terminales y Compose, y comandos de verificación.
