@@ -1,5 +1,5 @@
 # InterWallets
-**Version 1.0.0** · InterWallets · 2026-11-28
+**Version 1.3.0** · InterWallets · 2026-11-28
 
 ---
 
@@ -19,24 +19,24 @@ InterWallets es el monorepo del prototipo académico de integración de billeter
 | `web` | Next.js con App Router y TypeScript |
 | `ms-queries` | Spring Boot con Java 25 y un endpoint de salud local |
 
-## 2. Requisitos
+## 2. Arranque local
 
 **[SPEC]**
-- Node.js 24 y pnpm 10.33.3. La configuración también admite Node.js 26.
-- JDK 25 disponible mediante `JAVA_HOME` o en el `PATH`.
-- Acceso a los registros de dependencias en la primera instalación. El Wrapper descarga la versión de Gradle fijada en el repositorio.
+Consultá la [guía de desarrollo local](docs/local-development.md) para configurar `.env`, iniciar las aplicaciones en terminales separadas o con Docker Compose y verificar el arranque.
 
-## 3. Arranque local
+## 3. Verificación local
 
 **[SPEC]**
-1. Ejecutá `pnpm install --frozen-lockfile` para instalar las versiones del lockfile.
-2. Ejecutá `pnpm exec nx show projects` para comprobar que Nx descubre `web` y `:ms-queries`.
-3. Ejecutá `pnpm build` para compilar el monorepo y `pnpm typecheck` para comprobar los tipos de la web.
-4. Levantá la web con `pnpm exec nx dev web`. El servicio Java se inicia con `./gradlew :ms-queries:bootRun` o `.\gradlew.bat :ms-queries:bootRun` en Windows.
-5. Accedé a la web en `http://localhost:3000` y comprobá la salud del servicio Java en `http://localhost:8081/actuator/health`.
+```text
+pnpm exec nx show projects
+pnpm lint
+pnpm format:check
+pnpm typecheck
+pnpm build
+```
 
-**[NOTE]**
-Nx coordina las tareas en local. pnpm administra los paquetes JavaScript y Gradle construye los proyectos Java. El prefijo `:` identifica la ruta de un módulo en Gradle.
+- `pnpm lint` ejecuta ESLint para Next.js y TypeScript.
+- `pnpm format:check` comprueba el formato de la web. `pnpm format` aplica Prettier.
 
 ## 4. Documentación del equipo
 
@@ -47,4 +47,7 @@ Nx coordina las tareas en local. pnpm administra los paquetes JavaScript y Gradl
 ## 5. Historial de cambios
 
 **[NOTE]**
+- 1.3.0 · Guía de desarrollo local para terminales y Docker Compose.
+- 1.2.0 · Configuración de entorno compartida por el arranque en terminales y Compose.
+- 1.1.0 · Arranque mediante terminales y Compose, y comandos de verificación.
 - 1.0.0 · Reorganización en HADS del arranque local y las guías del equipo.

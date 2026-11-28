@@ -1,0 +1,26 @@
+services:
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      target: runtime
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:3000"
+
+  ms-queries:
+    build:
+      context: .
+      dockerfile: apps/ms-queries/Dockerfile
+      target: runtime
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    ports:
+      - "127.0.0.1:${QUERIES_PORT:-8081}:8081"

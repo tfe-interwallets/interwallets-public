@@ -9,7 +9,12 @@
   },
   "scripts": {
     "build": "nx run-many -t build",
-    "typecheck": "nx run-many -t typecheck"
+    "typecheck": "nx run-many -t typecheck",
+    "lint": "pnpm --filter web run lint",
+    "format": "pnpm --filter web run format",
+    "format:check": "pnpm --filter web run format:check",
+    "dev:web": "nx dev web",
+    "dev:queries": "nx bootRun :ms-queries"
   },
   "devDependencies": {
     "@nx/gradle": "24.1.0",
