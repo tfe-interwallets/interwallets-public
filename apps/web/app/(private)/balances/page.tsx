@@ -1,12 +1,12 @@
 import { ViewTransition } from "react";
-import { PageHeading } from "../_components/page-heading";
+import { BalancesView } from "./_components/balances-view";
 
 export const metadata = { title: "Saldos · Interwallets" };
 
 export default function BalancesPage() {
   return (
     <ViewTransition enter="PageTransition">
-      <PageHeading>Saldos</PageHeading>
+      <BalancesView />
     </ViewTransition>
   );
 }
