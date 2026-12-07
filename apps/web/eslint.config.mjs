@@ -3,4 +3,9 @@ import nextTypeScript from "eslint-config-next/typescript";
 import prettier from "eslint-config-prettier/flat";
 import { defineConfig } from "eslint/config";
 
-export default defineConfig([...nextVitals, ...nextTypeScript, prettier]);
+export default defineConfig([
+  { ignores: ["public/mockServiceWorker.js"] },
+  ...nextVitals,
+  ...nextTypeScript,
+  prettier,
+]);

@@ -1,11 +1,14 @@
-// @ts-check
 import { join } from "node:path";
+import type { NextConfig } from "next";
 
-/** @type {import("next").NextConfig} */
-const nextConfig = {
+const nextConfig: NextConfig = {
   output:
     process.env.NEXT_OUTPUT_MODE === "standalone" ? "standalone" : undefined,
   outputFileTracingRoot: join(import.meta.dirname, "../.."),
+
+  async redirects() {
+    return [{ source: "/", destination: "/login", permanent: false }];
+  },
 };
 
 export default nextConfig;

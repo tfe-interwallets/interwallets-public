@@ -55,6 +55,8 @@ Abrí una terminal para Next.js.
 pnpm dev:web
 ```
 
+Con la web en marcha, podés probar el ingreso y los errores simulados desde el navegador. [Cuentas temporales de Acceso](temporal/access-test-accounts.md) · [Pruebas con Playwright CLI y agentes](ai/playwright-cli.md)
+
 Abrí otra terminal para Spring Boot.
 
 ```text

@@ -1,5 +1,5 @@
 # Catálogo de skills
-**Version 1.5.0** · InterWallets · 2026-12-07
+**Version 1.6.0** · InterWallets · 2026-12-07
 
 ---
 
@@ -50,6 +50,7 @@ Las skills de este catálogo están registradas en [`skills-lock.json`](../../sk
 **[SPEC]**
 | Skill | Para qué sirve | Cuándo usarla |
 | --- | --- | --- |
+| `animate` | Implementar una animación según su propósito, duración y curva, contemplando interrupciones y movimiento reducido. | Al definir cómo cambia una diapositiva del carrusel si la persona avanza otra vez durante la transición. |
 | `animation-vocabulary` | Identificar el nombre de un efecto de movimiento web a partir de una descripción o un ejemplo. | Cuando necesitás nombrar el efecto de entrada de un panel o describir el rebote al llegar al final de un desplazamiento. |
 | `ask-emil` | Recomendar una skill o una secuencia breve de la colección de Emil Kowalski según la etapa y el problema de diseño. | Pedila por nombre cuando no esté claro si conviene explorar variantes, elegir una biblioteca o revisar una interfaz existente. |
 | `better-typography` | Ajustar cómo se presenta el texto mediante la escala tipográfica, el espaciado, los saltos de línea, el truncado y las funciones de la fuente. | Al corregir títulos con saltos de línea incómodos, textos que se cortan o cifras que se desplazan en una tabla cuando cambian de valor. |
@@ -114,6 +115,7 @@ Las skills de este catálogo están registradas en [`skills-lock.json`](../../sk
 ## 9. Historial de cambios
 
 **[NOTE]**
+- 1.6.0 · Incorpora `animate` al flujo de diseño de animaciones.
 - 1.5.0 · Incorpora `svg-design` al catálogo de diseño de interfaces.
 - 1.4.0 · Incorporación de `better-typography`, `impeccable` y `web-typography` en diseño de interfaces y animación.
 - 1.3.0 · Incorporación de `hads` y `grounded-vault` en la sección de documentación y conocimiento.

@@ -1,0 +1,71 @@
+@reference "../../globals.css";
+
+@layer components {
+  .LoginLayout {
+    @apply grid w-full max-w-360 px-6 pt-9.5 pb-5.5;
+    --frame-height: 100svh;
+    min-height: var(--frame-height);
+    grid-template-rows: auto 1fr auto;
+  }
+
+  .LoginLayout-form {
+    @apply row-start-2 mb-10 w-full max-w-110 min-w-0 self-start justify-self-center;
+    margin-top: max(40px, calc(50svh - 307px));
+  }
+
+  .LoginLayout-form > form {
+    @apply flex flex-col gap-7 lg:gap-8;
+  }
+
+  .LoginLayout-form > section {
+    @apply max-[23rem]:-mx-2;
+  }
+
+  .LoginLayout-form:has([data-sonner-toast]) {
+    @apply mb-1.5 md:max-lg:mb-4;
+  }
+
+  @variant max-md {
+    .LoginLayout-form.is-invalid {
+      margin-top: max(28px, calc(50svh - 376px));
+    }
+
+    .LoginLayout-form.is-invalid > form {
+      @apply gap-5.5;
+    }
+  }
+
+  @media (48rem <= width < 64rem) {
+    .LoginLayout {
+      @apply pt-13 pb-8.5;
+      grid-template-rows: max-content 1fr max-content minmax(44px, 0.1743fr);
+      padding-inline: max(32px, calc((100% - 608px) / 2));
+    }
+
+    .LoginLayout-form {
+      margin-top: max(40px, calc(21svh - 84px));
+    }
+  }
+
+  @variant lg {
+    .LoginLayout {
+      @apply gap-x-5 p-6 pl-0;
+      --content-inset: clamp(32px, calc(10vw - 60px), 84px);
+      grid-template-columns: minmax(0, 1fr) minmax(0, calc(50% + 8px));
+      grid-template-rows: auto minmax(min-content, 1fr) auto;
+    }
+
+    .LoginLayout-form {
+      @apply col-start-1;
+      width: calc(100% - 64px);
+      max-width: clamp(392px, calc(15vw + 200px), 416px);
+      margin-top: max(40px, calc(var(--frame-height) / 2 - 263px));
+    }
+  }
+
+  @media (width >= 90rem) {
+    .LoginLayout {
+      --frame-height: min(100svh, 900px);
+    }
+  }
+}

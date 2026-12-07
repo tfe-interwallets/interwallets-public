@@ -14,6 +14,7 @@ Leé los bloques `[SPEC]` y `[BUG]` como referencia. Leé `[NOTE]` si necesitás
 **[SPEC]**
 - Codex usa [AGENTS.md](../../AGENTS.md) como entrada a las reglas del proyecto.
 - Claude Code carga esas mismas reglas a través de [CLAUDE.md](../../CLAUDE.md).
+- Para pedirle al agente que pruebe una pantalla en el navegador, seguí la [guía de Playwright CLI](playwright-cli.md).
 
 ## 2. Restaurar las skills
 
