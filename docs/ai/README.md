@@ -1,5 +1,5 @@
 # Agentes y skills
-**Version 1.0.0** · InterWallets · 2026-11-28
+**Version 1.2.0** · InterWallets · 2026-11-30
 
 ---
 
@@ -32,13 +32,20 @@ npx skills install --frozen-lockfile --agent codex claude-code
 **[NOTE]**
 El comando con solo `--agent claude-code` también restaura `.agents/skills/` y genera los enlaces de Claude Code. Se probaron ambas variantes con Skills CLI 1.9.1. La selección explícita deja documentados los dos agentes que usa el equipo.
 
-## 3. Skills propias
+## 3. Cuándo usar cada skill
+
+**[SPEC]**
+Consultá el [catálogo de skills](skills.md) para elegir una según la tarea y ver un ejemplo de uso en InterWallets.
+
+## 4. Skills propias
 
 **[SPEC]**
 - Guardá cada skill propia en un directorio con su `SKILL.md`.
 - Agregá una excepción como `!/.agents/skills/<nombre>/` debajo de la regla que ignora las skills externas en `.gitignore`.
 
-## 4. Historial de cambios
+## 5. Historial de cambios
 
 **[NOTE]**
+- 1.2.0 · Catálogo separado de la guía de instalación y organizado por tipo de tarea.
+- 1.1.0 · Tabla de skills del proyecto con su utilidad y ejemplos de uso.
 - 1.0.0 · Formato HADS y restauración verificada para Codex y Claude Code.

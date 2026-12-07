@@ -1,5 +1,5 @@
 # Estructura del repositorio
-**Version 1.2.0** · InterWallets · 2026-11-28
+**Version 1.3.0** · InterWallets · 2026-12-06
 
 ---
 
@@ -40,11 +40,12 @@ El [README](../README.md) reúne los comandos y enlaza las guías del equipo.
 ## 3. Diseño en Pencil
 
 **[SPEC]**
-| Carpeta | Contenido |
+| Ubicación | Contenido |
 | --- | --- |
-| `design/views/` | Archivos editables `.pen` de las pantallas y los flujos. Guardá el primer diseño en `design/views/interwallets.pen`. |
-| `design/lib/` | Bibliotecas de componentes reutilizables de Pencil. |
-| `design/assets/` | Imágenes, íconos y otros recursos locales referenciados por el diseño. |
+| `design/interwallets.pen` | Archivo editable de marca, componentes y pantallas de InterWallets. |
+| `design/proto/` | Archivos de prototipos separados del documento principal. |
+| `design/assets/brand/` | Recursos de identidad visual. |
+| `design/assets/illustrations/` | Ilustraciones SVG de la interfaz, con variantes para claro y oscuro. |
 
 Versioná los recursos junto con los archivos de Pencil que los usan y conservá sus rutas relativas. [Archivos de Pencil y Git](https://docs.pencil.dev/core-concepts/pen-files#working-with-git)
 
@@ -56,6 +57,7 @@ Git excluye las variables locales (`.env`), las dependencias (`node_modules/`), 
 ## 5. Historial de cambios
 
 **[NOTE]**
+- 1.3.0 · Ubicación del documento principal y de los recursos de diseño.
 - 1.2.0 · Carpetas para vistas, bibliotecas y recursos de Pencil.
 - 1.1.0 · Mapa simplificado del repositorio, configuración agrupada y ubicación oficial del diseño en Pencil.
 - 1.0.0 · Inventario inicial del repositorio.
