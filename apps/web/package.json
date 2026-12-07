@@ -1,26 +1,39 @@
 {
-  "name": "web",
-  "version": "0.0.0",
-  "private": true,
-  "dependencies": {
-    "next": "16.4.6",
-    "react": "19.3.1",
-    "react-dom": "19.3.1"
-  },
-  "devDependencies": {
-    "@types/node": "^24.0.0",
-    "@types/react": "^19.3.0",
-    "@types/react-dom": "^19.3.0",
-    "eslint": "9.39.5",
-    "eslint-config-next": "16.4.6",
-    "eslint-config-prettier": "10.1.9",
-    "prettier": "3.10.1",
-    "typescript": "5.9.3"
-  },
-  "scripts": {
-    "typecheck": "next typegen && tsc --noEmit",
-    "lint": "eslint .",
-    "format": "prettier --write .",
-    "format:check": "prettier --check ."
-  }
+    "name":  "web",
+    "version":  "0.0.0",
+    "private":  true,
+    "scripts":  {
+                    "dev":  "next dev",
+                    "build":  "next build",
+                    "start":  "next start",
+                    "typecheck":  "next typegen \u0026\u0026 tsc --noEmit",
+                    "lint":  "eslint .",
+                    "test":  "vitest run"
+                },
+    "dependencies":  {
+                         "@emotion/react":  "11.14.0",
+                         "@emotion/styled":  "11.14.1",
+                         "@mui/icons-material":  "9.2.0",
+                         "@mui/material":  "9.2.0",
+                         "next":  "16.4.6",
+                         "react":  "19.3.1",
+                         "react-dom":  "19.3.1",
+                         "react-hook-form":  "7.83.0"
+                     },
+    "devDependencies":  {
+                            "@testing-library/jest-dom":  "8.0.0",
+                            "@testing-library/react":  "16.3.3",
+                            "@testing-library/user-event":  "14.6.14",
+                            "@types/node":  "26.6.11",
+                            "@types/react":  "19.3.3",
+                            "@types/react-dom":  "19.3.0",
+                            "@vitejs/plugin-react":  "6.3.1",
+                            "eslint":  "10.16.0",
+                            "eslint-plugin-react-hooks":  "7.1.1",
+                            "jsdom":  "31.0.1",
+                            "typescript":  "6.0.3",
+                            "typescript-eslint":  "8.74.0",
+                            "vitest":  "5.1.2"
+                        },
+    "type":  "module"
 }
