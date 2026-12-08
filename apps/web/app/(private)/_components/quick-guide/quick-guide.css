@@ -1,0 +1,165 @@
+.driver-popover.quick-guide-popover {
+  width: min(328px, calc(100vw - 48px));
+  min-width: 0;
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  border-radius: 18px;
+  padding: 12px 18px 16px;
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: var(--shadow-floating-panel);
+  font-family: inherit;
+}
+
+.quick-guide-popover .quick-guide-progress-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+}
+
+.quick-guide-popover .driver-popover-progress-text {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.quick-guide-popover .driver-popover-close-btn {
+  position: static;
+  display: grid;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--muted-foreground);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.quick-guide-popover .driver-popover-close-btn:hover,
+.quick-guide-popover
+  .driver-popover-prev-btn:not(.driver-popover-btn-disabled):hover {
+  background: var(--muted);
+}
+
+.quick-guide-popover .driver-popover-title {
+  color: var(--foreground);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 26px;
+  letter-spacing: -0.5px;
+}
+
+.quick-guide-popover .driver-popover-description {
+  margin-top: 6px;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  line-height: 18px;
+}
+
+.quick-guide-popover .driver-popover-footer {
+  display: block;
+  margin-top: 14px;
+}
+
+.quick-guide-popover .driver-popover-navigation-btns {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.quick-guide-popover .driver-popover-footer button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 18px;
+  text-shadow: none;
+  cursor: pointer;
+}
+
+.quick-guide-popover .driver-popover-footer .driver-popover-next-btn {
+  padding-inline: 16px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-weight: 600;
+}
+
+.quick-guide-popover .driver-popover-footer .driver-popover-next-btn:hover {
+  background: color-mix(in oklab, var(--primary) 86%, var(--foreground));
+}
+
+.quick-guide-popover .driver-popover-prev-btn::before,
+.quick-guide-popover .driver-popover-next-btn::after {
+  content: "";
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  background: currentColor;
+  mask: var(--quick-guide-action-icon) center / contain no-repeat;
+}
+
+.quick-guide-popover .driver-popover-prev-btn {
+  --quick-guide-action-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m12 19-7-7 7-7M19 12H5'/%3E%3C/svg%3E");
+}
+
+.quick-guide-popover .driver-popover-next-btn {
+  --quick-guide-action-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14m-7-7 7 7-7 7'/%3E%3C/svg%3E");
+}
+
+.quick-guide-popover[data-guide-final] .driver-popover-next-btn {
+  --quick-guide-action-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+}
+
+.quick-guide-popover .driver-popover-footer .driver-popover-btn-disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.quick-guide-popover button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.quick-guide-popover .driver-popover-arrow-side-left {
+  border-left-color: var(--card);
+}
+
+.quick-guide-popover .driver-popover-arrow-side-right {
+  border-right-color: var(--card);
+}
+
+.quick-guide-popover .driver-popover-arrow-side-top {
+  border-top-color: var(--card);
+}
+
+.quick-guide-popover .driver-popover-arrow-side-bottom {
+  border-bottom-color: var(--card);
+}
+
+@media (width < 48rem) {
+  .driver-popover.quick-guide-popover {
+    width: min(336px, calc(100vw - 48px));
+  }
+}
+
+@media (height < 360px) {
+  .driver-popover.quick-guide-popover {
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+  }
+}

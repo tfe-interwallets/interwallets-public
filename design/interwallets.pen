@@ -55579,7 +55579,7 @@
                   "type": "frame",
                   "id": "j6pbqv",
                   "name": "Muestras de perfil",
-                  "width": 560,
+                  "width": 812,
                   "layout": "vertical",
                   "gap": 12,
                   "children": [
@@ -55651,7 +55651,7 @@
                               "height": 13,
                               "icon": "chevron-down",
                               "library": "lucide",
-                              "fill": "$panel-text-secondary"
+                              "fill": "$text-secondary"
                             }
                           ]
                         },
@@ -55689,7 +55689,7 @@
                           "type": "frame",
                           "id": "v3zemn",
                           "name": "Perfil abierto en escritorio y tablet",
-                          "width": 270,
+                          "width": 264,
                           "layout": "vertical",
                           "gap": 8,
                           "alignItems": "end",
@@ -55712,12 +55712,12 @@
                               "fill": "$selection-surface",
                               "descendants": {
                                 "liKAt": {
-                                  "fill": "$panel-text-primary"
+                                  "fill": "$text-primary"
                                 },
                                 "IMDhn": {
-                                  "name": "Cerrar panel de perfil",
-                                  "icon": "chevron-up",
-                                  "fill": "$selection-text"
+                                  "name": "Indicador del menú de perfil",
+                                  "icon": "chevron-down",
+                                  "fill": "$text-secondary"
                                 }
                               }
                             },
@@ -55780,6 +55780,7 @@
                                           "name": "Nombre de la cuenta",
                                           "fill": "$text-primary",
                                           "content": "Lucía Torres",
+                                          "lineHeight": 1.2857142857142858,
                                           "fontFamily": "Geist",
                                           "fontSize": 14,
                                           "fontWeight": "650"
@@ -55790,6 +55791,7 @@
                                           "name": "Tipo de cuenta",
                                           "fill": "$text-secondary",
                                           "content": "Cuenta de prueba",
+                                          "lineHeight": 1.3333333333333333,
                                           "fontFamily": "Geist",
                                           "fontSize": 12,
                                           "fontWeight": "500"
@@ -55813,10 +55815,10 @@
                                       "context": "Cerrar el menú y abrir la ficha de consulta según el dispositivo. Escritorio Q4Gd3 · Laptop oOa0Y · Tablet b7i2RI · Móvil icgGu",
                                       "width": "fill_container",
                                       "height": 44,
-                                      "cornerRadius": 10,
-                                      "gap": 9,
+                                      "cornerRadius": 16.8,
+                                      "gap": 8,
                                       "padding": [
-                                        0,
+                                        4,
                                         10
                                       ],
                                       "alignItems": "center",
@@ -55829,7 +55831,7 @@
                                           "height": 16,
                                           "icon": "user-round",
                                           "library": "lucide",
-                                          "fill": "$panel-text-primary"
+                                          "fill": "$text-primary"
                                         },
                                         {
                                           "type": "text",
@@ -55837,9 +55839,9 @@
                                           "name": "Etiqueta de Mi perfil",
                                           "fill": "$text-primary",
                                           "content": "Mi perfil",
+                                          "lineHeight": 1.4285714285714286,
                                           "fontFamily": "Geist",
-                                          "fontSize": 13,
-                                          "fontWeight": "500"
+                                          "fontSize": 14
                                         }
                                       ]
                                     },
@@ -55847,13 +55849,13 @@
                                       "type": "frame",
                                       "id": "JRgCl",
                                       "name": "DropdownMenuItem · Guía rápida",
-                                      "context": "Iniciar el tour sobre la navegación principal. Escritorio DTnyj · Laptop DPDs8 · Tablet TGbHA · Móvil BM3Ft",
+                                      "context": "Abrir Guía rápida desde el menú. Alt + Shift + G (Opción + Shift + G en macOS) abre el mismo recorrido desde cualquier pantalla privada, con el menú abierto o cerrado. Escritorio DTnyj · Laptop DPDs8 · Tablet TGbHA · Móvil BM3Ft.",
                                       "width": "fill_container",
                                       "height": 44,
-                                      "cornerRadius": 10,
-                                      "gap": 9,
+                                      "cornerRadius": 16.8,
+                                      "gap": 8,
                                       "padding": [
-                                        0,
+                                        4,
                                         10
                                       ],
                                       "alignItems": "center",
@@ -55866,17 +55868,100 @@
                                           "height": 16,
                                           "icon": "rocket",
                                           "library": "lucide",
-                                          "fill": "$panel-text-primary"
+                                          "fill": "$text-primary"
                                         },
                                         {
                                           "type": "text",
                                           "id": "d5yBl",
                                           "name": "Etiqueta de Guía rápida",
                                           "fill": "$text-primary",
+                                          "textGrowth": "fixed-width",
+                                          "width": "fill_container",
                                           "content": "Guía rápida",
+                                          "lineHeight": 1.4285714285714286,
                                           "fontFamily": "Geist",
-                                          "fontSize": 13,
-                                          "fontWeight": "500"
+                                          "fontSize": 14
+                                        },
+                                        {
+                                          "type": "frame",
+                                          "id": "Vaz11",
+                                          "name": "KbdGroup · Abrir Guía rápida",
+                                          "gap": 4,
+                                          "alignItems": "center",
+                                          "children": [
+                                            {
+                                              "type": "frame",
+                                              "id": "Q7rN1",
+                                              "name": "Kbd · Alt",
+                                              "width": 23,
+                                              "height": 20,
+                                              "fill": "$surface-subtle",
+                                              "cornerRadius": 4,
+                                              "justifyContent": "center",
+                                              "alignItems": "center",
+                                              "children": [
+                                                {
+                                                  "type": "text",
+                                                  "id": "feehX",
+                                                  "name": "Tecla Alt",
+                                                  "fill": "$text-secondary",
+                                                  "content": "Alt",
+                                                  "lineHeight": 1,
+                                                  "fontFamily": "Geist",
+                                                  "fontSize": 11,
+                                                  "fontWeight": "500"
+                                                }
+                                              ]
+                                            },
+                                            {
+                                              "type": "frame",
+                                              "id": "KSj3T",
+                                              "name": "Kbd · Shift",
+                                              "width": 32,
+                                              "height": 20,
+                                              "fill": "$surface-subtle",
+                                              "cornerRadius": 4,
+                                              "justifyContent": "center",
+                                              "alignItems": "center",
+                                              "children": [
+                                                {
+                                                  "type": "text",
+                                                  "id": "m0Ew9F",
+                                                  "name": "Tecla Shift",
+                                                  "fill": "$text-secondary",
+                                                  "content": "Shift",
+                                                  "lineHeight": 1,
+                                                  "fontFamily": "Geist",
+                                                  "fontSize": 11,
+                                                  "fontWeight": "500"
+                                                }
+                                              ]
+                                            },
+                                            {
+                                              "type": "frame",
+                                              "id": "Z9Y1zm",
+                                              "name": "Kbd · G",
+                                              "width": 20,
+                                              "height": 20,
+                                              "fill": "$surface-subtle",
+                                              "cornerRadius": 4,
+                                              "justifyContent": "center",
+                                              "alignItems": "center",
+                                              "children": [
+                                                {
+                                                  "type": "text",
+                                                  "id": "hAnuX",
+                                                  "name": "Tecla G",
+                                                  "fill": "$text-secondary",
+                                                  "content": "G",
+                                                  "lineHeight": 1,
+                                                  "fontFamily": "Geist",
+                                                  "fontSize": 11,
+                                                  "fontWeight": "500"
+                                                }
+                                              ]
+                                            }
+                                          ]
                                         }
                                       ]
                                     }
@@ -55889,10 +55974,10 @@
                                   "width": "fill_container",
                                   "height": 44,
                                   "fill": "#00000000",
-                                  "cornerRadius": 10,
+                                  "cornerRadius": 16.8,
                                   "gap": 8,
                                   "padding": [
-                                    0,
+                                    4,
                                     10
                                   ],
                                   "alignItems": "center",
@@ -55905,7 +55990,7 @@
                                       "height": 16,
                                       "icon": "log-out",
                                       "library": "lucide",
-                                      "fill": "$panel-text-primary"
+                                      "fill": "$text-primary"
                                     },
                                     {
                                       "type": "text",
@@ -55913,9 +55998,9 @@
                                       "name": "Etiqueta de cerrar sesión",
                                       "fill": "$text-primary",
                                       "content": "Cerrar sesión",
+                                      "lineHeight": 1.4285714285714286,
                                       "fontFamily": "Geist",
-                                      "fontSize": 13,
-                                      "fontWeight": "500"
+                                      "fontSize": 14
                                     }
                                   ]
                                 }
@@ -55927,7 +56012,7 @@
                           "type": "frame",
                           "id": "PR3YK",
                           "name": "Perfil abierto en móvil",
-                          "width": 270,
+                          "width": 244,
                           "layout": "vertical",
                           "gap": 8,
                           "alignItems": "end",
@@ -55961,6 +56046,62 @@
                                 },
                                 "JRgCl": {
                                   "context": "Iniciar Guía rápida en móvil · Destino BM3Ft"
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "A1sNXe",
+                          "name": "Menú de perfil con foco de teclado",
+                          "width": 264,
+                          "layout": "vertical",
+                          "gap": 8,
+                          "alignItems": "end",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "K1L3lQ",
+                              "name": "Etiqueta de foco",
+                              "fill": "$text-secondary",
+                              "content": "Foco de teclado · Mac",
+                              "fontFamily": "Geist",
+                              "fontSize": 12,
+                              "fontWeight": "500"
+                            },
+                            {
+                              "id": "oOV62",
+                              "type": "ref",
+                              "ref": "UMATC",
+                              "name": "Perfil abierto",
+                              "fill": "$selection-surface"
+                            },
+                            {
+                              "id": "tIvD5",
+                              "type": "ref",
+                              "ref": "ZbmQj",
+                              "name": "Guía rápida enfocada",
+                              "width": "fill_container",
+                              "descendants": {
+                                "JRgCl": {
+                                  "fill": "$surface-subtle",
+                                  "stroke": "$input-focus-border",
+                                  "strokeWidth": 2,
+                                  "strokeAlignment": "outer"
+                                },
+                                "Q7rN1": {
+                                  "fill": "$surface-neutral"
+                                },
+                                "feehX": {
+                                  "content": "⌥",
+                                  "name": "Tecla Opción"
+                                },
+                                "KSj3T": {
+                                  "fill": "$surface-neutral"
+                                },
+                                "Z9Y1zm": {
+                                  "fill": "$surface-neutral"
                                 }
                               }
                             }
@@ -65926,7 +66067,6 @@
                 "blur": 22
               },
               "layout": "vertical",
-              "gap": 10,
               "padding": [
                 12,
                 18,
@@ -66021,7 +66161,7 @@
                   "width": "fill_container",
                   "gap": 6,
                   "padding": [
-                    4,
+                    14,
                     0,
                     0,
                     0
@@ -66042,6 +66182,16 @@
                       "justifyContent": "center",
                       "alignItems": "center",
                       "children": [
+                        {
+                          "type": "icon",
+                          "id": "xlbgK",
+                          "name": "Retroceder",
+                          "width": 16,
+                          "height": 16,
+                          "icon": "arrow-left",
+                          "library": "lucide",
+                          "fill": "$text-secondary"
+                        },
                         {
                           "type": "text",
                           "id": "p8mGe",
@@ -451692,7 +451842,7 @@
                       "context": "Menú de perfil abierto"
                     },
                     "Ftd2o/liKAt": {
-                      "fill": "$panel-text-primary"
+                      "fill": "$text-primary"
                     }
                   }
                 },
@@ -452385,11 +452535,20 @@
               "y": 95,
               "descendants": {
                 "JRgCl": {
-                  "fill": "$color-maiz-suave",
-                  "context": "Iniciar el recorrido · Destino DTnyj"
+                  "fill": "$surface-subtle",
+                  "context": "Hover sobre Guía rápida. Clic o Alt + Shift + G para iniciar el recorrido · Destino DTnyj"
                 },
                 "d5yBl": {
-                  "fill": "$panel-text-primary"
+                  "fill": "$text-primary"
+                },
+                "Q7rN1": {
+                  "fill": "$surface-neutral"
+                },
+                "KSj3T": {
+                  "fill": "$surface-neutral"
+                },
+                "Z9Y1zm": {
+                  "fill": "$surface-neutral"
                 }
               }
             }
@@ -453154,8 +453313,9 @@
                   "content": "Desde acá podés ir a Billeteras, Saldos, Movimientos y Transferencias."
                 },
                 "YKo8w": {
-                  "enabled": false,
-                  "context": "Primer paso"
+                  "enabled": true,
+                  "context": "Primer paso · Atrás deshabilitado",
+                  "opacity": 0.55
                 },
                 "DtFUF": {
                   "context": "Mostrar el paso siguiente al cargar su objetivo FIzSE"
@@ -457925,7 +458085,7 @@
               "name": "Paso de Guía rápida",
               "layoutPosition": "absolute",
               "x": 687,
-              "y": 64.5,
+              "y": 69.5,
               "width": 328,
               "context": "Driver.js · side left. Mantener visible el detalle de la operación.",
               "descendants": {
@@ -457952,7 +458112,10 @@
                   "content": "Finalizar"
                 },
                 "WJHlf": {
-                  "icon": "check"
+                  "icon": "check",
+                  "name": "Confirmar finalización",
+                  "width": 16,
+                  "height": 16
                 }
               }
             },
@@ -458019,7 +458182,7 @@
                       "context": "Menú de perfil abierto"
                     },
                     "Ftd2o/liKAt": {
-                      "fill": "$panel-text-primary"
+                      "fill": "$text-primary"
                     }
                   }
                 },
@@ -458712,11 +458875,20 @@
               "y": 91,
               "descendants": {
                 "JRgCl": {
-                  "fill": "$color-maiz-suave",
-                  "context": "Iniciar el recorrido · Destino DPDs8"
+                  "fill": "$surface-subtle",
+                  "context": "Hover sobre Guía rápida. Clic o Alt + Shift + G para iniciar el recorrido · Destino DPDs8"
                 },
                 "d5yBl": {
-                  "fill": "$panel-text-primary"
+                  "fill": "$text-primary"
+                },
+                "Q7rN1": {
+                  "fill": "$surface-neutral"
+                },
+                "KSj3T": {
+                  "fill": "$surface-neutral"
+                },
+                "Z9Y1zm": {
+                  "fill": "$surface-neutral"
                 }
               }
             }
@@ -459481,8 +459653,9 @@
                   "content": "Desde acá podés ir a Billeteras, Saldos, Movimientos y Transferencias."
                 },
                 "YKo8w": {
-                  "enabled": false,
-                  "context": "Primer paso"
+                  "enabled": true,
+                  "context": "Primer paso · Atrás deshabilitado",
+                  "opacity": 0.55
                 },
                 "DtFUF": {
                   "context": "Mostrar el paso siguiente al cargar su objetivo wqRn6"
@@ -460228,7 +460401,7 @@
               "name": "Paso de Guía rápida",
               "layoutPosition": "absolute",
               "x": 627.5,
-              "y": 287,
+              "y": 297,
               "width": 328,
               "context": "Driver.js · side top · alinear al elemento destacado. Avanzar en modo demostración.",
               "descendants": {
@@ -464252,7 +464425,7 @@
               "name": "Paso de Guía rápida",
               "layoutPosition": "absolute",
               "x": 527,
-              "y": 64.5,
+              "y": 69.5,
               "width": 328,
               "context": "Driver.js · side left. Mantener visible el detalle de la operación.",
               "descendants": {
@@ -464279,7 +464452,10 @@
                   "content": "Finalizar"
                 },
                 "WJHlf": {
-                  "icon": "check"
+                  "icon": "check",
+                  "name": "Confirmar finalización",
+                  "width": 16,
+                  "height": 16
                 }
               }
             },
@@ -464346,7 +464522,7 @@
                       "context": "Menú de perfil abierto"
                     },
                     "R1fBG7/liKAt": {
-                      "fill": "$panel-text-primary"
+                      "fill": "$text-primary"
                     }
                   }
                 },
@@ -465031,11 +465207,20 @@
               "y": 84,
               "descendants": {
                 "JRgCl": {
-                  "fill": "$color-maiz-suave",
-                  "context": "Iniciar el recorrido · Destino TGbHA"
+                  "fill": "$surface-subtle",
+                  "context": "Hover sobre Guía rápida. Clic o Alt + Shift + G para iniciar el recorrido · Destino TGbHA"
                 },
                 "d5yBl": {
-                  "fill": "$panel-text-primary"
+                  "fill": "$text-primary"
+                },
+                "Q7rN1": {
+                  "fill": "$surface-neutral"
+                },
+                "KSj3T": {
+                  "fill": "$surface-neutral"
+                },
+                "Z9Y1zm": {
+                  "fill": "$surface-neutral"
                 }
               }
             }
@@ -465792,8 +465977,9 @@
                   "content": "Desde acá podés ir a Billeteras, Saldos, Movimientos y Transferencias."
                 },
                 "YKo8w": {
-                  "enabled": false,
-                  "context": "Primer paso"
+                  "enabled": true,
+                  "context": "Primer paso · Atrás deshabilitado",
+                  "opacity": 0.55
                 },
                 "DtFUF": {
                   "context": "Mostrar el paso siguiente al cargar su objetivo HkCHa"
@@ -470555,7 +470741,7 @@
               "name": "Paso de Guía rápida",
               "layoutPosition": "absolute",
               "x": 71,
-              "y": 64.5,
+              "y": 69.5,
               "width": 328,
               "context": "Driver.js · side left. Mantener visible el detalle de la operación.",
               "descendants": {
@@ -470582,7 +470768,10 @@
                   "content": "Finalizar"
                 },
                 "WJHlf": {
-                  "icon": "check"
+                  "icon": "check",
+                  "name": "Confirmar finalización",
+                  "width": 16,
+                  "height": 16
                 }
               }
             },
@@ -471335,11 +471524,20 @@
               "y": 76,
               "descendants": {
                 "JRgCl": {
-                  "fill": "$color-maiz-suave",
-                  "context": "Iniciar el recorrido · Destino BM3Ft"
+                  "fill": "$surface-subtle",
+                  "context": "Hover sobre Guía rápida. Clic o Alt + Shift + G para iniciar el recorrido · Destino BM3Ft"
                 },
                 "d5yBl": {
-                  "fill": "$panel-text-primary"
+                  "fill": "$text-primary"
+                },
+                "Q7rN1": {
+                  "fill": "$surface-neutral"
+                },
+                "KSj3T": {
+                  "fill": "$surface-neutral"
+                },
+                "Z9Y1zm": {
+                  "fill": "$surface-neutral"
                 }
               }
             }
@@ -472100,8 +472298,9 @@
                   "content": "Desde acá podés ir a Billeteras, Saldos, Movimientos y Transferencias."
                 },
                 "YKo8w": {
-                  "enabled": false,
-                  "context": "Primer paso"
+                  "enabled": true,
+                  "context": "Primer paso · Atrás deshabilitado",
+                  "opacity": 0.55
                 },
                 "DtFUF": {
                   "context": "Mostrar el paso siguiente al cargar su objetivo ZmRGA"
@@ -472887,7 +473086,7 @@
               "name": "Paso de Guía rápida",
               "layoutPosition": "absolute",
               "x": 38,
-              "y": 535,
+              "y": 545,
               "width": 336,
               "context": "Driver.js · side top · alinear al elemento destacado. Avanzar en modo demostración.",
               "descendants": {
@@ -475132,7 +475331,7 @@
               "name": "Paso de Guía rápida",
               "layoutPosition": "absolute",
               "x": 27,
-              "y": 183,
+              "y": 193,
               "width": 336,
               "context": "Driver.js · side top. Lectura del estado sin cubrir la acción Consultar estado.",
               "descendants": {
@@ -475159,7 +475358,10 @@
                   "content": "Finalizar"
                 },
                 "WJHlf": {
-                  "icon": "check"
+                  "icon": "check",
+                  "name": "Confirmar finalización",
+                  "width": 16,
+                  "height": 16
                 }
               }
             },

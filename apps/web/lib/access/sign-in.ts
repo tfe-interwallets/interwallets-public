@@ -1,3 +1,4 @@
+import { queueQuickGuideOnFirstSignIn } from "./quick-guide-preference";
 import {
   demoSessionCookie,
   demoSessionEndpoint,
@@ -31,9 +32,11 @@ export async function signIn(credentials: Credentials): Promise<SignInResult> {
     const secure = location.protocol === "https:" ? "; Secure" : "";
     document.cookie = `${session}; Path=/; SameSite=Lax${secure}`;
 
-    return document.cookie.split("; ").includes(session)
-      ? { status: "success" }
-      : { status: "unavailable" };
+    if (!document.cookie.split("; ").includes(session)) {
+      return { status: "unavailable" };
+    }
+    queueQuickGuideOnFirstSignIn();
+    return { status: "success" };
   } catch {
     return { status: "unavailable" };
   }

@@ -65,17 +65,21 @@ export function WalletsView({
   scenario,
   expanded,
   failure,
+  example,
 }: {
   scenario: WalletScenario;
   expanded: boolean;
   failure?: WalletOperation;
+  example?: WalletSnapshot;
 }) {
   const compact = useSyncExternalStore(
     subscribeToViewport,
     () => window.matchMedia(compactMedia).matches,
     () => false,
   );
-  const [snapshot, setSnapshot] = useState<WalletSnapshot | null>(null);
+  const [snapshot, setSnapshot] = useState<WalletSnapshot | null>(
+    example ?? null,
+  );
   const [queryFailed, setQueryFailed] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -90,6 +94,7 @@ export function WalletsView({
   const pendingToast = useRef<string | number>(null);
 
   useEffect(() => {
+    if (example) return;
     const controller = new AbortController();
     void requestWallets({
       scenario,
@@ -109,7 +114,7 @@ export function WalletsView({
         setSyncing(false);
       });
     return () => controller.abort();
-  }, [attempt, expanded, scenario]);
+  }, [attempt, example, expanded, scenario]);
 
   useEffect(
     () => () => {
@@ -202,6 +207,7 @@ export function WalletsView({
   const linkButton = (
     <Button
       type="button"
+      data-guide-target="link"
       aria-haspopup="dialog"
       className="h-11 cursor-pointer gap-1.5 rounded-full border-0 px-3.5 text-[13px]/[17px] font-semibold md:text-sm/4.5"
       onClick={(event) => show({ kind: "choose" }, event.currentTarget)}
@@ -345,40 +351,42 @@ export function WalletsView({
           trigger.current?.isConnected ? trigger.current : heading.current
         }
       />
-      <Toaster
-        richColors
-        position={compact ? "top-right" : "bottom-right"}
-        className="min-[601px]:w-90!"
-        offset={24}
-        mobileOffset={16}
-        closeButton
-        containerAriaLabel="Avisos de Billeteras"
-        icons={{
-          loading: (
-            <LoaderCircle
-              aria-hidden="true"
-              className="size-5 animate-spin motion-reduce:animate-none"
-            />
-          ),
-          success: <Check aria-hidden="true" className="size-4" />,
-          error: <X aria-hidden="true" className="size-4" />,
-          close: <X aria-hidden="true" className="size-4" />,
-        }}
-        toastOptions={{
-          unstyled: true,
-          closeButtonAriaLabel: "Cerrar aviso",
-          classNames: {
-            toast:
-              "group/toast flex min-h-20 w-full items-center gap-2.5 rounded-[12px] bg-muted px-3 py-2.5 font-sans text-[#33312b] shadow-floating-panel data-[type=error]:bg-destructive-surface data-[type=error]:text-error-text data-[type=success]:bg-success data-[type=success]:text-success-foreground",
-            icon: "relative grid size-8 shrink-0 place-items-center rounded-full bg-[#33312b] text-white group-data-[type=error]/toast:bg-destructive group-data-[type=success]/toast:bg-success-foreground",
-            content: "flex min-w-0 flex-1 flex-col gap-1",
-            title: "text-base/5 font-semibold",
-            description: "text-sm/5",
-            closeButton:
-              "order-last grid size-11 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-ring",
-          },
-        }}
-      />
+      {!example && (
+        <Toaster
+          richColors
+          position={compact ? "top-right" : "bottom-right"}
+          className="min-[601px]:w-90!"
+          offset={24}
+          mobileOffset={16}
+          closeButton
+          containerAriaLabel="Avisos de Billeteras"
+          icons={{
+            loading: (
+              <LoaderCircle
+                aria-hidden="true"
+                className="size-5 animate-spin motion-reduce:animate-none"
+              />
+            ),
+            success: <Check aria-hidden="true" className="size-4" />,
+            error: <X aria-hidden="true" className="size-4" />,
+            close: <X aria-hidden="true" className="size-4" />,
+          }}
+          toastOptions={{
+            unstyled: true,
+            closeButtonAriaLabel: "Cerrar aviso",
+            classNames: {
+              toast:
+                "group/toast flex min-h-20 w-full items-center gap-2.5 rounded-[12px] bg-muted px-3 py-2.5 font-sans text-[#33312b] shadow-floating-panel data-[type=error]:bg-destructive-surface data-[type=error]:text-error-text data-[type=success]:bg-success data-[type=success]:text-success-foreground",
+              icon: "relative grid size-8 shrink-0 place-items-center rounded-full bg-[#33312b] text-white group-data-[type=error]/toast:bg-destructive group-data-[type=success]/toast:bg-success-foreground",
+              content: "flex min-w-0 flex-1 flex-col gap-1",
+              title: "text-base/5 font-semibold",
+              description: "text-sm/5",
+              closeButton:
+                "order-last grid size-11 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-ring",
+            },
+          }}
+        />
+      )}
     </div>
   );
 }

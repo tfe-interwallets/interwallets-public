@@ -46,6 +46,7 @@ export function WalletDialog({
   onChange,
   onConfirm,
   finalFocus,
+  preview = false,
 }: {
   compact: boolean;
   panel: WalletPanel;
@@ -56,18 +57,23 @@ export function WalletDialog({
   onChange: (panel: WalletPanel) => void;
   onConfirm: (operation: WalletOperation, provider: WalletProvider) => void;
   finalFocus: () => HTMLElement | null;
+  preview?: boolean;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
-  const Title = compact ? DrawerTitle : DialogTitle;
-  const Description = compact ? DrawerDescription : DialogDescription;
+  const Title = preview ? "h2" : compact ? DrawerTitle : DialogTitle;
+  const Description = preview
+    ? "p"
+    : compact
+      ? DrawerDescription
+      : DialogDescription;
   const chooser = panel.kind === "choose";
   const options = panel.kind === "options";
   const revoking = panel.kind === "revoke";
   const provider = chooser ? undefined : panel.provider;
 
   useEffect(() => {
-    if (open) heading.current?.focus({ preventScroll: true });
-  }, [open, panel]);
+    if (open && !preview) heading.current?.focus({ preventScroll: true });
+  }, [open, panel, preview]);
 
   function changeOpen(next: boolean) {
     if (!next && !busy) onClose();
@@ -237,6 +243,7 @@ export function WalletDialog({
           <Button
             type="button"
             disabled={busy}
+            data-guide-target={revoking ? undefined : "consent"}
             variant={revoking ? "ghost" : "default"}
             className={`${action} ${revoking ? "bg-destructive text-destructive-foreground hover:bg-destructive/90 hover:text-destructive-foreground" : "px-3.5"} font-semibold`}
             onClick={() => onConfirm(panel.kind, panel.provider)}
@@ -252,6 +259,16 @@ export function WalletDialog({
       </div>
     </div>
   );
+
+  if (preview)
+    return (
+      <div className="pointer-events-none absolute inset-0 bg-[#15151548]">
+        <div className="absolute inset-x-0 bottom-0 flex max-h-[90%] flex-col gap-3 rounded-t-[24px] bg-card pt-2 md:inset-auto md:top-1/2 md:left-1/2 md:w-[min(29rem,calc(100%-2rem))] md:-translate-x-1/2 md:-translate-y-1/2 md:gap-0 md:rounded-[20px] md:pt-6">
+          <span className="mx-auto h-1 w-[38px] rounded-full bg-input md:hidden" />
+          {contents}
+        </div>
+      </div>
+    );
 
   return compact ? (
     <Drawer open={open} onOpenChange={changeOpen} showSwipeHandle>

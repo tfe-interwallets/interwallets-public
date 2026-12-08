@@ -20,6 +20,7 @@ export default async function PrivateLayout({
 
   return (
     <div
+      id="private-shell"
       className={cn(
         "mx-auto flex min-h-svh w-[calc(100%-2rem)] max-w-296 flex-col py-4",
         "md:w-[calc(100%-4rem)] md:pt-6 lg:w-7/8 min-[90rem]:pt-7",

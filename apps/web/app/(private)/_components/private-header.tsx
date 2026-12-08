@@ -2,12 +2,14 @@ import Image from "next/image";
 import { cn } from "@/lib/utils";
 import { PrimaryNavigation } from "./primary-navigation";
 import { NotificationMenu } from "./notification-menu";
-import { ProfileMenu } from "./profile-menu";
+import { ProfileMenu, ProfilePreview } from "./profile-menu";
 
 export function PrivateHeader({
   notificationRead,
+  examplePath,
 }: {
   notificationRead: boolean;
+  examplePath?: string;
 }) {
   return (
     <header
@@ -24,10 +26,10 @@ export function PrivateHeader({
         height={32}
         className="ms-0.5 h-auto w-31.75 md:w-37.5 lg:ms-0"
       />
-      <PrimaryNavigation />
+      <PrimaryNavigation examplePath={examplePath} />
       <div className="col-start-2 row-start-1 me-0.5 flex h-12 items-center gap-1 md:gap-1.75 lg:me-0">
         <NotificationMenu initiallyRead={notificationRead} />
-        <ProfileMenu />
+        {examplePath ? <ProfilePreview /> : <ProfileMenu />}
       </div>
     </header>
   );

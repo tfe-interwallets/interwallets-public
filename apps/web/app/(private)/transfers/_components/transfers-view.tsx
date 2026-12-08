@@ -86,15 +86,19 @@ export function TransfersView({
   initialTab,
   outcome,
   verification,
+  example,
 }: {
   scenario: TransferScenario;
   initialTab: Tab;
   outcome: OwnTransfer["status"];
   verification: OwnTransfer["status"];
+  example?: TransferSnapshot;
 }) {
   const compact = useCompactMovements();
   const [tab, setTab] = useState<Tab>(initialTab);
-  const [snapshot, setSnapshot] = useState<TransferSnapshot | null>(null);
+  const [snapshot, setSnapshot] = useState<TransferSnapshot | null>(
+    example ?? null,
+  );
   const [loadFailed, setLoadFailed] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [origin, setOrigin] = useState<MovementAccountId>();
@@ -120,6 +124,7 @@ export function TransfersView({
   const active = snapshot?.history.find(({ id }) => id === activeId);
 
   useEffect(() => {
+    if (example) return;
     const controller = new AbortController();
     void getTransfers(scenario, controller.signal).then(
       (data) => {
@@ -130,7 +135,7 @@ export function TransfersView({
       },
     );
     return () => controller.abort();
-  }, [scenario, loadAttempt]);
+  }, [example, scenario, loadAttempt]);
 
   useEffect(
     () => () => {
@@ -397,41 +402,43 @@ export function TransfersView({
           }}
         />
       )}
-      <Toaster
-        richColors
-        closeButton
-        position={compact ? "top-right" : "bottom-right"}
-        offset={24}
-        mobileOffset={16}
-        containerAriaLabel="Avisos de Transferencias"
-        className="TransfersToasts"
-        icons={{
-          loading: (
-            <LoaderCircle
-              aria-hidden="true"
-              className="size-5 motion-safe:animate-spin"
-            />
-          ),
-          success: <Check aria-hidden="true" className="size-5" />,
-          warning: <Clock3 aria-hidden="true" className="size-5" />,
-          error: <OctagonX aria-hidden="true" className="size-5" />,
-          close: <X aria-hidden="true" className="size-4" />,
-        }}
-        toastOptions={{
-          unstyled: true,
-          closeButtonAriaLabel: "Cerrar aviso",
-          classNames: {
-            toast:
-              "group/toast flex min-h-20 w-full items-center gap-2.5 rounded-xl bg-muted px-3 py-2.5 text-foreground shadow-floating-panel data-[type=error]:bg-destructive-surface data-[type=error]:text-error-text data-[type=success]:bg-success data-[type=success]:text-success-foreground data-[type=warning]:bg-warning data-[type=warning]:text-warning-foreground",
-            icon: "relative grid size-8 shrink-0 place-items-center rounded-full bg-[#33312b] text-white group-data-[type=error]/toast:bg-destructive group-data-[type=success]/toast:bg-success-foreground group-data-[type=warning]/toast:bg-[#805a14]",
-            content: "flex min-w-0 flex-1 flex-col gap-1",
-            title: "text-base/5 font-semibold",
-            description: "text-sm/5",
-            closeButton:
-              "order-last grid size-11 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-ring",
-          },
-        }}
-      />
+      {!example && (
+        <Toaster
+          richColors
+          closeButton
+          position={compact ? "top-right" : "bottom-right"}
+          offset={24}
+          mobileOffset={16}
+          containerAriaLabel="Avisos de Transferencias"
+          className="TransfersToasts"
+          icons={{
+            loading: (
+              <LoaderCircle
+                aria-hidden="true"
+                className="size-5 motion-safe:animate-spin"
+              />
+            ),
+            success: <Check aria-hidden="true" className="size-5" />,
+            warning: <Clock3 aria-hidden="true" className="size-5" />,
+            error: <OctagonX aria-hidden="true" className="size-5" />,
+            close: <X aria-hidden="true" className="size-4" />,
+          }}
+          toastOptions={{
+            unstyled: true,
+            closeButtonAriaLabel: "Cerrar aviso",
+            classNames: {
+              toast:
+                "group/toast flex min-h-20 w-full items-center gap-2.5 rounded-xl bg-muted px-3 py-2.5 text-foreground shadow-floating-panel data-[type=error]:bg-destructive-surface data-[type=error]:text-error-text data-[type=success]:bg-success data-[type=success]:text-success-foreground data-[type=warning]:bg-warning data-[type=warning]:text-warning-foreground",
+              icon: "relative grid size-8 shrink-0 place-items-center rounded-full bg-[#33312b] text-white group-data-[type=error]/toast:bg-destructive group-data-[type=success]/toast:bg-success-foreground group-data-[type=warning]/toast:bg-[#805a14]",
+              content: "flex min-w-0 flex-1 flex-col gap-1",
+              title: "text-base/5 font-semibold",
+              description: "text-sm/5",
+              closeButton:
+                "order-last grid size-11 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-ring",
+            },
+          }}
+        />
+      )}
     </>
   );
 }

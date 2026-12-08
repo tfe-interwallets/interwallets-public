@@ -62,3 +62,53 @@ export type MovementHistory = {
   scopedMovements?: Movement[];
   unavailableWallets?: MovementWalletId[];
 };
+
+export const exampleMovements: Movement[] = [
+  {
+    id: "IW-261201-0044",
+    title: "Transferencia recibida",
+    kind: "received",
+    account: "sauce-main",
+    occurredAt: "2026-12-01T18:42:00-03:00",
+    status: "completed",
+    cents: 2_850_000,
+  },
+  {
+    id: "IW-261201-0043",
+    title: "Pago de internet",
+    kind: "service",
+    account: "junco-main",
+    occurredAt: "2026-12-01T16:20:00-03:00",
+    status: "completed",
+    cents: -1_485_000,
+  },
+  {
+    id: "IW-261201-0042",
+    title: "Envío a Junco",
+    kind: "transfer",
+    account: "sauce-main",
+    destination: "junco-main",
+    occurredAt: "2026-12-01T12:08:00-03:00",
+    status: "pending",
+    cents: -1_250_000,
+  },
+  {
+    id: "IW-261130-0041",
+    title: "Envío a Sauce",
+    kind: "transfer",
+    account: "ceibo-main",
+    destination: "sauce-main",
+    occurredAt: "2026-11-30T20:14:00-03:00",
+    status: "rejected",
+    cents: -800_000,
+  },
+  {
+    id: "IW-261130-0040",
+    title: "Ingreso a billetera",
+    kind: "credit",
+    account: "ceibo-main",
+    occurredAt: "2026-11-30T10:35:00-03:00",
+    status: "completed",
+    cents: 3_420_000,
+  },
+];

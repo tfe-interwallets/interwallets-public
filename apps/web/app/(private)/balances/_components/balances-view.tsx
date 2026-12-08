@@ -21,11 +21,15 @@ type BalanceState =
   | { status: "refreshing"; snapshot: BalanceSnapshot }
   | { status: "failed"; snapshot: BalanceSnapshot | null };
 
-export function BalancesView() {
-  const [state, setState] = useState<BalanceState>({
-    status: "loading",
-    snapshot: null,
-  });
+export function BalancesView({ example }: { example?: BalanceSnapshot }) {
+  const [state, setState] = useState<BalanceState>(
+    example
+      ? { status: "ready", snapshot: example, ceiboRecovered: true }
+      : {
+          status: "loading",
+          snapshot: null,
+        },
+  );
   const pending = useRef<AbortController | null>(null);
 
   const load = useCallback((snapshot: BalanceSnapshot | null) => {
@@ -66,12 +70,13 @@ export function BalancesView() {
   }
 
   useEffect(() => {
+    if (example) return;
     load(null);
     return () => {
       pending.current?.abort();
       pending.current = null;
     };
-  }, [load]);
+  }, [example, load]);
 
   const { snapshot } = state;
   const loading = state.status === "loading";

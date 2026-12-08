@@ -38,6 +38,7 @@ export function BalanceSummary({
 
   return (
     <Card
+      data-guide-target="balances"
       className={cn(
         "min-w-0 gap-2.5 rounded-[18px] px-4 pt-4.5 pb-4 ring-0",
         "md:gap-3.5 md:px-6 md:pt-6.5 md:pb-6 lg:min-h-83 min-[90rem]:min-h-87.5 min-[90rem]:px-7 min-[90rem]:pt-7.5 min-[90rem]:pb-7",

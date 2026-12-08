@@ -12,12 +12,14 @@ const destinations = [
   { href: "/transfers", label: "Transferencias", icon: ArrowLeftRight },
 ] as const;
 
-export function PrimaryNavigation() {
-  const pathname = usePathname();
+export function PrimaryNavigation({ examplePath }: { examplePath?: string }) {
+  const currentPath = usePathname();
+  const pathname = examplePath ?? currentPath;
 
   return (
     <nav
       aria-label="Navegación principal"
+      data-guide-target="navigation"
       className="col-span-2 row-start-2 md:justify-self-center"
     >
       <ul className="flex items-center justify-between gap-1 md:gap-2">

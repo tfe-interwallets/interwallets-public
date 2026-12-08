@@ -60,11 +60,13 @@ function historySummary(
 export function MovementsView({
   initialFilters,
   scenario,
+  example,
 }: {
   initialFilters: MovementFilters;
   scenario: MovementScenario;
+  example?: MovementHistory;
 }) {
-  const [history, setHistory] = useState<MovementHistory>();
+  const [history, setHistory] = useState(example);
   const [failed, setFailed] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -82,6 +84,7 @@ export function MovementsView({
   const historyHeading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
+    if (example) return;
     const controller = new AbortController();
     getMovements(controller.signal, scenario, attempt > 0).then(
       (snapshot) => {
@@ -97,7 +100,7 @@ export function MovementsView({
       },
     );
     return () => controller.abort();
-  }, [attempt, scenario]);
+  }, [attempt, example, scenario]);
 
   const loading = !history && !failed;
   const searching = Boolean(query.trim());

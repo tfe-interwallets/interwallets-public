@@ -37,12 +37,14 @@ export function MovementDetail({
   onOpenChange,
   finalFocus,
   ownTransfer,
+  preview = false,
 }: {
   movement: Movement;
   showAccount: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   finalFocus: () => HTMLElement | null;
+  preview?: boolean;
   ownTransfer?: {
     note: string;
     checking: boolean;
@@ -51,8 +53,12 @@ export function MovementDetail({
 }) {
   const compact = useCompactMovements();
   const heading = useRef<HTMLHeadingElement>(null);
-  const Title = compact ? DrawerTitle : SheetTitle;
-  const Description = compact ? DrawerDescription : SheetDescription;
+  const Title = preview ? "h2" : compact ? DrawerTitle : SheetTitle;
+  const Description = preview
+    ? "p"
+    : compact
+      ? DrawerDescription
+      : SheetDescription;
   const Close = compact ? DrawerClose : SheetClose;
   const time = new Date(movement.occurredAt);
   const origin = movementAccount(movement.account);
@@ -84,25 +90,35 @@ export function MovementDetail({
           >
             {movement.title}
           </Title>
-          <Close
-            aria-label="Cerrar detalle"
-            render={
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="size-11 shrink-0 cursor-pointer rounded-full text-muted-foreground"
-              />
-            }
-          >
-            <X aria-hidden="true" className="size-4" />
-          </Close>
+          {preview ? (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-11 shrink-0 rounded-full text-muted-foreground"
+            >
+              <X aria-hidden="true" className="size-4" />
+            </Button>
+          ) : (
+            <Close
+              aria-label="Cerrar detalle"
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-11 shrink-0 cursor-pointer rounded-full text-muted-foreground"
+                />
+              }
+            >
+              <X aria-hidden="true" className="size-4" />
+            </Close>
+          )}
         </div>
         <Description className="text-sm/4.5 font-medium">
           {description}
         </Description>
       </header>
-      <div className="flex flex-col gap-[7px]">
+      <div data-guide-target="status" className="flex flex-col gap-[7px]">
         <div className="flex min-h-6.5 flex-wrap items-center justify-between gap-2 text-[0.8125rem]/[17px] font-medium text-muted-foreground">
           <span>Importe en ARS</span>
           <MovementStatus
@@ -201,6 +217,16 @@ export function MovementDetail({
       )}
     </div>
   );
+
+  if (preview)
+    return (
+      <div className="pointer-events-none absolute inset-0 bg-[#15151548]">
+        <div className="absolute inset-x-0 bottom-0 flex max-h-[90%] flex-col gap-3.5 rounded-t-[17px] bg-card pt-2 md:inset-y-0 md:right-0 md:left-auto md:max-h-none md:w-[min(100%,23.5rem)] md:rounded-none md:pt-6.5 lg:w-108">
+          <span className="mx-auto h-1 w-[38px] rounded-full bg-input md:hidden" />
+          {content}
+        </div>
+      </div>
+    );
 
   if (compact)
     return (

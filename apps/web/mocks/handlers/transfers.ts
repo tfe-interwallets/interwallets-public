@@ -3,6 +3,7 @@ import { delay } from "msw/utils/delay";
 import { walletBalances } from "@/lib/wallets/demo-wallets";
 import {
   demoTransfersEndpoint,
+  exampleTransferHistory,
   nextTransferRecord,
   ownTransfer,
   transferAccounts,
@@ -11,66 +12,6 @@ import {
   type TransferDraft,
   type TransferSnapshot,
 } from "@/lib/transfers/demo-transfers";
-
-function seed(
-  id: string,
-  when: string,
-  account: TransferDraft["account"],
-  destination: TransferDraft["destination"],
-  cents: number,
-  status: OwnTransfer["status"],
-) {
-  return ownTransfer(
-    id,
-    `${when}:00-03:00`,
-    { account, destination, cents },
-    status,
-    status === "rejected" ? "provider" : undefined,
-  );
-}
-
-const seedHistory = [
-  seed(
-    "IW-261201-0042",
-    "2026-12-01T12:08",
-    "sauce-main",
-    "junco-savings",
-    1_250_000,
-    "pending",
-  ),
-  seed(
-    "IW-261130-0038",
-    "2026-11-30T20:14",
-    "ceibo-main",
-    "sauce-main",
-    800_000,
-    "rejected",
-  ),
-  seed(
-    "IW-261128-0036",
-    "2026-11-28T10:26",
-    "junco-main",
-    "ceibo-main",
-    540_000,
-    "completed",
-  ),
-  seed(
-    "IW-261127-0033",
-    "2026-11-27T15:42",
-    "ceibo-main",
-    "sauce-main",
-    625_000,
-    "completed",
-  ),
-  seed(
-    "IW-261125-0029",
-    "2026-11-25T17:31",
-    "sauce-main",
-    "junco-main",
-    310_000,
-    "completed",
-  ),
-];
 
 type TransferState = TransferSnapshot & { tokens: Record<string, string> };
 const states = new Map<string, TransferState>();
@@ -89,7 +30,7 @@ function readState(key: string, scenario: string | null): TransferState {
       scenario === "single"
         ? { "sauce-main": walletBalances["sauce-main"] }
         : { ...walletBalances },
-    history: scenario === "complete" ? seedHistory : [],
+    history: scenario === "complete" ? exampleTransferHistory : [],
     tokens: {},
   };
 }

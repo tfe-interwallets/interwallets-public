@@ -85,6 +85,9 @@ export function MovementsList<T extends Movement>({
               return (
                 <TableRow
                   key={movement.id}
+                  data-transfer-reference={
+                    ownTransfers ? movement.id : undefined
+                  }
                   className="h-[66px] last:h-[65px] motion-reduce:transition-none lg:h-[69px] lg:last:h-[68px] lg:[&>td:not([data-amount])]:px-3.5"
                 >
                   <th
@@ -174,6 +177,7 @@ export function MovementsList<T extends Movement>({
               <button
                 type="button"
                 aria-haspopup="dialog"
+                data-transfer-reference={ownTransfers ? movement.id : undefined}
                 className="grid min-h-[63px] w-full cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-1.5 rounded-lg px-0.5 py-2 text-left hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring min-[23rem]:gap-2.5"
                 onClick={(event) => onDetail(movement, event.currentTarget)}
               >

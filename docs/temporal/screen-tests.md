@@ -108,7 +108,8 @@ Pantalla [Transferencias](http://localhost:3000/transfers). Los envíos simulado
 | Pantalla o estado | URL o cómo llegar |
 | --- | --- |
 | Mi perfil | [Mi perfil](http://localhost:3000/profile) o avatar **LT** → **Mi perfil**. |
-| Menú de perfil y Guía rápida deshabilitada | Avatar **LT** o **Lucía Torres** en el encabezado. |
+| Primera apertura automática de la Guía rápida | [Iniciá sesión](http://localhost:3000/login) en un perfil de navegador que aún no haya abierto la guía. |
+| Guía rápida | Avatar **LT** o **Lucía Torres** → **Guía rápida**, o **Alt + Shift + G** desde cualquier pantalla privada (**Opción + Shift + G** en Mac). |
 | Sesión cerrada | Avatar **LT** → **Cerrar sesión**. |
 | Notificaciones con una sin leer | Campana del encabezado en una sesión nueva. En móvil abre un panel inferior. |
 | Notificaciones leídas | Campana → **Marcar como leída**, o abrí «Transferencia completada» desde el panel. |

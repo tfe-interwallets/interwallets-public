@@ -31,3 +31,12 @@ const amountFormat = new Intl.NumberFormat("es-AR", {
 export function formatBalance(cents: number) {
   return `$ ${amountFormat.format(cents / 100)}`;
 }
+
+export const exampleBalances: BalanceSnapshot = {
+  time: "10:46",
+  wallets: {
+    Sauce: { cents: 5_840_000, time: "10:46" },
+    Junco: { cents: 3_440_000, time: "10:46" },
+    Ceibo: { cents: 3_260_000, time: "10:46" },
+  },
+};
