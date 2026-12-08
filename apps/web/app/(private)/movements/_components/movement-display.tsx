@@ -72,18 +72,28 @@ export function movementRecordDate(date: Date) {
 export function MovementAmount({
   movement,
   accent = true,
+  unsigned = false,
 }: {
   movement: Movement;
   accent?: boolean;
+  unsigned?: boolean;
 }) {
   const completed = movement.status === "completed";
   const sign =
-    completed && movement.cents !== 0 ? (movement.cents < 0 ? "− " : "+ ") : "";
+    !unsigned && completed && movement.cents !== 0
+      ? movement.cents < 0
+        ? "− "
+        : "+ "
+      : "";
   return (
     <span
       className={cn(
         "whitespace-nowrap tabular-nums",
-        accent && completed && movement.cents > 0 && "text-success-foreground",
+        !unsigned &&
+          accent &&
+          completed &&
+          movement.cents > 0 &&
+          "text-success-foreground",
       )}
     >
       {sign}
@@ -117,20 +127,25 @@ export function MovementStatus({
   status,
   textOnly = false,
   detail = false,
+  label = movementStatuses[status],
+  accentCompleted = false,
 }: {
   status: Movement["status"];
   textOnly?: boolean;
   detail?: boolean;
+  label?: string;
+  accentCompleted?: boolean;
 }) {
   const completed = status === "completed";
   const rejected = status === "rejected";
-  const label = movementStatuses[status];
   if (textOnly) {
     return (
       <span
         className={
           completed
-            ? "text-[#5c584e]"
+            ? accentCompleted
+              ? "text-success-foreground"
+              : "text-[#5c584e]"
             : rejected
               ? "text-destructive"
               : "text-[#694e0b]"

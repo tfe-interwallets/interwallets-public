@@ -20,12 +20,14 @@ import {
   movementTime,
 } from "./movement-display";
 
-export function MovementsList({
+export function MovementsList<T extends Movement>({
   movements,
   onDetail,
+  ownTransfers = false,
 }: {
-  movements: Movement[];
-  onDetail: (movement: Movement, trigger: HTMLButtonElement) => void;
+  movements: T[];
+  onDetail: (movement: T, trigger: HTMLButtonElement) => void;
+  ownTransfers?: boolean;
 }) {
   return (
     <>
@@ -40,15 +42,17 @@ export function MovementsList({
             <col className="w-[99px] lg:w-[111px]" />
           </colgroup>
           <TableCaption className="sr-only">
-            Historial de movimientos
+            {ownTransfers
+              ? "Historial de transferencias"
+              : "Historial de movimientos"}
           </TableCaption>
           <TableHeader className="[&_tr]:border-0">
             <TableRow className="bg-muted hover:bg-muted [&>th]:h-[38px] [&>th]:font-semibold [&>th]:text-muted-foreground lg:[&>th:not([data-amount])]:px-3.5">
               <TableHead scope="col" className="rounded-l-lg text-xs">
-                Movimiento
+                {ownTransfers ? "Transferencia" : "Movimiento"}
               </TableHead>
               <TableHead scope="col" className="text-xs">
-                Billetera
+                {ownTransfers ? "Origen" : "Billetera"}
               </TableHead>
               <TableHead scope="col" aria-sort="descending" className="text-xs">
                 <span className="flex items-center gap-1.5">
@@ -118,7 +122,10 @@ export function MovementsList({
                     data-amount
                     className="text-right font-semibold lg:pr-px"
                   >
-                    <MovementAmount movement={movement} />
+                    <MovementAmount
+                      movement={movement}
+                      unsigned={ownTransfers}
+                    />
                   </TableCell>
                   <TableCell className="text-right">
                     <Button
@@ -179,9 +186,13 @@ export function MovementsList({
                   </span>
                 </span>
                 <span className="text-right text-sm/4.5 font-semibold">
-                  <MovementAmount movement={movement} />
+                  <MovementAmount movement={movement} unsigned={ownTransfers} />
                   <span className="mt-1 block text-[0.6875rem]/[1.3] font-medium">
-                    <MovementStatus status={movement.status} textOnly />
+                    <MovementStatus
+                      status={movement.status}
+                      textOnly
+                      accentCompleted={ownTransfers}
+                    />
                   </span>
                 </span>
                 <ChevronRight

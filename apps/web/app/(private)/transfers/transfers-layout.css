@@ -1,0 +1,23 @@
+@media (width < 48rem) {
+  .TransfersSearchControls > [data-slot="drawer-trigger"] {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 0;
+  }
+}
+
+@media (width >= 48rem) {
+  .TransfersToasts {
+    --width: 360px !important;
+  }
+
+  .TransfersToasts[data-x-position="left"] {
+    --offset-bottom: 50px !important;
+  }
+}
+
+@media (48rem <= width < 64rem) {
+  .TransfersToasts {
+    --width: 344px !important;
+  }
+}

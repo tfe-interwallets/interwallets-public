@@ -67,7 +67,7 @@ export function getMovementDateRange(date: MovementDateFilter): DateRange {
   };
 }
 
-function normalizeSearch(text: string) {
+export function normalizeSearch(text: string) {
   return text
     .toLocaleLowerCase("es-AR")
     .normalize("NFD")

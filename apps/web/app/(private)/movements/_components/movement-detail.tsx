@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+import { LoaderCircle, RefreshCw, X } from "lucide-react";
 import { useRef } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/sheet";
 import { movementAccount, type Movement } from "@/lib/movements/demo-movements";
 import { cn } from "@/lib/utils";
+import { formatBalance } from "@/lib/balances/demo-balances";
 import {
   MovementAmount,
   MovementStatus,
@@ -35,12 +36,18 @@ export function MovementDetail({
   open,
   onOpenChange,
   finalFocus,
+  ownTransfer,
 }: {
   movement: Movement;
   showAccount: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   finalFocus: () => HTMLElement | null;
+  ownTransfer?: {
+    note: string;
+    checking: boolean;
+    onCheck: () => void;
+  };
 }) {
   const compact = useCompactMovements();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -98,12 +105,26 @@ export function MovementDetail({
       <div className="flex flex-col gap-[7px]">
         <div className="flex min-h-6.5 flex-wrap items-center justify-between gap-2 text-[0.8125rem]/[17px] font-medium text-muted-foreground">
           <span>Importe en ARS</span>
-          <MovementStatus status={movement.status} detail />
+          <MovementStatus
+            status={movement.status}
+            label={
+              ownTransfer && movement.status === "pending"
+                ? "Pendiente de verificación"
+                : undefined
+            }
+            detail
+          />
         </div>
         <p className="text-[2.125rem]/11 font-semibold tracking-[-0.08125rem] md:text-[2.375rem]/[1.3]">
-          <MovementAmount movement={movement} accent={false} />
+          <MovementAmount
+            movement={movement}
+            accent={false}
+            unsigned={Boolean(ownTransfer)}
+          />
         </p>
-        <p className="text-[0.8125rem]/[17px] text-muted-foreground">{note}</p>
+        <p className="text-[0.8125rem]/[17px] text-muted-foreground">
+          {ownTransfer?.note ?? note}
+        </p>
       </div>
       {origin && (
         <dl className="flex flex-col gap-3 rounded-[16px] bg-muted p-3.5 text-sm/4.5">
@@ -132,11 +153,52 @@ export function MovementDetail({
             </time>
           </dd>
         </div>
-        <div className="sr-only">
-          <dt>Referencia</dt>
-          <dd>{movement.id}</dd>
+        <div
+          className={
+            ownTransfer
+              ? "flex flex-wrap items-baseline justify-between gap-x-3"
+              : "sr-only"
+          }
+        >
+          <dt
+            className={
+              ownTransfer
+                ? "text-[0.8125rem]/[17px] text-muted-foreground"
+                : undefined
+            }
+          >
+            Referencia
+          </dt>
+          <dd className="tabular-nums">{movement.id}</dd>
         </div>
+        {ownTransfer && (
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+            <dt className="text-[0.8125rem]/[17px] text-muted-foreground">
+              Comisión
+            </dt>
+            <dd>{formatBalance(0)}</dd>
+          </div>
+        )}
       </dl>
+      {ownTransfer && movement.status === "pending" && (
+        <Button
+          type="button"
+          variant={ownTransfer.checking ? "secondary" : "default"}
+          className="h-11 w-fit cursor-pointer gap-1.5 rounded-full px-3.5 text-[0.8125rem] font-semibold disabled:opacity-100"
+          disabled={ownTransfer.checking}
+          onClick={ownTransfer.onCheck}
+        >
+          {ownTransfer.checking ? (
+            <LoaderCircle
+              aria-hidden="true"
+              className="size-4 motion-safe:animate-spin"
+            />
+          ) : (
+            <RefreshCw aria-hidden="true" className="size-[15px]" />
+          )}
+          {ownTransfer.checking ? "Consultando estado" : "Consultar estado"}
+        </Button>
+      )}
     </div>
   );
 

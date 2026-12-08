@@ -2,6 +2,7 @@ import { setupWorker } from "msw/browser";
 import { accessHandler } from "./handlers/access";
 import { balancesHandler } from "./handlers/balances";
 import { movementsHandler } from "./handlers/movements";
+import { transfersHandler } from "./handlers/transfers";
 import { walletsHandler } from "./handlers/wallets";
 
 let startup: Promise<ServiceWorkerRegistration | undefined> | undefined;
@@ -14,6 +15,7 @@ async function registerDemoWorker() {
     accessHandler,
     balancesHandler,
     movementsHandler,
+    transfersHandler,
     walletsHandler,
   ).start({
     onUnhandledFrame: "bypass",

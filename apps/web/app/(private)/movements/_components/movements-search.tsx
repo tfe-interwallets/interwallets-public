@@ -1,5 +1,5 @@
 import { Search, SearchX, X } from "lucide-react";
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useId, useRef, type RefObject } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -9,13 +9,18 @@ export function MovementsSearch({
   inputRef,
   onQuery,
   onExpand,
+  label = "Buscar movimientos",
+  placeholder = "Buscar por concepto o referencia",
 }: {
   query: string;
   expanded: boolean;
   inputRef: RefObject<HTMLInputElement | null>;
   onQuery: (value: string) => void;
   onExpand: (expanded: boolean) => void;
+  label?: string;
+  placeholder?: string;
 }) {
+  const fieldId = useId();
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
 
@@ -47,9 +52,9 @@ export function MovementsSearch({
         type="button"
         variant="ghost"
         size="icon"
-        aria-label="Buscar movimientos"
+        aria-label={label}
         aria-expanded={expanded}
-        aria-controls="movement-search"
+        aria-controls={fieldId}
         className="MovementsSearch-trigger size-11 cursor-pointer rounded-full bg-secondary text-secondary-foreground hover:bg-accent md:size-10"
         tabIndex={expanded ? -1 : undefined}
         aria-hidden={expanded || undefined}
@@ -63,10 +68,10 @@ export function MovementsSearch({
         <Search aria-hidden="true" className="size-4" />
       </Button>
       <div
-        id="movement-search"
+        id={fieldId}
         inert={!expanded}
         role="search"
-        aria-label="Historial de movimientos"
+        aria-label={label}
         className="MovementsSearch-field h-11 rounded-full bg-muted pr-1 pl-2.5 md:h-10"
       >
         <Search
@@ -76,8 +81,8 @@ export function MovementsSearch({
         <Input
           ref={inputRef}
           type="search"
-          aria-label="Buscar movimientos"
-          placeholder="Buscar por concepto o referencia"
+          aria-label={label}
+          placeholder={placeholder}
           value={query}
           onChange={(event) => onQuery(event.target.value)}
           onKeyDown={(event) => {

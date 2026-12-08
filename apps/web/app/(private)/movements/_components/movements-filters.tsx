@@ -141,9 +141,11 @@ export function MovementsFilterChips({
 export function MovementsFilters({
   value,
   onChange,
+  showWallets = true,
 }: {
   value: MovementFilters;
   onChange: (filters: MovementFilters) => void;
+  showWallets?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
@@ -296,84 +298,86 @@ export function MovementsFilters({
           </p>
         )}
       </fieldset>
-      <fieldset className="min-w-0">
-        <legend className="mb-[5px] text-[13px] leading-[17px] font-semibold">
-          Billeteras y cuentas
-        </legend>
-        {movementWallets.map((wallet) => {
-          const selected = wallet.accounts.filter(({ id }) =>
-            draft.accounts.includes(id),
-          ).length;
-          const showAccounts = expanded.includes(wallet.id);
-          return (
-            <div key={wallet.id}>
-              <div className="flex items-center justify-between">
-                <label className="flex h-11 flex-1 cursor-pointer items-center gap-2 text-[13px] leading-[17px] font-medium md:h-9 lg:h-[30px]">
-                  <FilterCheckbox
-                    checked={selected === wallet.accounts.length}
-                    indeterminate={
-                      selected > 0 && selected < wallet.accounts.length
-                    }
-                    onCheckedChange={() => toggleWallet(wallet)}
-                  />
-                  {wallet.name}
-                </label>
-                {wallet.accounts.length > 1 && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    aria-label={`${wallet.accounts.length} cuentas de ${wallet.name}`}
-                    aria-expanded={showAccounts}
-                    aria-controls={`movement-accounts-${wallet.id}`}
-                    className="h-11 cursor-pointer gap-1 rounded-[15px] border-0 px-2 text-xs font-normal text-muted-foreground hover:bg-secondary aria-expanded:bg-transparent aria-expanded:hover:bg-secondary md:h-9 lg:h-[30px]"
-                    onClick={() => setExpanded(toggle(expanded, wallet.id))}
-                  >
-                    {wallet.accounts.length} cuentas{" "}
-                    <ChevronDown
-                      aria-hidden="true"
-                      className={cn(
-                        "size-4 text-[#5c584e]",
-                        showAccounts && "rotate-180",
-                      )}
+      {showWallets && (
+        <fieldset className="min-w-0">
+          <legend className="mb-[5px] text-[13px] leading-[17px] font-semibold">
+            Billeteras y cuentas
+          </legend>
+          {movementWallets.map((wallet) => {
+            const selected = wallet.accounts.filter(({ id }) =>
+              draft.accounts.includes(id),
+            ).length;
+            const showAccounts = expanded.includes(wallet.id);
+            return (
+              <div key={wallet.id}>
+                <div className="flex items-center justify-between">
+                  <label className="flex h-11 flex-1 cursor-pointer items-center gap-2 text-[13px] leading-[17px] font-medium md:h-9 lg:h-[30px]">
+                    <FilterCheckbox
+                      checked={selected === wallet.accounts.length}
+                      indeterminate={
+                        selected > 0 && selected < wallet.accounts.length
+                      }
+                      onCheckedChange={() => toggleWallet(wallet)}
                     />
-                  </Button>
+                    {wallet.name}
+                  </label>
+                  {wallet.accounts.length > 1 && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      aria-label={`${wallet.accounts.length} cuentas de ${wallet.name}`}
+                      aria-expanded={showAccounts}
+                      aria-controls={`movement-accounts-${wallet.id}`}
+                      className="h-11 cursor-pointer gap-1 rounded-[15px] border-0 px-2 text-xs font-normal text-muted-foreground hover:bg-secondary aria-expanded:bg-transparent aria-expanded:hover:bg-secondary md:h-9 lg:h-[30px]"
+                      onClick={() => setExpanded(toggle(expanded, wallet.id))}
+                    >
+                      {wallet.accounts.length} cuentas{" "}
+                      <ChevronDown
+                        aria-hidden="true"
+                        className={cn(
+                          "size-4 text-[#5c584e]",
+                          showAccounts && "rotate-180",
+                        )}
+                      />
+                    </Button>
+                  )}
+                </div>
+                {wallet.accounts.length > 1 && (
+                  <div
+                    id={`movement-accounts-${wallet.id}`}
+                    hidden={!showAccounts}
+                    className="pb-0.5 pl-6"
+                  >
+                    {wallet.accounts.map((account) => (
+                      <label
+                        key={account.id}
+                        className="flex h-11 cursor-pointer items-center gap-2 text-[13px] leading-[17px] md:h-9 lg:h-[30px]"
+                      >
+                        <FilterCheckbox
+                          checked={draft.accounts.includes(account.id)}
+                          onCheckedChange={() =>
+                            setDraft({
+                              ...draft,
+                              accounts: toggle(draft.accounts, account.id),
+                              wallets: draft.wallets.filter(
+                                (id) => id !== wallet.id,
+                              ),
+                            })
+                          }
+                        />
+                        {account.name}
+                        <span className="text-xs text-muted-foreground">
+                          ···· {account.lastFour}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
                 )}
               </div>
-              {wallet.accounts.length > 1 && (
-                <div
-                  id={`movement-accounts-${wallet.id}`}
-                  hidden={!showAccounts}
-                  className="pb-0.5 pl-6"
-                >
-                  {wallet.accounts.map((account) => (
-                    <label
-                      key={account.id}
-                      className="flex h-11 cursor-pointer items-center gap-2 text-[13px] leading-[17px] md:h-9 lg:h-[30px]"
-                    >
-                      <FilterCheckbox
-                        checked={draft.accounts.includes(account.id)}
-                        onCheckedChange={() =>
-                          setDraft({
-                            ...draft,
-                            accounts: toggle(draft.accounts, account.id),
-                            wallets: draft.wallets.filter(
-                              (id) => id !== wallet.id,
-                            ),
-                          })
-                        }
-                      />
-                      {account.name}
-                      <span className="text-xs text-muted-foreground">
-                        ···· {account.lastFour}
-                      </span>
-                    </label>
-                  ))}
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </fieldset>
+            );
+          })}
+        </fieldset>
+      )}
       <fieldset>
         <legend className="mb-1 text-[13px] leading-[17px] font-semibold">
           Estado

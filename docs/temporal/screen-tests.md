@@ -1,5 +1,5 @@
 # Pantallas y estados web
-**Version 1.1.0** · InterWallets · 2026-12-08
+**Version 1.2.0** · InterWallets · 2026-12-08
 
 ---
 
@@ -84,7 +84,22 @@ Pantalla [Billeteras](http://localhost:3000/wallets). Los vínculos se conservan
 
 **[SPEC]**
 
-Pantalla [Transferencias](http://localhost:3000/transfers). La web muestra el encabezado de la sección. Los estados del flujo de envío están pendientes de implementación.
+Pantalla [Transferencias](http://localhost:3000/transfers). Los envíos simulados se conservan al recargar la pestaña. Usá una pestaña nueva para recuperar los datos iniciales.
+
+| Estado | URL o cómo llegar |
+| --- | --- |
+| Formulario y selectores de cuentas | **Nueva transferencia** → **Cuenta de origen** → **Cuenta de destino**. |
+| Sin destino compatible | [Una sola cuenta](http://localhost:3000/transfers?scenario=single) → elegí **Sauce** como origen. |
+| Validaciones del importe | Elegí las dos cuentas y usá **Revisar transferencia** con el importe vacío, `0`, `abc`, `12,345` o un importe superior al saldo. |
+| Confirmación, envío en curso y completado | Desde el formulario, elegí dos cuentas e ingresá un importe válido → **Revisar transferencia** → **Confirmar**. |
+| Envío rechazado | [Rechazo simulado](http://localhost:3000/transfers?result=rejected) → enviá una transferencia. |
+| Envío pendiente de verificación | [Envío pendiente](http://localhost:3000/transfers?result=pending) → enviá una transferencia. |
+| Historial con envíos y sin envíos | [Historial](http://localhost:3000/transfers?tab=history) · [Historial vacío](http://localhost:3000/transfers?tab=history&scenario=empty) |
+| Búsqueda con o sin resultados | En el historial, abrí la lupa y buscá `Junco`, `IW-261201-0042` o `IW-0000`. |
+| Filtros y rango de fechas | En el historial, abrí **Filtros** y elegí una fecha o un estado → **Aplicar**. |
+| Paginación y cantidad por página | En el historial, usá **Siguiente** o **Transferencias por página**. |
+| Detalle y consulta de estado | Desde el historial, abrí un envío. Si figura **Pendiente**, usá **Consultar estado** en el detalle. |
+| Consulta que sigue pendiente o que resuelve en rechazo | Abrí [Sigue pendiente](http://localhost:3000/transfers?tab=history&verification=pending) o [Verificación rechazada](http://localhost:3000/transfers?tab=history&verification=rejected) → **Envío a Junco** pendiente → **Consultar estado**. |
 
 ## 6. Mi perfil, sesión y notificaciones
 
@@ -102,4 +117,5 @@ Pantalla [Transferencias](http://localhost:3000/transfers). La web muestra el en
 
 **[NOTE]**
 
+- 1.2.0 · Accesos al formulario, historial y estados de Transferencias.
 - 1.1.0 · Guía acotada a URLs y accesos a estados.
