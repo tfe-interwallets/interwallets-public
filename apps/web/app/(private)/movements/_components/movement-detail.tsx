@@ -1,0 +1,211 @@
+import { X } from "lucide-react";
+import { useRef } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  Drawer,
+  DrawerClose,
+  DrawerContent,
+  DrawerDescription,
+  DrawerTitle,
+} from "@/components/ui/drawer";
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { movementAccount, type Movement } from "@/lib/movements/demo-movements";
+import { cn } from "@/lib/utils";
+import {
+  MovementAmount,
+  MovementStatus,
+  movementKindLabel,
+  movementRecordDate,
+  movementTime,
+} from "./movement-display";
+import { useCompactMovements } from "./use-compact-movements";
+
+const overlay =
+  "bg-[#15151548] supports-backdrop-filter:backdrop-blur-none motion-reduce:transition-none";
+
+export function MovementDetail({
+  movement,
+  showAccount,
+  open,
+  onOpenChange,
+  finalFocus,
+}: {
+  movement: Movement;
+  showAccount: boolean;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  finalFocus: () => HTMLElement | null;
+}) {
+  const compact = useCompactMovements();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const Title = compact ? DrawerTitle : SheetTitle;
+  const Description = compact ? DrawerDescription : SheetDescription;
+  const Close = compact ? DrawerClose : SheetClose;
+  const time = new Date(movement.occurredAt);
+  const origin = movementAccount(movement.account);
+  const destination =
+    movement.destination && movementAccount(movement.destination);
+  const transfer = Boolean(destination);
+  const description =
+    movement.kind === "transfer"
+      ? "Transferencia entre billeteras propias"
+      : movement.kind === "received"
+        ? "Ingreso por transferencia"
+        : movementKindLabel[movement.kind];
+  const note =
+    movement.status === "pending"
+      ? "La billetera de destino todavía no confirmó la recepción."
+      : movement.status === "rejected"
+        ? "La billetera informó el rechazo sin indicar el motivo."
+        : movement.kind === "service"
+          ? `El pago se registró en ${origin?.wallet.name}.`
+          : `El importe se acreditó en ${origin?.account.id === "junco-savings" ? origin.account.name : origin?.wallet.name}.`;
+  const content = (
+    <div className="flex min-h-0 flex-col gap-3.5 overflow-y-auto overscroll-contain px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] md:gap-6 md:px-6.5">
+      <header className="flex flex-col gap-1">
+        <div className="flex min-h-11 items-center justify-between gap-[5px]">
+          <Title
+            ref={heading}
+            tabIndex={-1}
+            className="min-w-0 text-2xl/[1.3] font-semibold tracking-[-0.05rem] wrap-anywhere outline-none md:text-[1.8125rem]/[1.3] md:font-medium"
+          >
+            {movement.title}
+          </Title>
+          <Close
+            aria-label="Cerrar detalle"
+            render={
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-11 shrink-0 cursor-pointer rounded-full text-muted-foreground"
+              />
+            }
+          >
+            <X aria-hidden="true" className="size-4" />
+          </Close>
+        </div>
+        <Description className="text-sm/4.5 font-medium">
+          {description}
+        </Description>
+      </header>
+      <div className="flex flex-col gap-[7px]">
+        <div className="flex min-h-6.5 flex-wrap items-center justify-between gap-2 text-[0.8125rem]/[17px] font-medium text-muted-foreground">
+          <span>Importe en ARS</span>
+          <MovementStatus status={movement.status} detail />
+        </div>
+        <p className="text-[2.125rem]/11 font-semibold tracking-[-0.08125rem] md:text-[2.375rem]/[1.3]">
+          <MovementAmount movement={movement} accent={false} />
+        </p>
+        <p className="text-[0.8125rem]/[17px] text-muted-foreground">{note}</p>
+      </div>
+      {origin && (
+        <dl className="flex flex-col gap-3 rounded-[16px] bg-muted p-3.5 text-sm/4.5">
+          <MovementAccount
+            account={origin}
+            label={transfer ? "Desde" : showAccount ? "Cuenta" : "Billetera"}
+            showAccount={showAccount}
+          />
+          {destination && (
+            <MovementAccount
+              account={destination}
+              label="Hacia"
+              showAccount={showAccount}
+            />
+          )}
+        </dl>
+      )}
+      <dl className="grid gap-2.5 text-sm/4.5 font-medium">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+          <dt className="text-[0.8125rem]/[17px] text-muted-foreground">
+            Fecha y hora
+          </dt>
+          <dd>
+            <time dateTime={movement.occurredAt}>
+              {movementRecordDate(time)} · {movementTime.format(time)}
+            </time>
+          </dd>
+        </div>
+        <div className="sr-only">
+          <dt>Referencia</dt>
+          <dd>{movement.id}</dd>
+        </div>
+      </dl>
+    </div>
+  );
+
+  if (compact)
+    return (
+      <Drawer open={open} onOpenChange={onOpenChange} showSwipeHandle>
+        <DrawerContent
+          initialFocus={heading}
+          finalFocus={finalFocus}
+          className="MovementsDetailDrawer gap-3.5 bg-card pt-2 data-[swipe-direction=down]:rounded-t-[17px] data-[swipe-direction=down]:border-0 motion-reduce:transition-none"
+          overlayClassName={overlay}
+        >
+          {content}
+        </DrawerContent>
+      </Drawer>
+    );
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent
+        initialFocus={heading}
+        finalFocus={finalFocus}
+        showCloseButton={false}
+        overlayClassName={overlay}
+        className="bg-card pt-6.5 shadow-none data-[side=right]:w-[min(100%,23.5rem)] data-[side=right]:border-l-0 motion-reduce:transition-none data-[side=right]:sm:max-w-none lg:data-[side=right]:w-108"
+      >
+        {content}
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+function MovementAccount({
+  account,
+  label,
+  showAccount,
+}: {
+  account: NonNullable<ReturnType<typeof movementAccount>>;
+  label: string;
+  showAccount: boolean;
+}) {
+  return (
+    <div className="flex items-center gap-2.5">
+      <span
+        aria-hidden="true"
+        className={cn(
+          "grid size-9 shrink-0 place-items-center rounded-lg text-[17px]/[22px] font-semibold text-[#33312b]",
+          {
+            sauce: "bg-success",
+            junco: "bg-accent",
+            ceibo: "bg-destructive-surface",
+          }[account.wallet.id],
+        )}
+      >
+        {account.wallet.name.slice(0, 1)}
+      </span>
+      <div className="min-w-0">
+        <dt className="mr-[5px] inline text-[0.8125rem]/[17px] text-muted-foreground">
+          {label}
+        </dt>
+        <dd className="inline font-semibold wrap-anywhere">
+          {account.wallet.name}
+          {showAccount && (
+            <span className="mt-0.5 block text-[13px]/[17px] font-normal text-muted-foreground">
+              {account.account.name} ···· {account.account.lastFour}
+            </span>
+          )}
+        </dd>
+      </div>
+    </div>
+  );
+}
