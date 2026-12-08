@@ -2,6 +2,7 @@ import { setupWorker } from "msw/browser";
 import { accessHandler } from "./handlers/access";
 import { balancesHandler } from "./handlers/balances";
 import { movementsHandler } from "./handlers/movements";
+import { walletsHandlers } from "./handlers/wallets";
 
 let startup: Promise<ServiceWorkerRegistration | undefined> | undefined;
 
@@ -9,7 +10,7 @@ async function registerDemoWorker() {
   // MSW retains a rejected registration. Register first so a transient failure can be retried.
   await navigator.serviceWorker.register("/mockServiceWorker.js");
   await navigator.serviceWorker.ready;
-  return setupWorker(accessHandler, balancesHandler, movementsHandler).start({
+  return setupWorker(accessHandler, balancesHandler, movementsHandler, walletsHandlers).start({
     onUnhandledFrame: "bypass",
     quiet: true,
   });

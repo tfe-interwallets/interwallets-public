@@ -1,12 +1,12 @@
 import { ViewTransition } from "react";
-import { PageHeading } from "../_components/page-heading";
+import { WalletsView } from "./_components/wallets-view";
 
 export const metadata = { title: "Billeteras · Interwallets" };
 
 export default function WalletsPage() {
   return (
     <ViewTransition enter="PageTransition">
-      <PageHeading>Billeteras</PageHeading>
+      <WalletsView />
     </ViewTransition>
   );
 }
