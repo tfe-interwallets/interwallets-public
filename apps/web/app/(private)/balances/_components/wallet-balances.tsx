@@ -5,7 +5,7 @@ import {
   type BalanceWallet,
 } from "@/lib/balances/demo-balances";
 import { cn } from "@/lib/utils";
-import { AnimatedBalance } from "./animated-balance";
+import { AnimatedBalance } from "../../_components/animated-balance";
 
 const walletColor = {
   Sauce: "bg-success",

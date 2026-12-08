@@ -1,336 +1,384 @@
 "use client";
 
-import Image from "next/image";
-import { AlertCircle, Link2, RefreshCw } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { PageHeading } from "../../_components/page-heading";
-import { Spinner } from "@/components/ui/spinner";
 import {
-  type ProviderId,
-  type WalletAccount,
+  Check,
+  CircleX,
+  Link2Off,
+  LoaderCircle,
+  Plus,
+  RotateCw,
+  ShieldAlert,
+  X,
+} from "lucide-react";
+import Image from "next/image";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Toaster } from "@/components/ui/sonner";
+import { cn } from "@/lib/utils";
+import {
+  walletProviders,
   type WalletOperation,
-  type WalletsScenario,
-  type WalletsSnapshot,
-} from "../types";
-import { getWallets, runWalletOperation } from "../service";
-import { WalletsActionDialog } from "./wallets-action-dialog";
-import type {
-  OperationState,
-  WalletsModalState,
-} from "./wallets-action-dialog";
-import { WalletCard } from "./wallet-card";
+  type WalletProvider,
+  type WalletScenario,
+  type WalletSnapshot,
+} from "@/lib/wallets/demo-wallets";
+import { requestWallets } from "@/lib/wallets/request-wallets";
+import { PageHeading } from "../../_components/page-heading";
+import { WalletCard, WalletCardSkeleton } from "./wallet-card";
+import { WalletDialog, type WalletPanel } from "./wallet-dialog";
 
-type LoadState =
-  | { status: "loading"; snapshot: null }
-  | { status: "ready"; snapshot: WalletsSnapshot }
-  | { status: "failed"; snapshot: WalletsSnapshot | null };
+const compactMedia = "(width < 48rem)";
 
-function scenarioFromLocation(): WalletsScenario {
-  const value = new URLSearchParams(window.location.search).get("demo");
-  const scenarios: WalletsScenario[] = [
-    "empty",
-    "partial",
-    "error",
-    "link-error",
-    "revoke-error",
-    "reauthorize-error",
-  ];
-  return scenarios.includes(value as WalletsScenario)
-    ? (value as WalletsScenario)
-    : "default";
+function subscribeToViewport(update: () => void) {
+  const media = window.matchMedia(compactMedia);
+  media.addEventListener("change", update);
+  return () => media.removeEventListener("change", update);
 }
 
-export function WalletsView() {
-  const scenario = useRef<WalletsScenario>("default");
-  const [state, setState] = useState<LoadState>({
-    status: "loading",
-    snapshot: null,
-  });
-  const [modal, setModal] = useState<WalletsModalState>({ kind: "closed" });
-  const [operationState, setOperationState] = useState<OperationState>("idle");
-  const [operationMessage, setOperationMessage] = useState("");
-  const [operationBusy, setOperationBusy] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
-  const pending = useRef<AbortController | null>(null);
-  const operationPending = useRef(false);
+const liveMessages = {
+  link: {
+    pending: (name: string) => `Vinculando ${name}`,
+    pendingDetail: () => "Guardando tu autorización.",
+    success: (name: string) => `${name} vinculado`,
+    error: (name: string) => `No se pudo vincular ${name}`,
+    detail: (count: number) =>
+      count === 1 ? "Se agregó 1 cuenta." : `Se agregaron ${count} cuentas.`,
+  },
+  revoke: {
+    pending: () => "Revocando el acceso",
+    pendingDetail: (name: string) => `Esperando respuesta de ${name}.`,
+    success: (name: string) => `Acceso a ${name} revocado`,
+    error: () => "No se pudo revocar el acceso",
+    detail: (count: number) =>
+      `Retiraste el acceso a ${count === 1 ? "1 cuenta" : `${count} cuentas`}.`,
+  },
+  reactivate: {
+    success: (name: string) => `${name} vinculado de nuevo`,
+    error: (name: string) => `No se pudo revincular ${name}`,
+    detail: (count: number) =>
+      `Se recuperó el acceso a ${count === 1 ? "1 cuenta" : `${count} cuentas`}.`,
+  },
+};
 
-  const load = useCallback(
-    (nextScenario: WalletsScenario, preserve = false) => {
-      pending.current?.abort();
-      const controller = new AbortController();
-      pending.current = controller;
-      if (!preserve) setState({ status: "loading", snapshot: null });
+export function WalletsView({
+  scenario,
+  expanded,
+  failure,
+}: {
+  scenario: WalletScenario;
+  expanded: boolean;
+  failure?: WalletOperation;
+}) {
+  const compact = useSyncExternalStore(
+    subscribeToViewport,
+    () => window.matchMedia(compactMedia).matches,
+    () => false,
+  );
+  const [snapshot, setSnapshot] = useState<WalletSnapshot | null>(null);
+  const [queryFailed, setQueryFailed] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [panel, setPanel] = useState<WalletPanel>({ kind: "choose" });
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const trigger = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLDivElement>(null);
+  const mutation = useRef<AbortController>(null);
+  const failedOnce = useRef(false);
+  const pendingToast = useRef<string | number>(null);
 
-      void getWallets(nextScenario, controller.signal)
-        .then(
-          (snapshot) => {
-            if (!controller.signal.aborted) {
-              setState({ status: "ready", snapshot });
-              setRefreshing(false);
-            }
-          },
-          () => {
-            if (!controller.signal.aborted) {
-              setState((current) => ({
-                status: "failed",
-                snapshot: preserve ? current.snapshot : null,
-              }));
-              setRefreshing(false);
-            }
-          },
-        )
-        .finally(() => {
-          if (pending.current === controller) pending.current = null;
-        });
+  useEffect(() => {
+    const controller = new AbortController();
+    void requestWallets({
+      scenario,
+      expanded,
+      refreshed: attempt > 0,
+      signal: controller.signal,
+    })
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        setSnapshot(data);
+        setQueryFailed(false);
+        setSyncing(false);
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setQueryFailed(true);
+        setSyncing(false);
+      });
+    return () => controller.abort();
+  }, [attempt, expanded, scenario]);
+
+  useEffect(
+    () => () => {
+      mutation.current?.abort();
+      if (pendingToast.current !== null) toast.dismiss(pendingToast.current);
     },
     [],
   );
 
-  useEffect(() => {
-    const controller = new AbortController();
-    pending.current = controller;
-    const initialScenario = scenarioFromLocation();
-    scenario.current = initialScenario;
-    void getWallets(initialScenario, controller.signal)
-      .then(
-        (snapshot) => {
-          if (!controller.signal.aborted) {
-            setState({ status: "ready", snapshot });
-          }
-        },
-        () => {
-          if (!controller.signal.aborted) {
-            setState({ status: "failed", snapshot: null });
-          }
-        },
-      )
-      .finally(() => {
-        if (pending.current === controller) pending.current = null;
-      });
-    return () => {
-      pending.current?.abort();
-      pending.current = null;
-    };
-  }, []);
+  const loading = !snapshot && !queryFailed;
+  const empty = snapshot?.connections.length === 0;
 
-  const snapshot = state.snapshot;
-  const accounts = snapshot?.accounts ?? [];
-  const busy = state.status === "loading" || refreshing;
-
-  function refresh() {
-    if (pending.current || refreshing) return;
-    setRefreshing(true);
-    load(state.status === "failed" ? "default" : scenario.current, true);
+  function show(next: WalletPanel, source: HTMLButtonElement | null) {
+    trigger.current = source;
+    setPanel(next);
+    setOpen(true);
   }
 
-  async function perform(
-    operation: WalletOperation,
-    accountId: string | ProviderId,
-  ) {
-    if (operationPending.current) return;
-    operationPending.current = true;
-    setOperationBusy(true);
-    setOperationState("pending");
-    setOperationMessage(
-      operation === "link"
-        ? "Vinculando la billetera…"
-        : operation === "revoke"
-          ? "Revocando el acceso…"
-          : "Renovando el acceso…",
-    );
+  function retry() {
+    setSyncing(true);
+    setAttempt((value) => value + 1);
+  }
+
+  async function confirm(operation: WalletOperation, provider: WalletProvider) {
+    if (mutation.current) return;
+    setBusy(true);
     const controller = new AbortController();
+    mutation.current = controller;
+    const messages = liveMessages[operation];
+    const progress =
+      operation === "revoke" ? liveMessages.revoke : liveMessages.link;
+    const pendingTitle = progress.pending(provider.name);
+    const id = toast.loading(pendingTitle, {
+      id: `wallet-${provider.id}-${operation}`,
+      icon: undefined,
+      closeButton: false,
+      description: progress.pendingDetail(provider.name),
+    });
+    pendingToast.current = id;
+    setNotice(pendingTitle);
+    const fail = failure === operation && !failedOnce.current;
+    if (fail) failedOnce.current = true;
+
     try {
-      const operationScenario = scenario.current;
-      await runWalletOperation(
-        operation,
-        accountId,
-        operationScenario,
-        controller.signal,
-      );
-      const resultScenario =
-        operation === "link" && operationScenario === "empty"
-          ? "default"
-          : operationScenario;
-      scenario.current = resultScenario;
-      const refreshed = await getWallets(resultScenario, controller.signal);
-      setState({ status: "ready", snapshot: refreshed });
-      setOperationState("success");
-      setOperationMessage(
-        operation === "link"
-          ? "La billetera quedó vinculada."
-          : operation === "revoke"
-            ? "El acceso se revocó correctamente."
-            : "La billetera quedó vinculada de nuevo.",
-      );
+      const data = await requestWallets({
+        scenario,
+        expanded,
+        refreshed: attempt > 0,
+        signal: controller.signal,
+        mutation: { operation, provider: provider.id, fail },
+      });
+      if (controller.signal.aborted) return;
+      const count =
+        data.connections.find((entry) => entry.id === provider.id)?.accounts
+          .length ?? 0;
+      setSnapshot(data);
+      setQueryFailed(false);
+      setOpen(false);
+      setNotice(messages.success(provider.name));
+      toast.success(messages.success(provider.name), {
+        id,
+        closeButton: true,
+        description: messages.detail(count),
+        duration: 4500,
+      });
     } catch {
-      setOperationState("error");
-      setOperationMessage(
-        "No pudimos completar la acción. Tu información de demostración sigue igual; podés intentar de nuevo.",
-      );
+      if (controller.signal.aborted) return;
+      const ErrorIcon = operation === "revoke" ? ShieldAlert : Link2Off;
+      const description =
+        operation === "revoke"
+          ? "El permiso sigue activo. Reintentá."
+          : "Volvé a intentarlo.";
+      setNotice(`${messages.error(provider.name)}. ${description}`);
+      toast.error(messages.error(provider.name), {
+        id,
+        icon: <ErrorIcon aria-hidden="true" className="size-5" />,
+        closeButton: true,
+        description,
+        duration: 6500,
+      });
     } finally {
-      operationPending.current = false;
-      setOperationBusy(false);
+      if (!controller.signal.aborted) {
+        pendingToast.current = null;
+        mutation.current = null;
+        setBusy(false);
+      }
     }
   }
 
-  function openLink() {
-    setOperationState("idle");
-    setOperationMessage("");
-    setModal({ kind: "link", provider: null, consent: false });
-  }
-
-  function openOperation(
-    operation: "revoke" | "reauthorize",
-    account: WalletAccount,
-  ) {
-    setOperationState("idle");
-    setOperationMessage("");
-    setModal({ kind: "operation", operation, account });
-  }
-
-  function closeModal() {
-    if (operationPending.current) return;
-    setModal({ kind: "closed" });
-    setOperationState("idle");
-  }
-
-  const usedProviders = new Set(accounts.map((account) => account.provider));
+  const linkButton = (
+    <Button
+      type="button"
+      aria-haspopup="dialog"
+      className="h-11 cursor-pointer gap-1.5 rounded-full border-0 px-3.5 text-[13px]/[17px] font-semibold md:text-sm/4.5"
+      onClick={(event) => show({ kind: "choose" }, event.currentTarget)}
+    >
+      <Plus aria-hidden="true" className="size-[15px]" />
+      Vincular
+    </Button>
+  );
 
   return (
-    <>
-      <div className="flex min-h-11 items-center justify-between gap-3">
-        <PageHeading>Billeteras</PageHeading>
-        <Button
-          type="button"
-          onClick={openLink}
-          className="h-10 gap-1.5 rounded-full px-4"
-        >
-          <Link2 aria-hidden="true" className="size-4" />
-          Vincular
-        </Button>
-      </div>
-
-      <p role="status" aria-live="polite" className="sr-only">
-        {busy ? "Consultando billeteras." : ""}
-      </p>
-
-      <section
-        aria-label="Billeteras vinculadas"
-        aria-busy={busy}
-        className="mt-4 md:mt-5"
+    <div className="-mt-1.5 flex flex-col gap-3.5 md:mt-0 md:gap-6 lg:-mt-[5px] min-[90rem]:-mt-2">
+      <div
+        ref={heading}
+        tabIndex={-1}
+        className={cn(
+          "flex items-center justify-between gap-2.5 outline-none",
+          !empty && "min-h-11",
+        )}
       >
-        {snapshot?.partial && (
-          <Alert className="mb-4 border-warning-foreground/20 bg-warning/60">
-            <AlertCircle aria-hidden="true" />
-            <AlertTitle>Consulta parcial</AlertTitle>
-            <AlertDescription>
-              Algunas conexiones no respondieron. Las billeteras disponibles se
-              muestran abajo.
-            </AlertDescription>
-          </Alert>
-        )}
-
-        {state.status === "failed" && (
-          <Alert variant="destructive" className="mb-4">
-            <AlertCircle aria-hidden="true" />
-            <AlertTitle>No pudimos cargar tus billeteras</AlertTitle>
-            <AlertDescription>
-              Revisá tu conexión e intentá de nuevo. No se modificó ninguna
-              vinculación.
-            </AlertDescription>
-            <div className="mt-3">
-              <Button variant="outline" onClick={refresh} disabled={refreshing}>
-                {refreshing ? (
-                  <Spinner aria-hidden="true" />
-                ) : (
-                  <RefreshCw aria-hidden="true" />
-                )}
-                Reintentar
-              </Button>
-            </div>
-          </Alert>
-        )}
-
-        {state.status === "loading" && (
-          <div
-            className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-3"
-            aria-label="Cargando"
+        <PageHeading>Billeteras</PageHeading>
+        {loading ? (
+          <p
+            role="status"
+            className="flex min-h-11 items-center gap-2 text-[13px]/[17px] text-muted-foreground"
           >
-            {Array.from({ length: 3 }, (_, index) => (
-              <div
-                key={index}
-                className="h-40 animate-pulse rounded-2xl bg-card shadow-floating-panel motion-reduce:animate-none"
-              />
-            ))}
-          </div>
-        )}
-
-        {state.status === "ready" && accounts.length > 0 && (
-          <div className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-3">
-            {accounts.map((account) => (
-              <WalletCard
-                key={account.id}
-                account={account}
-                busy={busy || operationBusy}
-                onAction={openOperation}
-              />
-            ))}
-          </div>
-        )}
-
-        {state.status === "ready" && accounts.length === 0 && (
-          <div className="flex min-h-[24rem] flex-col items-center justify-center px-5 py-10 text-center">
-            <Image
-              src="/illustrations/03-wallet.svg"
-              alt=""
-              width={112}
-              height={112}
-              className="mb-5"
+            <LoaderCircle
+              aria-hidden="true"
+              className="size-4 animate-spin motion-reduce:animate-none"
             />
-            <h2 className="font-heading text-base font-semibold">
+            Consultando
+          </p>
+        ) : (
+          !empty && linkButton
+        )}
+      </div>
+      <p role="status" className="sr-only">
+        {notice}
+      </p>
+      {queryFailed && (
+        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-2.5 gap-y-2 rounded-[11px] bg-destructive-surface p-3 text-error-text md:grid-cols-[auto_minmax(0,1fr)_auto] md:items-center md:p-4">
+          <span className="row-span-2 grid size-[58px] place-items-center rounded-[10px] bg-white/40 md:row-span-1 md:size-[41px]">
+            <CircleX aria-hidden="true" className="size-7.5 md:size-6" />
+          </span>
+          <div role="status" className="min-w-0">
+            <p className="text-[15px]/[19px] font-bold">
+              No pudimos cargar tus billeteras
+            </p>
+            <p className="mt-[5px] text-[13px]/[17px] font-medium text-[#85413c]">
+              Volvé a intentar la consulta.
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={syncing}
+            className="col-start-2 h-11 w-[110px] cursor-pointer rounded-full border-none bg-[#e9c2ba] px-3 text-[13px] font-semibold text-[#6e2e29] hover:bg-[#e1afa4] md:col-start-3 md:h-10"
+            onClick={retry}
+          >
+            <RotateCw
+              aria-hidden="true"
+              className={cn(
+                "size-3.5",
+                syncing && "animate-spin motion-reduce:animate-none",
+              )}
+            />
+            {syncing ? "Consultando" : "Reintentar"}
+          </Button>
+        </div>
+      )}
+      {empty ? (
+        <section
+          aria-label="Sin billeteras"
+          className="flex min-h-[390px] flex-col items-center justify-center gap-6.5 px-4 py-9 text-center md:min-h-[382px]"
+        >
+          <Image
+            src="/illustrations/03-wallet.svg"
+            alt=""
+            width={148}
+            height={148}
+            className="size-37 object-contain"
+          />
+          <div className="flex flex-col items-center gap-3.5">
+            <h2 className="max-w-[18rem] text-[19px]/[25px] font-semibold md:max-w-none md:text-[23px]/[30px]">
               Todavía no tenés billeteras vinculadas
             </h2>
-            <p className="mt-1 max-w-sm text-sm text-muted-foreground">
+            <p className="text-sm/4.5 text-muted-foreground">
               Vinculá una para ver tus saldos y movimientos.
             </p>
-            <Button onClick={openLink} className="mt-4 rounded-full px-4">
-              <Link2 aria-hidden="true" />
-              Vincular
-            </Button>
+            {linkButton}
           </div>
-        )}
-
-        {state.status === "ready" && accounts.length > 0 && (
-          <div className="mt-4 flex justify-end">
-            <Button
-              variant="ghost"
-              onClick={refresh}
-              disabled={busy}
-              className="rounded-full text-muted-foreground"
-            >
-              {busy ? (
-                <Spinner aria-hidden="true" />
-              ) : (
-                <RefreshCw aria-hidden="true" />
-              )}
-              {busy ? "Actualizando…" : "Actualizar"}
-            </Button>
-          </div>
-        )}
-      </section>
-
-      <WalletsActionDialog
-        modal={modal}
-        setModal={setModal}
-        usedProviders={usedProviders}
-        operationBusy={operationBusy}
-        operationState={operationState}
-        operationMessage={operationMessage}
-        onPerform={perform}
-        onDismiss={closeModal}
+        </section>
+      ) : (
+        (loading || snapshot) && (
+          <section
+            aria-label="Proveedores vinculados"
+            aria-busy={loading}
+            className="grid items-start gap-2 md:gap-3.5 lg:grid-cols-3"
+          >
+            {walletProviders.map((provider) => {
+              if (loading) return <WalletCardSkeleton key={provider.id} />;
+              const connection = snapshot?.connections.find(
+                ({ id }) => id === provider.id,
+              );
+              if (!connection) return null;
+              return (
+                <WalletCard
+                  key={provider.id}
+                  provider={provider}
+                  connection={connection}
+                  unavailable={
+                    snapshot?.unavailable.includes(provider.id) ?? false
+                  }
+                  syncing={syncing}
+                  compact={compact}
+                  onOptions={(source) =>
+                    show({ kind: "options", provider }, source)
+                  }
+                  onRevoke={(source) =>
+                    show({ kind: "revoke", provider }, source)
+                  }
+                  onReactivate={(source) =>
+                    show({ kind: "reactivate", provider }, source)
+                  }
+                  onRetry={retry}
+                />
+              );
+            })}
+          </section>
+        )
+      )}
+      <WalletDialog
+        compact={compact}
+        panel={panel}
+        snapshot={snapshot}
+        open={open}
+        busy={busy}
+        onClose={() => setOpen(false)}
+        onChange={setPanel}
+        onConfirm={confirm}
+        finalFocus={() =>
+          trigger.current?.isConnected ? trigger.current : heading.current
+        }
       />
-    </>
+      <Toaster
+        richColors
+        position={compact ? "top-right" : "bottom-right"}
+        className="min-[601px]:w-90!"
+        offset={24}
+        mobileOffset={16}
+        closeButton
+        containerAriaLabel="Avisos de Billeteras"
+        icons={{
+          loading: (
+            <LoaderCircle
+              aria-hidden="true"
+              className="size-5 animate-spin motion-reduce:animate-none"
+            />
+          ),
+          success: <Check aria-hidden="true" className="size-4" />,
+          error: <X aria-hidden="true" className="size-4" />,
+          close: <X aria-hidden="true" className="size-4" />,
+        }}
+        toastOptions={{
+          unstyled: true,
+          closeButtonAriaLabel: "Cerrar aviso",
+          classNames: {
+            toast:
+              "group/toast flex min-h-20 w-full items-center gap-2.5 rounded-[12px] bg-muted px-3 py-2.5 font-sans text-[#33312b] shadow-floating-panel data-[type=error]:bg-destructive-surface data-[type=error]:text-error-text data-[type=success]:bg-success data-[type=success]:text-success-foreground",
+            icon: "relative grid size-8 shrink-0 place-items-center rounded-full bg-[#33312b] text-white group-data-[type=error]/toast:bg-destructive group-data-[type=success]/toast:bg-success-foreground",
+            content: "flex min-w-0 flex-1 flex-col gap-1",
+            title: "text-base/5 font-semibold",
+            description: "text-sm/5",
+            closeButton:
+              "order-last grid size-11 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-ring",
+          },
+        }}
+      />
+    </div>
   );
 }

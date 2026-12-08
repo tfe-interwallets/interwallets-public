@@ -17,7 +17,7 @@ import {
   type BalanceSnapshot,
 } from "@/lib/balances/demo-balances";
 import { cn } from "@/lib/utils";
-import { AnimatedBalance } from "./animated-balance";
+import { AnimatedBalance } from "../../_components/animated-balance";
 
 type BalanceSummaryProps = {
   snapshot: BalanceSnapshot | null;
