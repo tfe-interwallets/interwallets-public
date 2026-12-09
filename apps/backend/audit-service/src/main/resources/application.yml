@@ -1,0 +1,89 @@
+server:
+  port: ${AUDIT_PORT:8086}
+
+spring:
+  application:
+    name: audit-service
+  datasource:
+    url: ${AUDIT_DB_URL:jdbc:postgresql://localhost:5432/interwallets_audit}
+    # Runtime role: SELECT + INSERT only (created by V1__init.sql).
+    username: ${AUDIT_APP_DB_USER:audit_app}
+    password: ${AUDIT_APP_DB_PASSWORD:audit_app_local}
+    hikari:
+      maximum-pool-size: 10
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    # Migration role: database owner, allowed to create the table and the app role.
+    user: ${AUDIT_DB_MIGRATION_USER:audit}
+    password: ${AUDIT_DB_MIGRATION_PASSWORD:audit_local}
+    placeholders:
+      audit_app_password: ${AUDIT_APP_DB_PASSWORD:audit_app_local}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/interwallets}
+  cloud:
+    function:
+      # Empty by default: the consumer bean is conditional on this property, so no Kafka
+      # connection is attempted at startup. Set KAFKA_FUNCTIONS=auditEvents to activate it.
+      definition: ${KAFKA_FUNCTIONS:}
+    stream:
+      kafka:
+        binder:
+          brokers: ${KAFKA_BROKERS:localhost:29092}
+      bindings:
+        # TODO: implement the auditEvents consumer (append-only insert + hash chain).
+        auditEvents-in-0:
+          destination: audit.events
+          group: audit-service
+          content-type: application/json
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: false
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+    enabled: ${EUREKA_CLIENT_ENABLED:true}
+  instance:
+    prefer-ip-address: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: when_authorized
+  tracing:
+    sampling:
+      probability: ${TRACING_SAMPLE_RATE:1.0}
+    export:
+      # No OTLP collector runs in the local skeleton; set TRACING_EXPORT_ENABLED=true to export.
+      enabled: ${TRACING_EXPORT_ENABLED:false}
+  otlp:
+    metrics:
+      export:
+        # Metrics are not shipped in the local skeleton (no collector).
+        enabled: ${METRICS_EXPORT_ENABLED:false}
+
+app:
+  security:
+    audience: ${JWT_AUDIENCE:interwallets-api}
+
+info:
+  app:
+    name: ${spring.application.name}
+    version: 0.1.0-SNAPSHOT

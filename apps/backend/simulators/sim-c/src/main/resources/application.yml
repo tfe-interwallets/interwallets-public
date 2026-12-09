@@ -1,0 +1,36 @@
+server:
+  port: ${SIM_C_PORT:9003}
+
+spring:
+  application:
+    name: sim-c
+  datasource:
+    url: ${SIM_C_DB_URL:jdbc:postgresql://localhost:5432/interwallets_sim_c}
+    username: ${SIM_C_DB_USER:sim_c}
+    password: ${SIM_C_DB_PASSWORD:sim_c_local}
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+management:
+  server:
+    port: ${SIM_C_MANAGEMENT_PORT:9103}
+  endpoints:
+    web:
+      base-path: /
+      exposure:
+        include: health,info,sim-admin
+  endpoint:
+    health:
+      show-details: never
+  tracing:
+    sampling:
+      probability: ${TRACING_SAMPLE_RATE:1.0}
+    export:
+      # No OTLP collector runs in the local skeleton; set TRACING_EXPORT_ENABLED=true to export.
+      enabled: ${TRACING_EXPORT_ENABLED:false}
+  otlp:
+    metrics:
+      export:
+        # Metrics are not shipped in the local skeleton (no collector).
+        enabled: ${METRICS_EXPORT_ENABLED:false}

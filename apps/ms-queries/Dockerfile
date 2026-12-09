@@ -4,8 +4,9 @@ WORKDIR /app
 
 COPY --chmod=0755 gradlew ./
 COPY gradle/ gradle/
-COPY build.gradle.kts settings.gradle.kts ./
+COPY build.gradle.kts settings.gradle.kts gradle.properties ./
 COPY apps/ms-queries/ apps/ms-queries/
+COPY apps/backend/ apps/backend/
 RUN --mount=type=cache,target=/root/.gradle,sharing=locked \
     ./gradlew :ms-queries:bootJar --no-daemon \
     && cp apps/ms-queries/build/libs/*.jar /app/service.jar

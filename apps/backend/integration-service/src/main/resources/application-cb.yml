@@ -1,0 +1,9 @@
+# Circuit-breaker profile. TODO: tune after a pilot run.
+resilience4j:
+  circuitbreaker:
+    configs:
+      provider-default:
+        minimum-number-of-calls: 10
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 30s
+        permitted-number-of-calls-in-half-open-state: 3

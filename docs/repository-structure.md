@@ -1,5 +1,5 @@
 # Estructura del repositorio
-**Version 1.3.0** · InterWallets · 2026-12-06
+**Version 1.4.0** · InterWallets · 2026-12-07
 
 ---
 
@@ -17,10 +17,28 @@ interwallets/
 ├── .github/              # Instrucciones para GitHub Copilot
 ├── apps/
 │   ├── web/              # Interfaz Next.js
-│   └── ms-queries/       # Servicio de consultas en Spring Boot
+│   ├── ms-queries/       # Servicio de consultas en Spring Boot
+│   └── backend/          # Plataforma de microservicios Spring Boot
+│       ├── common-model/
+│       ├── eureka-server/
+│       ├── api-gateway/
+│       ├── consent-service/
+│       ├── query-service/
+│       ├── transfer-service/
+│       ├── integration-service/
+│       ├── audit-service/
+│       ├── simulators/
+│       ├── docker/       # Inicialización de PostgreSQL y realm de Keycloak
+│       ├── Dockerfile    # Imagen de eureka-server
+│       └── docker-compose.yml
 ├── design/               # Diseño editable en Pencil
 ├── docs/                 # Guías del equipo
-└── gradle/wrapper/        # Archivos auxiliares del Gradle Wrapper
+├── gradle/wrapper/       # Archivos auxiliares del Gradle Wrapper
+├── build.gradle.kts      # Configuración compartida del build Gradle
+├── settings.gradle.kts   # Registro de todos los módulos Java del monorepo
+├── gradle.properties     # Memoria, paralelismo y caché de Gradle
+├── nx.json               # Plugins y tareas de Nx
+└── pnpm-workspace.yaml   # Paquetes JavaScript del monorepo
 ```
 
 El [README](../README.md) reúne los comandos y enlaza las guías del equipo.
@@ -31,9 +49,10 @@ El [README](../README.md) reúne los comandos y enlaza las guías del equipo.
 | Propósito | Archivos a consultar |
 | --- | --- |
 | Node.js, pnpm y Nx | `.nvmrc` fija la versión de Node.js. `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml` y `nx.json` definen las dependencias, los proyectos y las tareas del monorepo. |
-| Java y Gradle | `settings.gradle.kts` registra el módulo Java y `build.gradle.kts` define la configuración compartida. `gradlew` y `gradlew.bat` ejecutan la versión fijada en `gradle/wrapper/`. Cada servicio tiene su propio `build.gradle.kts`. |
+| Java y Gradle | `settings.gradle.kts` registra todos los módulos Java —incluidos los de `apps/backend`— y `build.gradle.kts` define la toolchain, los BOMs de Spring y la configuración compartida. `gradlew` y `gradlew.bat` ejecutan la versión fijada en `gradle/wrapper/`. Cada servicio tiene su propio `build.gradle.kts`. |
 | Calidad de la web | `apps/web/` reúne las configuraciones de ESLint, Prettier y TypeScript. |
-| Docker y entorno local | `compose.yml` coordina las aplicaciones y `.env.template` documenta las variables locales. Cada `Dockerfile` define cómo se construye su aplicación y `.dockerignore` limita los archivos enviados a Docker. |
+| Backend | `apps/backend/README.md` documenta la arquitectura, los puertos, la seguridad y las migraciones. `apps/backend/docker-compose.yml` levanta PostgreSQL, Keycloak, Kafka, Redis y Eureka; `apps/backend/docker/` contiene su inicialización. |
+| Docker y entorno local | `compose.yml` coordina las aplicaciones base y `.env.template` documenta las variables locales. Cada `Dockerfile` define cómo se construye su aplicación y `.dockerignore` limita los archivos enviados a Docker. |
 | Agentes de IA | `AGENTS.md`, `CLAUDE.md` y `.github/copilot-instructions.md` contienen las instrucciones. `skills-lock.json` fija las skills que se pueden restaurar. [Guía de agentes](ai/README.md) |
 | Git | `.gitignore` enumera los archivos excluidos y `.gitattributes` define cómo trata Git los saltos de línea y los archivos binarios. [Flujo de Git](git-workflow.md) |
 
@@ -57,6 +76,7 @@ Git excluye las variables locales (`.env`), las dependencias (`node_modules/`), 
 ## 5. Historial de cambios
 
 **[NOTE]**
+- 1.4.0 · `apps/backend` integrado al build raíz y al grafo de Nx; árbol y tabla de configuración actualizados.
 - 1.3.0 · Ubicación del documento principal y de los recursos de diseño.
 - 1.2.0 · Carpetas para vistas, bibliotecas y recursos de Pencil.
 - 1.1.0 · Mapa simplificado del repositorio, configuración agrupada y ubicación oficial del diseño en Pencil.

@@ -1,0 +1,166 @@
+package com.interwallets.simb.api;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import com.interwallets.simb.infrastructure.control.SimControlState;
+import org.springframework.dao.EmptyResultDataAccessException;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * Contract B: {@code /v1/wallets}, cursor pagination, {@code acct}/{@code ccy} field names,
+ * amounts in minor units, timestamps in epoch millis, LEDGER balance.
+ */
+@RestController
+@RequestMapping("/v1/wallets")
+public class SimBWalletController {
+
+    private static final long STALE_EPOCH_MS = 1735689600000L; // 2025-01-01T00:00:00Z
+
+    private final JdbcTemplate jdbcTemplate;
+    private final SimControlState controlState;
+
+    public SimBWalletController(JdbcTemplate jdbcTemplate, SimControlState controlState) {
+        this.jdbcTemplate = jdbcTemplate;
+        this.controlState = controlState;
+    }
+
+    @GetMapping
+    public Map<String, Object> wallets(
+            @RequestParam(required = false) String cursor,
+            @RequestParam(defaultValue = "10") int limit) {
+        String after = cursor == null || cursor.isBlank() ? "" : cursor;
+        List<Map<String, Object>> results = jdbcTemplate.query(
+                """
+                SELECT acct, owner_ref, ccy
+                FROM wallet
+                WHERE acct > ?
+                ORDER BY acct
+                LIMIT ?
+                """,
+                (rs, rowNum) -> {
+                    Map<String, Object> item = new LinkedHashMap<>();
+                    item.put("acct", rs.getString("acct"));
+                    item.put("owner", rs.getString("owner_ref"));
+                    item.put("ccy", rs.getString("ccy"));
+                    return item;
+                },
+                after, limit);
+        String nextCursor = results.size() == limit
+                ? String.valueOf(results.get(results.size() - 1).get("acct"))
+                : null;
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("results", results);
+        body.put("next_cursor", nextCursor);
+        return body;
+    }
+
+    @GetMapping("/{acct}/balance")
+    public Map<String, Object> balance(@PathVariable String acct) {
+        Map<String, Object> row = jdbcTemplate.queryForMap(
+                """
+                SELECT b.ledger_minor, b.as_of, w.ccy
+                FROM wallet_balance b
+                JOIN wallet w ON w.acct = b.acct
+                WHERE b.acct = ?
+                """,
+                acct);
+        long asOf = controlState.isStaleData()
+                ? STALE_EPOCH_MS
+                : ((Number) row.get("as_of")).longValue();
+        return Map.of(
+                "acct", acct,
+                "ledger_minor", ((Number) row.get("ledger_minor")).longValue(),
+                "ccy", row.get("ccy"),
+                "as_of", asOf,
+                "balance_type", "LEDGER");
+    }
+
+    @GetMapping("/{acct}/movements")
+    public Map<String, Object> movements(
+            @PathVariable String acct,
+            @RequestParam(required = false) String cursor,
+            @RequestParam(defaultValue = "10") int limit) {
+        String after = cursor == null || cursor.isBlank() ? "" : cursor;
+        List<Map<String, Object>> results = jdbcTemplate.query(
+                """
+                SELECT txn, amt_minor, ccy, kind, posted_ms, memo
+                FROM wallet_txn
+                WHERE acct = ? AND txn > ?
+                ORDER BY txn
+                LIMIT ?
+                """,
+                (rs, rowNum) -> {
+                    Map<String, Object> item = new LinkedHashMap<>();
+                    item.put("txn", rs.getString("txn"));
+                    item.put("amt_minor", rs.getLong("amt_minor"));
+                    item.put("ccy", rs.getString("ccy"));
+                    item.put("kind", rs.getString("kind"));
+                    item.put("posted_ms", rs.getLong("posted_ms"));
+                    item.put("memo", rs.getString("memo"));
+                    return item;
+                },
+                acct, after, limit);
+        String nextCursor = results.size() == limit
+                ? String.valueOf(results.get(results.size() - 1).get("txn"))
+                : null;
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("acct", acct);
+        body.put("results", results);
+        body.put("next_cursor", nextCursor);
+        return body;
+    }
+
+    @PostMapping("/{acct}/debit")
+    public Map<String, Object> debit(
+            @PathVariable String acct, @RequestBody SimBOperationRequest request) {
+        return applyOperation(acct, request, "D");
+    }
+
+    @PostMapping("/{acct}/credit")
+    public Map<String, Object> credit(
+            @PathVariable String acct, @RequestBody SimBOperationRequest request) {
+        return applyOperation(acct, request, "C");
+    }
+
+    private Map<String, Object> applyOperation(
+            String acct, SimBOperationRequest request, String kind) {
+        long delta = kind.equals("C") ? request.amountMinor() : -request.amountMinor();
+        int updated = jdbcTemplate.update(
+                """
+                UPDATE wallet_balance
+                SET ledger_minor = ledger_minor + ?, as_of = ?
+                WHERE acct = ? AND (? = 'C' OR ledger_minor >= ?)
+                """,
+                delta, System.currentTimeMillis(), acct, kind, request.amountMinor());
+        if (updated == 0) {
+            return Map.of("state", "REJECTED", "reason", "INSUFFICIENT_LEDGER_OR_UNKNOWN_WALLET");
+        }
+        String reference = "B-" + kind + "-" + UUID.randomUUID();
+        jdbcTemplate.update(
+                """
+                INSERT INTO wallet_txn (txn, acct, amt_minor, ccy, kind, posted_ms, memo)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                reference, acct, request.amountMinor(), request.ccy(), kind,
+                System.currentTimeMillis(), request.ref());
+        return Map.of("provider_ref", reference, "state", "OK");
+    }
+
+    @ExceptionHandler(EmptyResultDataAccessException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public Map<String, Object> notFound() {
+        return Map.of("error", "wallet_not_found");
+    }
+}

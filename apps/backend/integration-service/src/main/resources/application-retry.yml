@@ -1,0 +1,10 @@
+# Retry profile: reads may be retried. Writes MUST NOT be retried (idempotency is handled by
+# transfer-service). TODO: tune after a pilot run.
+resilience4j:
+  retry:
+    configs:
+      provider-default:
+        max-attempts: 3
+        wait-duration: 300ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2

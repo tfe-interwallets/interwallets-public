@@ -1,0 +1,16 @@
+# Full profile: retry (reads only) + circuit breaker. TODO: tune after a pilot run.
+resilience4j:
+  retry:
+    configs:
+      provider-default:
+        max-attempts: 3
+        wait-duration: 300ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+  circuitbreaker:
+    configs:
+      provider-default:
+        minimum-number-of-calls: 10
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 30s
+        permitted-number-of-calls-in-half-open-state: 3

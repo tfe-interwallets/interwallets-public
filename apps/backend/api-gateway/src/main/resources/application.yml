@@ -1,0 +1,111 @@
+server:
+  port: ${GATEWAY_PORT:8080}
+
+spring:
+  application:
+    name: api-gateway
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 2s
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/interwallets}
+  cloud:
+    gateway:
+      server:
+        webflux:
+          default-filters:
+            - DedupeResponseHeader=Access-Control-Allow-Credentials Access-Control-Allow-Origin
+            - TokenRelay
+            - name: CircuitBreaker
+              args:
+                name: gatewayCircuitBreaker
+                fallbackUri: forward:/fallback
+            - name: RequestRateLimiter
+              args:
+                key-resolver: "#{@userKeyResolver}"
+                redis-rate-limiter.replenishRate: ${GATEWAY_RATE_REPLENISH:20}
+                redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_BURST:40}
+                redis-rate-limiter.requestedTokens: 1
+          routes:
+            - id: consent-service
+              uri: lb://consent-service
+              predicates:
+                - Path=/api/consents/**,/api/accounts/**
+            - id: query-service
+              uri: lb://query-service
+              predicates:
+                - Path=/api/queries/**
+            - id: transfer-service
+              uri: lb://transfer-service
+              predicates:
+                - Path=/api/transfers/**
+            - id: integration-service
+              uri: lb://integration-service
+              predicates:
+                - Path=/api/integrations/**
+            - id: audit-service
+              uri: lb://audit-service
+              predicates:
+                - Path=/api/audit/**
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+    enabled: ${EUREKA_CLIENT_ENABLED:true}
+  instance:
+    prefer-ip-address: true
+
+resilience4j:
+  circuitbreaker:
+    configs:
+      gateway-default:
+        sliding-window-size: 20
+        minimum-number-of-calls: 10
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 5
+    instances:
+      gatewayCircuitBreaker:
+        base-config: gateway-default
+  timelimiter:
+    configs:
+      gateway-default:
+        timeout-duration: 5s
+    instances:
+      gatewayCircuitBreaker:
+        base-config: gateway-default
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: when_authorized
+  tracing:
+    sampling:
+      probability: ${TRACING_SAMPLE_RATE:1.0}
+    export:
+      # No OTLP collector runs in the local skeleton; set TRACING_EXPORT_ENABLED=true to export.
+      enabled: ${TRACING_EXPORT_ENABLED:false}
+  otlp:
+    metrics:
+      export:
+        # Metrics are not shipped in the local skeleton (no collector).
+        enabled: ${METRICS_EXPORT_ENABLED:false}
+
+app:
+  security:
+    audience: ${JWT_AUDIENCE:interwallets-api}
+
+info:
+  app:
+    name: ${spring.application.name}
+    version: 0.1.0-SNAPSHOT

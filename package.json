@@ -14,7 +14,17 @@
     "format": "pnpm --filter web run format",
     "format:check": "pnpm --filter web run format:check",
     "dev:web": "nx dev web",
-    "dev:queries": "nx bootRun :ms-queries"
+    "dev:queries": "nx bootRun :ms-queries",
+    "dev:eureka": "nx bootRun :backend:eureka-server",
+    "dev:gateway": "nx bootRun :backend:api-gateway",
+    "dev:consent": "nx bootRun :backend:consent-service",
+    "dev:query": "nx bootRun :backend:query-service",
+    "dev:transfer": "nx bootRun :backend:transfer-service",
+    "dev:integration": "nx bootRun :backend:integration-service",
+    "dev:audit": "nx bootRun :backend:audit-service",
+    "dev:sim-a": "nx bootRun :backend:simulators:sim-a",
+    "dev:sim-b": "nx bootRun :backend:simulators:sim-b",
+    "dev:sim-c": "nx bootRun :backend:simulators:sim-c"
   },
   "devDependencies": {
     "@nx/gradle": "24.1.0",

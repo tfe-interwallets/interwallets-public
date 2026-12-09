@@ -1,0 +1,83 @@
+server:
+  port: ${CONSENT_PORT:8082}
+
+spring:
+  application:
+    name: consent-service
+  datasource:
+    url: ${CONSENT_DB_URL:jdbc:postgresql://localhost:5432/interwallets_consent}
+    username: ${CONSENT_DB_USER:consent}
+    password: ${CONSENT_DB_PASSWORD:consent_local}
+    hikari:
+      maximum-pool-size: 10
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/interwallets}
+  cloud:
+    function:
+      # Empty by default: the consumer bean is conditional on this property, so no Kafka
+      # connection is attempted at startup. Set KAFKA_FUNCTIONS=userDeleted to activate it.
+      definition: ${KAFKA_FUNCTIONS:}
+    stream:
+      kafka:
+        binder:
+          brokers: ${KAFKA_BROKERS:localhost:29092}
+      bindings:
+        # TODO: implement the userDeleted consumer (revoke links, delete credentials).
+        userDeleted-in-0:
+          destination: user.events
+          group: consent-service
+          content-type: application/json
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: false
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+    enabled: ${EUREKA_CLIENT_ENABLED:true}
+  instance:
+    prefer-ip-address: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: when_authorized
+  tracing:
+    sampling:
+      probability: ${TRACING_SAMPLE_RATE:1.0}
+    export:
+      # No OTLP collector runs in the local skeleton; set TRACING_EXPORT_ENABLED=true to export.
+      enabled: ${TRACING_EXPORT_ENABLED:false}
+  otlp:
+    metrics:
+      export:
+        # Metrics are not shipped in the local skeleton (no collector).
+        enabled: ${METRICS_EXPORT_ENABLED:false}
+
+app:
+  security:
+    audience: ${JWT_AUDIENCE:interwallets-api}
+
+info:
+  app:
+    name: ${spring.application.name}
+    version: 0.1.0-SNAPSHOT

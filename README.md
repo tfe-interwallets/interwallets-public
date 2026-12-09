@@ -1,5 +1,5 @@
 # InterWallets
-**Version 1.5.0** · InterWallets · 2026-11-28
+**Version 1.6.0** · InterWallets · 2026-11-28
 
 ---
 
@@ -12,12 +12,15 @@ Leé los bloques `[SPEC]` y `[BUG]` como referencia. Leé `[NOTE]` si necesitás
 ## 1. Aplicaciones
 
 **[SPEC]**
-InterWallets es el monorepo del prototipo académico de integración de billeteras virtuales. Los ejecutables viven en `apps/`.
+InterWallets es el monorepo del prototipo académico de integración de billeteras virtuales. Los ejecutables viven en `apps/` y Nx los descubre desde la configuración raíz.
 
 | Aplicación | Base inicial |
 | --- | --- |
 | `web` | Next.js con App Router y TypeScript |
 | `ms-queries` | Spring Boot con Java 25 y un endpoint de salud local |
+| `backend` | Plataforma de microservicios Spring Boot: `eureka-server`, `api-gateway`, `consent-service`, `query-service`, `transfer-service`, `integration-service`, `audit-service` y los simuladores `sim-a`, `sim-b` y `sim-c` |
+
+El detalle de los servicios del backend está en la [guía del backend](apps/backend/README.md).
 
 ## 2. Arranque local
 
@@ -35,8 +38,10 @@ pnpm typecheck
 pnpm build
 ```
 
+- `pnpm exec nx show projects` lista los proyectos del monorepo, incluidos los módulos Gradle de `apps/backend`.
 - `pnpm lint` ejecuta ESLint para Next.js y TypeScript.
 - `pnpm format:check` comprueba el formato de la web. `pnpm format` aplica Prettier.
+- `pnpm build` ejecuta la tarea `build` de todos los proyectos, incluidos `bootJar` y los tests de los servicios Java.
 
 ## 4. Documentación del equipo
 
@@ -49,6 +54,7 @@ pnpm build
 ## 5. Historial de cambios
 
 **[NOTE]**
+- 1.6.0 · Backend Gradle integrado en `apps/backend`, registrado en el build raíz y descubierto por Nx.
 - 1.5.0 · Guía de extensiones y configuración de VS Code.
 - 1.4.0 · Guía de estructura del repositorio y ubicación del diseño en Pencil.
 - 1.3.0 · Guía de desarrollo local para terminales y Docker Compose.
