@@ -1,5 +1,6 @@
 import NextAuth from "next-auth";
 import Keycloak from "next-auth/providers/keycloak";
+import { SESSION_MAX_AGE_SECONDS } from "./session-policy";
 
 const REFRESH_WINDOW_SECONDS = 60;
 
@@ -71,7 +72,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   providers: [Keycloak],
   session: {
     strategy: "jwt",
-    maxAge: 30 * 60,
+    maxAge: SESSION_MAX_AGE_SECONDS,
   },
   pages: {
     signIn: "/login",

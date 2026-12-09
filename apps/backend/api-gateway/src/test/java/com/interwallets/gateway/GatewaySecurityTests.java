@@ -67,6 +67,11 @@ class GatewaySecurityTests {
     }
 
     @Test
+    void rejectsExpiredJwt() throws Exception {
+        assertEquals(401, get("/health-secured", token(Instant.now().minusSeconds(300))).statusCode());
+    }
+
+    @Test
     void doesNotExposeInternalOrAdminRoutes() throws Exception {
         assertEquals(403, get("/internal/ping", token()).statusCode());
         assertEquals(403, get("/sim-admin", token()).statusCode());
@@ -81,18 +86,23 @@ class GatewaySecurityTests {
     }
 
     private static String token() {
+        return token(Instant.now().plusSeconds(300));
+    }
+
+    private static String token(Instant expiresAt) {
         RSAKey rsaKey = new RSAKey.Builder((RSAPublicKey) KEY_PAIR.getPublic())
                 .privateKey((RSAPrivateKey) KEY_PAIR.getPrivate())
                 .keyID("test")
                 .build();
         JwtEncoder encoder = new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(rsaKey)));
         Instant now = Instant.now();
+        Instant issuedAt = expiresAt.isBefore(now) ? expiresAt.minusSeconds(300) : now;
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .issuer(ISSUER)
                 .subject(USER_ID)
                 .audience(List.of(AUDIENCE))
-                .issuedAt(now)
-                .expiresAt(now.plusSeconds(300))
+                .issuedAt(issuedAt)
+                .expiresAt(expiresAt)
                 .claim("scope", "accounts:read transfers:write")
                 .claim("realm_access", Map.of("roles", List.of("wallet-user")))
                 .build();

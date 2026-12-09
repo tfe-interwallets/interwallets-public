@@ -14,6 +14,7 @@
     "format": "pnpm --filter web run format",
     "format:check": "pnpm --filter web run format:check",
     "dev:web": "nx dev web",
+    "test:web": "vitest run --config apps/web/vitest.config.ts",
     "dev:queries": "nx bootRun :ms-queries",
     "dev:eureka": "nx bootRun :backend:eureka-server",
     "dev:gateway": "nx bootRun :backend:api-gateway",
@@ -29,6 +30,7 @@
   "devDependencies": {
     "@nx/gradle": "24.1.0",
     "@nx/next": "24.1.0",
-    "nx": "24.1.0"
+    "nx": "24.1.0",
+    "vitest": "^3.2.4"
   }
 }
