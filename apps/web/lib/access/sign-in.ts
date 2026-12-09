@@ -1,4 +1,6 @@
-import { queueQuickGuideOnFirstSignIn } from "./quick-guide-preference";
+"use server";
+
+import { signIn } from "@/lib/access/auth";
 import {
   demoSessionCookie,
   demoSessionEndpoint,
@@ -6,7 +8,13 @@ import {
   type SignInResult,
 } from "./session";
 
-export async function signIn(credentials: Credentials): Promise<SignInResult> {
+export async function signInWithKeycloak() {
+  await signIn("keycloak", { redirectTo: "/balances" });
+}
+/* Delete when integration is complete */
+export async function signIn_mock(
+  credentials: Credentials,
+): Promise<SignInResult> {
   try {
     const { startDemoWorker } = await import("#demo-worker");
     await startDemoWorker();
@@ -32,11 +40,9 @@ export async function signIn(credentials: Credentials): Promise<SignInResult> {
     const secure = location.protocol === "https:" ? "; Secure" : "";
     document.cookie = `${session}; Path=/; SameSite=Lax${secure}`;
 
-    if (!document.cookie.split("; ").includes(session)) {
-      return { status: "unavailable" };
-    }
-    queueQuickGuideOnFirstSignIn();
-    return { status: "success" };
+    return document.cookie.split("; ").includes(session)
+      ? { status: "success" }
+      : { status: "unavailable" };
   } catch {
     return { status: "unavailable" };
   }

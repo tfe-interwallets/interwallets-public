@@ -1,10 +1,8 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
-import {
-  demoNotificationCookie,
-  demoSessionCookie,
-} from "@/lib/access/session";
+import { auth } from "@/lib/access/auth";
+import { demoNotificationCookie } from "@/lib/access/session";
 import { cn } from "@/lib/utils";
 import { PrivateHeader } from "./_components/private-header";
 
@@ -13,10 +11,11 @@ export default async function PrivateLayout({
 }: {
   children: ReactNode;
 }) {
-  const jar = await cookies();
-  if (jar.get(demoSessionCookie)?.value !== "active") {
+  const session = await auth();
+  if (!session?.user) {
     redirect("/login");
   }
+  const jar = await cookies();
 
   return (
     <div
@@ -34,6 +33,8 @@ export default async function PrivateLayout({
       </a>
       <PrivateHeader
         notificationRead={jar.get(demoNotificationCookie)?.value === "read"}
+        userName={session.user.name ?? session.user.email ?? "Usuario"}
+        userEmail={session.user.email ?? "Sesión de Keycloak"}
       />
       <main
         id="main-content"

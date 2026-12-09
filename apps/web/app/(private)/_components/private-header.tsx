@@ -7,9 +7,13 @@ import { ProfileMenu, ProfilePreview } from "./profile-menu";
 export function PrivateHeader({
   notificationRead,
   examplePath,
+  userName,
+  userEmail,
 }: {
   notificationRead: boolean;
   examplePath?: string;
+  userName?: string;
+  userEmail?: string;
 }) {
   return (
     <header
@@ -29,7 +33,14 @@ export function PrivateHeader({
       <PrimaryNavigation examplePath={examplePath} />
       <div className="col-start-2 row-start-1 me-0.5 flex h-12 items-center gap-1 md:gap-1.75 lg:me-0">
         <NotificationMenu initiallyRead={notificationRead} />
-        {examplePath ? <ProfilePreview /> : <ProfileMenu />}
+        {examplePath ? (
+          <ProfilePreview />
+        ) : (
+          <ProfileMenu
+            userName={userName ?? "Usuario"}
+            userEmail={userEmail ?? ""}
+          />
+        )}
       </div>
     </header>
   );
