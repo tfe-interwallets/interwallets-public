@@ -51,9 +51,21 @@ pnpm build
 - Consultá la [guía de agentes y skills](docs/ai/README.md) para preparar Codex y Claude Code.
 - Consultá el [flujo de Git](docs/git-workflow.md) para integrar y promover funcionalidades.
 
-## 5. Historial de cambios
+## 5. Escaneo de secretos
+
+**[SPEC]**
+El workflow `Secret scan` ejecuta Gitleaks en cada pull request, en pushes a `main`, `master`
+y `develop`, manualmente y semanalmente. Descarga el historial Git completo y falla si detecta
+un secreto. Los resultados no se adjuntan como artefactos ni se publican en comentarios.
+
+Los valores de `.env.example` y otros archivos de ejemplo son datos sintéticos para desarrollo;
+no reutilices esos valores fuera de entornos locales. Si el escaneo encuentra una credencial real,
+revócala y rótala; quitarla del último commit no la elimina del historial.
+
+## 6. Historial de cambios
 
 **[NOTE]**
+- 1.7.0 · Escaneo de secretos del repositorio e historial en GitHub Actions.
 - 1.6.0 · Backend Gradle integrado en `apps/backend`, registrado en el build raíz y descubierto por Nx.
 - 1.5.0 · Guía de extensiones y configuración de VS Code.
 - 1.4.0 · Guía de estructura del repositorio y ubicación del diseño en Pencil.
