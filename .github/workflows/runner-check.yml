@@ -1,0 +1,58 @@
+name: Runner check
+
+# Confirms that the self-hosted runner (deploy-runner) picks up jobs and has what the
+# deploy needs: bash (Git Bash on Windows), Docker and Docker Compose.
+# Runs by hand, or on a push that changes this file in the self-hosted branch
+# (workflow_dispatch only shows up once the file is on main).
+on:
+  workflow_dispatch:
+  push:
+    branches: [infra/self-hosted-deploy]
+    paths: [.github/workflows/runner-check.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check self-hosted runner
+    runs-on: [self-hosted, Windows, X64]
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Use Git Bash (Windows)
+        # On Windows "bash" may resolve to C:\Windows\System32\bash.exe (the WSL
+        # launcher), which cannot run the runner's scripts. Put Git Bash first in
+        # PATH for the following steps, finding it from git.exe.
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $git = (Get-Command git.exe -ErrorAction Stop).Source
+          $root = Split-Path (Split-Path $git -Parent) -Parent
+          if (-not (Test-Path "$root\bin\bash.exe")) { $root = Split-Path $root -Parent }
+          if (-not (Test-Path "$root\bin\bash.exe")) { throw "Git Bash not found next to $git" }
+          [IO.File]::AppendAllText($env:GITHUB_PATH, "$root\bin`n")
+          Write-Output "Git Bash: $root\bin\bash.exe"
+
+      - name: Runner
+        run: |
+          echo "runner: $RUNNER_NAME · os: $RUNNER_OS · arch: $RUNNER_ARCH"
+          echo "user: $(whoami) · home: $HOME"
+          echo "bash: $(command -v bash)"
+          bash --version | head -1
+      - name: Docker
+        run: |
+          docker version --format 'docker client {{.Client.Version}} · server {{.Server.Version}} ({{.Server.Os}}/{{.Server.Arch}})'
+          docker compose version
+          docker buildx version
+      - name: Tools used by deploy.sh and smoke-test.sh
+        run: |
+          for tool in curl tar grep; do
+            printf '%-5s %s\n' "$tool" "$(command -v "$tool" || echo MISSING)"
+          done
+      - name: Ports 80 and 443 (Caddy)
+        # Informational: something else listening there would block the stack.
+        run: |
+          netstat -ano | grep -E 'LISTENING' | grep -E ':(80|443) ' || echo "80 and 443 are free"

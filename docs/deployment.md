@@ -1,5 +1,5 @@
 # Despliegue público
-**Version 1.2.0** · InterWallets · 2026-12-10
+**Version 1.3.0** · InterWallets · 2026-12-10
 
 ---
 
@@ -52,7 +52,8 @@ Como el navegador no llama nunca al gateway, no hace falta configurar CORS: toda
 | Caddy como proxy inverso | Nginx con Certbot | HTTPS automático, renovación incluida y configuración corta. |
 | Gateway sin exponer | Gateway público con CORS | Reduce la superficie de ataque y elimina la configuración de CORS. |
 | Imágenes en GHCR | Compilar en el servidor | El servidor solo descarga imágenes probadas; el despliegue es repetible y se puede volver a una versión anterior por etiqueta `sha-<commit>`. |
-| Secretos generados en el servidor | Secretos en GitHub | Los secretos de la aplicación nunca salen de la VM. GitHub solo guarda la clave SSH de despliegue. |
+| Secretos generados en el servidor | Secretos en GitHub | Los secretos de la aplicación nunca salen de la máquina destino. Con el runner, GitHub no guarda ningún secreto de despliegue; con SSH, solo la clave de despliegue. |
+| Dos métodos de despliegue, elegidos con `DEPLOY_METHOD` | Un único método | `runner` (por defecto): runner self-hosted en la máquina destino, sin puertos de entrada ni claves; funciona en una PC detrás de NAT/CGNAT. `ssh`: un runner de GitHub entra por SSH a una VPS pública. Los dos ejecutan el mismo `deploy.sh`. |
 | Una sola imagen genérica para los servicios Spring | Un Dockerfile por servicio | `apps/backend/Dockerfile` recibe `SERVICE` y evita duplicar diez archivos. Compila todos los módulos en una etapa compartida, por eso el pipeline construye todas las imágenes en una sola ejecución de `docker buildx bake` y Gradle corre una vez. |
 | Desplegar el backend real desde ya | Servidor de mocks (Prism, WireMock) | El esqueleto del backend arranca, responde a `/actuator/health` y valida JWT. Cada avance del backend se publica sin cambiar la infraestructura. |
 
@@ -77,6 +78,28 @@ Falta elegir el proveedor. Opciones evaluadas:
 ## 4. Preparar el servidor
 
 **[SPEC]**
+El workflow `Deploy` tiene dos métodos para llegar a la máquina destino. Elegilo con la variable `DEPLOY_METHOD` (sección 5):
+
+| Método | `DEPLOY_METHOD` | Cuándo usarlo |
+| --- | --- | --- |
+| A. Runner self-hosted | `runner` (por defecto) | Una PC propia o cualquier máquina sin IP pública o detrás de CGNAT. Hoy, `deploy-runner`. |
+| B. SSH | `ssh` | Una VPS con IP pública (Oracle, Hetzner, etc.) a la que GitHub puede entrar por SSH. |
+
+En los dos casos, en la máquina destino corre el mismo `deploy/scripts/deploy.sh` sobre `~/interwallets/deploy`, con el `.env` creado a mano una sola vez (paso común al final de esta sección).
+
+### 4.A Runner self-hosted
+
+El runner consulta a GitHub si hay trabajos pendientes mediante una conexión saliente, así que no hace falta SSH ni abrir puertos de entrada.
+
+1. **Runner.** Registralo en Settings → Actions → Runners con las etiquetas `self-hosted`, `Windows` y `X64`. Si lo instalás como servicio, configuralo para que corra con **tu usuario de Windows**: la cuenta por defecto (`NETWORK SERVICE`) no tiene acceso a Docker Desktop.
+2. **Requisitos de la máquina:** Docker Desktop abierto, Git for Windows (el job usa `bash`, `curl` y `tar` de Git Bash) y los puertos 80 y 443 libres. Para comprobarlo, ejecutá el workflow `Runner check` (`.github/workflows/runner-check.yml`).
+
+**[BUG]**
+En Windows, `shell: bash` puede resolver a `C:\Windows\System32\bash.exe`, el lanzador de WSL, porque System32 está antes que Git en el `PATH`. El paso falla con `wsl: Failed to translate ...` y `/bin/bash: C:Users...sh: No such file or directory`. Los jobs del runner empiezan con el paso *Use Git Bash (Windows)*: busca Git Bash a partir de `git.exe` (funciona aunque Git no esté en `C:\Program Files`) y lo antepone en `GITHUB_PATH` para los pasos siguientes.
+3. **Carpeta de despliegue.** El pipeline copia `deploy/` y `apps/backend/docker/` a una carpeta fija en cada despliegue. Por defecto es `$HOME/interwallets`; se puede cambiar con la variable `DEPLOY_DIR`.
+
+### 4.B SSH a una VPS
+
 1. Creá la VM con tu clave SSH y conectate como el usuario de despliegue.
 2. Copiá `deploy/scripts/bootstrap-vm.sh` al servidor y ejecutalo una vez. Instala Docker, configura `ufw`, `fail2ban`, las actualizaciones automáticas de seguridad y 4 GB de swap.
 
@@ -85,21 +108,39 @@ sudo DEPLOY_USER="$USER" bash bootstrap-vm.sh
 exit   # volvé a entrar para usar docker sin sudo
 ```
 
-3. Copiá la carpeta `deploy/` y `apps/backend/docker/` a `~/interwallets/` (el pipeline lo hace en cada despliegue) y generá los secretos.
-
-```bash
-cd ~/interwallets/deploy
-./scripts/generate-env.sh
-nano .env   # APP_DOMAIN, AUTH_DOMAIN e IMAGE_REGISTRY
-```
-
-4. Generá una clave SSH exclusiva para GitHub Actions y autorizala en el servidor.
+3. Generá una clave SSH exclusiva para GitHub Actions y autorizala en el servidor.
 
 ```bash
 ssh-keygen -t ed25519 -f interwallets-deploy -N "" -C "github-actions"
 cat interwallets-deploy.pub >> ~/.ssh/authorized_keys
 ssh-keyscan -t ed25519 <ip-del-servidor>   # contenido para DEPLOY_KNOWN_HOSTS
 ```
+
+El pipeline sube `deploy/` y `apps/backend/docker/` a `~/interwallets/` en cada despliegue.
+
+### 4.C Paso común: crear el `.env`
+
+Se hace una sola vez en la máquina destino (en Windows, desde Git Bash):
+
+```bash
+mkdir -p ~/interwallets && cd ~/interwallets
+git -C /ruta/al/repo archive HEAD deploy apps/backend/docker | tar -x
+cd deploy
+./scripts/generate-env.sh
+```
+
+Editá `~/interwallets/deploy/.env`:
+
+| Variable | VPS con dominio | PC con `*.localhost` (prueba del pipeline) |
+| --- | --- | --- |
+| `APP_DOMAIN` / `AUTH_DOMAIN` | `app.<dominio>` / `auth.<dominio>` | `app.localhost` / `auth.localhost` |
+| `IMAGE_REGISTRY` | `ghcr.io/tfe-interwallets` | `ghcr.io/tfe-interwallets` |
+| `DEPLOY_COMPOSE_FILES` | `compose.yml` | `compose.yml,compose.local.yml` (comas, sin espacios) |
+| `DEPLOY_PROJECT_NAME` | `interwallets` | `interwallets-deploy` (el stack de desarrollo ya se llama `interwallets`) |
+| `SMOKE_USE_CADDY_CA` | `false` | `true` (el smoke test confía en la CA local de Caddy) |
+
+**[NOTE]**
+Una VPS también puede usar el método A: después de `bootstrap-vm.sh`, instalá el runner con las etiquetas que correspondan (por ejemplo `Linux`) y definí `DEPLOY_RUNS_ON` (sección 5). Así no hace falta abrir el puerto 22 a GitHub.
 
 **[NOTE]**
 `generate-env.sh` crea `.env` con permisos `600` y no lo sobrescribe nunca. Si se pierde, PostgreSQL y Keycloak conservan las contraseñas viejas en sus volúmenes: guardá una copia del archivo en un gestor de contraseñas del equipo.
@@ -109,19 +150,32 @@ ssh-keyscan -t ed25519 <ip-del-servidor>   # contenido para DEPLOY_KNOWN_HOSTS
 **[SPEC]**
 En **Settings → Environments** creá el entorno `staging` y cargá estos valores.
 
-| Tipo | Nombre | Valor |
-| --- | --- | --- |
-| Secreto | `DEPLOY_SSH_KEY` | Contenido de la clave privada `interwallets-deploy`. |
-| Secreto | `DEPLOY_KNOWN_HOSTS` | Salida de `ssh-keyscan`. Evita aceptar a ciegas la huella del servidor. |
-| Variable | `DEPLOY_HOST` | IP o nombre del servidor. |
-| Variable | `DEPLOY_USER` | Usuario de despliegue. |
-| Variable | `APP_DOMAIN` | Igual que en `deploy/.env`. |
-| Variable | `AUTH_DOMAIN` | Igual que en `deploy/.env`. |
+| Tipo | Nombre | Método | Valor |
+| --- | --- | --- | --- |
+| Variable | `APP_DOMAIN` | Ambos | Igual que en `deploy/.env`. |
+| Variable | `AUTH_DOMAIN` | Ambos | Igual que en `deploy/.env`. |
+| Variable | `DEPLOY_HOST` | SSH | IP o nombre del servidor. |
+| Variable | `DEPLOY_USER` | SSH | Usuario de despliegue. |
+| Secreto | `DEPLOY_SSH_KEY` | SSH | Contenido de la clave privada `interwallets-deploy`. |
+| Secreto | `DEPLOY_KNOWN_HOSTS` | SSH | Salida de `ssh-keyscan`. Evita aceptar a ciegas la huella del servidor. |
 
-En **Settings → Secrets and variables → Actions → Variables** del repositorio definí `DEPLOY_ENABLED=true` cuando el servidor esté listo. Si la VM es ARM, agregá `IMAGE_PLATFORMS=linux/amd64,linux/arm64`.
+En **Settings → Secrets and variables → Actions → Variables** del repositorio:
+
+| Variable | Obligatoria | Valor |
+| --- | --- | --- |
+| `DEPLOY_ENABLED` | Sí | `true` cuando la máquina destino esté lista. |
+| `DEPLOY_METHOD` | No | `runner` (por defecto) o `ssh`. |
+| `DEPLOY_DIR` | No | Runner: carpeta de despliegue. Por defecto, `$HOME/interwallets`. |
+| `DEPLOY_RUNS_ON` | No | Runner: etiquetas como lista JSON. Por defecto, `["self-hosted", "Windows", "X64"]`. |
+| `IMAGE_PLATFORMS` | No | `linux/amd64,linux/arm64` si la máquina destino es ARM. |
+
+En los dos métodos, la máquina destino descarga las imágenes con el token temporal del propio job (`GITHUB_TOKEN`), que vence al terminar, y el job cierra la sesión de GHCR al final. Con el runner no hace falta ningún secreto.
 
 **[NOTE]**
-Mientras `DEPLOY_ENABLED` no exista, el workflow `Deploy` solo publica las imágenes. El servidor descarga las imágenes con el token temporal del propio job, que vence al terminar, así que no queda ninguna credencial de larga duración en la VM.
+Mientras `DEPLOY_ENABLED` no exista, el workflow `Deploy` solo publica las imágenes.
+
+**[NOTE]**
+Si el repositorio es público, en Settings → Actions → General exigí aprobación para los workflows de PRs de forks. Ningún workflow corre en el runner por `pull_request`, pero un runner en una máquina propia no debería ejecutar código ajeno.
 
 ## 6. Pipeline de CI/CD
 
@@ -129,7 +183,8 @@ Mientras `DEPLOY_ENABLED` no exista, el workflow `Deploy` solo publica las imág
 | Workflow | Disparador | Qué hace |
 | --- | --- | --- |
 | `Gitleaks` (`.github/workflows/secrets-scan.yml`, en `main`) | Según su propia configuración | Busca secretos en el repositorio. |
-| `Deploy` (`.github/workflows/deploy.yml`) | Push a `main` o ejecución manual | Construye las once imágenes que declara `deploy/compose.yml` con un solo `docker buildx bake` y las publica en `ghcr.io/<owner>/interwallets-<app>` con las etiquetas `sha-<commit>` y `main`. Después sube `deploy/` al servidor, ejecuta `deploy.sh` (pull, `up --wait` y smoke test) y repite el smoke test desde fuera. |
+| `Deploy` (`.github/workflows/deploy.yml`) | Push a `main` o ejecución manual | Construye las once imágenes que declara `deploy/compose.yml` con un solo `docker buildx bake` y las publica en `ghcr.io/<owner>/interwallets-<app>` con las etiquetas `sha-<commit>` y `main`. Después despliega según `DEPLOY_METHOD`. Con `runner`, el job `deploy` corre en el runner self-hosted: copia `deploy/` a `DEPLOY_DIR`, inicia sesión en GHCR con el token del job y ejecuta `deploy.sh` (pull, `up --wait` y smoke test). Con `ssh`, el job `deploy-ssh` sube `deploy/` al servidor por SSH, ejecuta ahí `deploy.sh` y repite el smoke test desde fuera. |
+| `Runner check` (`.github/workflows/runner-check.yml`) | Ejecución manual | Verifica que el runner self-hosted recibe trabajos y tiene `bash`, Docker, Compose, `curl` y `tar`, y si los puertos 80 y 443 están libres. |
 
 **[?]**
 Falta el análisis estático con Sonar. No hay un workflow de CI que corra lint y tests en cada PR. La rama `chore/deployment-setup` tiene un `ci.yml` de referencia que también valida la configuración de despliegue (ShellCheck, `compose config` y `caddy validate`).
@@ -232,6 +287,7 @@ Pendiente de decidir con el equipo:
 ## 12. Historial de cambios
 
 **[NOTE]**
+- 1.3.0 · Deploy con runner self-hosted (`DEPLOY_METHOD=runner`, por defecto). El deploy por SSH se conserva como alternativa para una VPS (`DEPLOY_METHOD=ssh`). `deploy.sh` acepta `DEPLOY_COMPOSE_FILES`, `DEPLOY_PROJECT_NAME` y `SMOKE_USE_CADDY_CA`, y el smoke test puede confiar en la CA local de Caddy (`SMOKE_CA_FILE`, con `--ssl-no-revoke` para el curl de Windows). Workflow `Runner check`. Los jobs del runner usan Git Bash explícitamente: en Windows, `bash` resolvía al lanzador de WSL.
 - 1.2.0 · Primeras ejecuciones del workflow: scripts marcados como ejecutables y `buildx bake` ejecutado desde `deploy/` con `--allow=fs.read=..`.
 - 1.1.0 · Adaptado a `feat/deploy-initial-setup`: puertos nativos de cada servicio, `SERVICE=sim-a` en lugar de `simulators/sim-a`, `JAVA_TOOL_OPTIONS` en el compose y build único con `buildx bake`. El `ci.yml` de referencia no se incorporó. `compose.local.yml` permite el login en la prueba local con `*.localhost`.
 - 1.0.0 · Stack público con Docker Compose y Caddy, imágenes en GHCR, pipelines de CI/CD y smoke tests.

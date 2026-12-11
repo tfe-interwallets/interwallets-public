@@ -1,6 +1,17 @@
 #!/usr/bin/env bash
 # Pulls the published images and restarts the stack. Runs on the server from
 # any folder. IMAGE_TAG in the environment overrides the value in deploy/.env.
+#
+# Optional settings in deploy/.env (defaults keep the VPS behaviour):
+#   DEPLOY_COMPOSE_FILES  comma-separated Compose files, relative to deploy/.
+#                         Default "compose.yml". A local machine with *.localhost
+#                         domains uses "compose.yml,compose.local.yml". Commas, not
+#                         spaces: .env is sourced, and an unquoted space breaks it.
+#   DEPLOY_PROJECT_NAME   Compose project name. Default: "name:" in compose.yml
+#                         ("interwallets"). Use another one on a machine that also
+#                         runs the development stack, which has the same name.
+#   SMOKE_USE_CADDY_CA    "true" when Caddy signs with its local CA (*.localhost),
+#                         so the smoke test trusts that CA.
 set -euo pipefail
 
 deploy_dir="$(cd "$(dirname "$0")/.." && pwd)"
@@ -11,9 +22,25 @@ if [[ ! -f .env ]]; then
   exit 1
 fi
 
-compose=(docker compose --file compose.yml)
+tag_override="${IMAGE_TAG:-}"
+set -a
+# shellcheck disable=SC1091
+source .env
+set +a
+if [[ -n "$tag_override" ]]; then
+  export IMAGE_TAG="$tag_override"
+fi
 
-echo "==> Validating configuration (tag: ${IMAGE_TAG:-from .env})"
+compose=(docker compose)
+IFS=, read -r -a compose_files <<<"${DEPLOY_COMPOSE_FILES:-compose.yml}"
+for file in "${compose_files[@]}"; do
+  compose+=(--file "$file")
+done
+if [[ -n "${DEPLOY_PROJECT_NAME:-}" ]]; then
+  compose+=(--project-name "$DEPLOY_PROJECT_NAME")
+fi
+
+echo "==> Validating configuration (tag: ${IMAGE_TAG:-main} · files: ${compose_files[*]})"
 "${compose[@]}" config --quiet
 
 echo "==> Pulling images"
@@ -30,8 +57,10 @@ fi
 "${compose[@]}" ps
 docker image prune --force >/dev/null
 
-set -a
-# shellcheck disable=SC1091
-source .env
-set +a
+if [[ "${SMOKE_USE_CADDY_CA:-false}" == "true" ]]; then
+  # MSYS_NO_PATHCONV stops Git Bash on Windows from rewriting the container path.
+  MSYS_NO_PATHCONV=1 "${compose[@]}" cp \
+    caddy:/data/caddy/pki/authorities/local/root.crt "$deploy_dir/caddy-local-root.crt"
+  export SMOKE_CA_FILE="$deploy_dir/caddy-local-root.crt"
+fi
 "$deploy_dir/scripts/smoke-test.sh" "https://$APP_DOMAIN" "https://$AUTH_DOMAIN"

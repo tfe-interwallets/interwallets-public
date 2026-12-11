@@ -1,8 +1,10 @@
 name: Deploy
 
 # On every push to main: builds the images declared in deploy/compose.yml,
-# publishes them to GHCR and, once the server is configured (repository
-# variable DEPLOY_ENABLED=true), pulls them on the VPS and restarts the stack.
+# publishes them to GHCR and, once the target machine is configured (repository
+# variable DEPLOY_ENABLED=true), pulls them there and restarts the stack, either
+# through a self-hosted runner (DEPLOY_METHOD=runner, default) or over SSH
+# (DEPLOY_METHOD=ssh).
 on:
   push:
     branches: [main]
@@ -91,10 +93,78 @@ jobs:
               "$REGISTRY/interwallets-$name:$TAG"
           done
 
+  # Two ways to reach the target machine; the repository variable DEPLOY_METHOD
+  # picks one (default "runner"). Both run the same deploy/scripts/deploy.sh.
+  #
+  # runner: a self-hosted runner on the target machine (for example a PC behind
+  # NAT). No SSH and no inbound port: the runner polls GitHub for jobs, then pulls
+  # the images and restarts the stack on the same machine.
   deploy:
-    name: Deploy to staging
+    name: Deploy to staging (self-hosted runner)
     needs: images
-    if: vars.DEPLOY_ENABLED == 'true'
+    if: vars.DEPLOY_ENABLED == 'true' && (vars.DEPLOY_METHOD || 'runner') == 'runner'
+    # Labels of the target runner. Override with the repository variable
+    # DEPLOY_RUNS_ON, as a JSON list, if the runner changes.
+    runs-on: ${{ fromJSON(vars.DEPLOY_RUNS_ON || '["self-hosted", "Windows", "X64"]') }}
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: read
+    environment:
+      name: staging
+      url: https://${{ vars.APP_DOMAIN }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      # Fixed folder on the runner machine that holds deploy/.env (created once
+      # by hand with generate-env.sh). The workflow never writes that file.
+      DEPLOY_DIR: ${{ vars.DEPLOY_DIR }}
+    steps:
+      - name: Use Git Bash (Windows)
+        # On Windows "bash" may resolve to C:\Windows\System32\bash.exe (the WSL
+        # launcher), which cannot run the runner's scripts. Put Git Bash first in
+        # PATH for the following steps, finding it from git.exe.
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $git = (Get-Command git.exe -ErrorAction Stop).Source
+          $root = Split-Path (Split-Path $git -Parent) -Parent
+          if (-not (Test-Path "$root\bin\bash.exe")) { $root = Split-Path $root -Parent }
+          if (-not (Test-Path "$root\bin\bash.exe")) { throw "Git Bash not found next to $git" }
+          [IO.File]::AppendAllText($env:GITHUB_PATH, "$root\bin`n")
+
+      - uses: actions/checkout@v5
+
+      - name: Copy deployment files
+        run: |
+          target="${DEPLOY_DIR:-$HOME/interwallets}"
+          mkdir -p "$target"
+          # --force-local: on Windows "C:/..." is a path, not a remote tar host.
+          tar -cf - deploy apps/backend/docker | tar --force-local -xf - -C "$target"
+          echo "DEPLOY_TARGET=$target" >>"$GITHUB_ENV"
+
+      - name: Log in to GHCR
+        # The job token expires when the job ends; the next step logs out anyway.
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      - name: Deploy
+        run: IMAGE_TAG="sha-${GITHUB_SHA::7}" "$DEPLOY_TARGET/deploy/scripts/deploy.sh"
+
+      - name: Log out from GHCR
+        if: always()
+        run: docker logout ghcr.io || true
+
+  # ssh: a VPS reachable from the internet. A GitHub-hosted runner connects over
+  # SSH, uploads deploy/, runs deploy.sh on the server and repeats the smoke test
+  # from outside. Needs DEPLOY_HOST, DEPLOY_USER and the DEPLOY_SSH_KEY and
+  # DEPLOY_KNOWN_HOSTS secrets (docs/deployment.md, sections 4 and 5).
+  deploy-ssh:
+    name: Deploy to staging (SSH)
+    needs: images
+    if: vars.DEPLOY_ENABLED == 'true' && vars.DEPLOY_METHOD == 'ssh'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

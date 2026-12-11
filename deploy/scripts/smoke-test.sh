@@ -10,6 +10,14 @@ auth_url="${auth_url%/}"
 realm_url="$auth_url/realms/interwallets"
 failures=0
 
+# SMOKE_CA_FILE: extra CA to trust (Caddy's local CA when testing *.localhost).
+curl_opts=(--silent --max-time 15)
+if [[ -n "${SMOKE_CA_FILE:-}" ]]; then
+  # --ssl-no-revoke: curl on Windows (Schannel) checks revocation, and a local
+  # CA publishes no revocation list ("revocation status is unknown").
+  curl_opts+=(--cacert "$SMOKE_CA_FILE" --ssl-no-revoke)
+fi
+
 check() {
   local name="$1" expected="$2" actual="$3"
   if [[ "$actual" == "$expected" ]]; then
@@ -21,7 +29,7 @@ check() {
 }
 
 status() {
-  curl --silent --output /dev/null --write-out '%{http_code}' --max-time 15 "$@"
+  curl "${curl_opts[@]}" --output /dev/null --write-out '%{http_code}' "$@"
 }
 
 echo "Smoke test: $app_url · $auth_url"
@@ -29,13 +37,13 @@ echo "Smoke test: $app_url · $auth_url"
 check "web login page responds" 200 "$(status --location "$app_url/login")"
 check "HTTP redirects to HTTPS" 308 "$(status "http://${app_url#https://}/login")"
 
-hsts="$(curl --silent --head --max-time 15 "$app_url/login" | grep -ci '^strict-transport-security:')"
+hsts="$(curl "${curl_opts[@]}" --head "$app_url/login" | grep -ci '^strict-transport-security:')"
 check "HSTS header present" 1 "$hsts"
 
 check "BFF rejects anonymous requests" 401 "$(status "$app_url/api/bff/accounts")"
 check "unknown BFF routes return 404" 404 "$(status "$app_url/api/bff/internal")"
 
-discovery="$(curl --silent --max-time 15 "$realm_url/.well-known/openid-configuration")"
+discovery="$(curl "${curl_opts[@]}" "$realm_url/.well-known/openid-configuration")"
 issuer_ok=no
 [[ "$discovery" == *"\"issuer\":\"$realm_url\""* ]] && issuer_ok=yes
 check "Keycloak issuer matches public URL" yes "$issuer_ok"
