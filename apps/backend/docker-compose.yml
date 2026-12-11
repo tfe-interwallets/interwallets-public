@@ -40,17 +40,23 @@ services:
       KC_DB_URL: jdbc:postgresql://postgres:5432/interwallets_keycloak
       KC_DB_USERNAME: keycloak
       KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-keycloak_local}
-      KC_HOSTNAME: http://localhost:${KEYCLOAK_PORT:-8180}
+      # Un único issuer para navegador y contenedores: el nombre "keycloak" resuelve dentro de
+      # Compose y, en el host, mediante una línea en el archivo hosts (ver docs/local-development.md).
+      # En el VPS, KEYCLOAK_PUBLIC_URL apunta al dominio público (p. ej. https://auth.<dominio>).
+      KC_HOSTNAME: ${KEYCLOAK_PUBLIC_URL:-http://keycloak:8180}
+      KC_PROXY_HEADERS: xforwarded
+      KC_HTTP_PORT: "8180"
       KC_HTTP_ENABLED: "true"
       KC_HEALTH_ENABLED: "true"
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:-admin}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin_local}
       INTERWALLETS_WEB_CLIENT_SECRET: ${INTERWALLETS_WEB_CLIENT_SECRET:-interwallets-web-local-secret}
+      INTERWALLETS_WEB_URL: ${WEB_PUBLIC_URL:-http://localhost:3000}
       INTERWALLETS_TEST_USER_PASSWORD: ${INTERWALLETS_TEST_USER_PASSWORD:-wallet-user-local}
     volumes:
       - ./docker/keycloak:/opt/keycloak/data/import:ro
     ports:
-      - "127.0.0.1:${KEYCLOAK_PORT:-8180}:8080"
+      - "127.0.0.1:${KEYCLOAK_PORT:-8180}:8180"
     depends_on:
       postgres:
         condition: service_healthy
@@ -101,6 +107,8 @@ services:
     build:
       context: ../..
       dockerfile: apps/backend/Dockerfile
+      args:
+        SERVICE: eureka-server
     container_name: interwallets-eureka
     security_opt:
       - no-new-privileges:true

@@ -11,7 +11,10 @@ import {
 export async function signInWithKeycloak() {
   await signIn("keycloak", { redirectTo: "/balances" });
 }
-/* Delete when integration is complete */
+/*
+ * [MOCK-DEMO-INACTIVO] Integración 1 — código muerto: el login real es `signInWithKeycloak`.
+ * Se conserva (no borrar) junto con el handler MSW `mocks/handlers/access.ts`.
+ */
 export async function signIn_mock(
   credentials: Credentials,
 ): Promise<SignInResult> {

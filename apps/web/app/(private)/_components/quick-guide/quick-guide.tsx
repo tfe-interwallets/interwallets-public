@@ -7,7 +7,11 @@ import { exampleBalances } from "@/lib/balances/demo-balances";
 import { exampleMovements } from "@/lib/movements/demo-movements";
 import { emptyMovementFilters } from "@/lib/movements/movement-filters";
 import { exampleTransferHistory } from "@/lib/transfers/demo-transfers";
-import { walletBalances, walletProviders } from "@/lib/wallets/demo-wallets";
+import {
+  demoSyncTime,
+  walletBalances,
+  walletProviders,
+} from "@/lib/wallets/demo-wallets";
 import { BalancesView } from "../../balances/_components/balances-view";
 import { MovementDetail } from "../../movements/_components/movement-detail";
 import { MovementsView } from "../../movements/_components/movements-view";
@@ -20,7 +24,13 @@ import "../../movements/movements-layout.css";
 import "../../transfers/transfers-layout.css";
 import "./quick-guide.css";
 
-const walletExample = { connections: [], unavailable: [] };
+// The quick guide is an illustrative tour: it keeps rendering static demo fixtures, never API data.
+const walletExample = {
+  connections: [],
+  unavailable: [],
+  syncedAt: demoSyncTime,
+  balances: {},
+};
 const movementExample = {
   consultedAt: "2026-12-01T19:00:00-03:00",
   movements: exampleMovements,
@@ -248,24 +258,27 @@ export default function QuickGuide({ onClose }: { onClose: () => void }) {
           {path === "/balances" && <BalancesView example={exampleBalances} />}
           {path === "/wallets" && (
             <WalletsView
-              scenario="empty"
-              expanded={false}
+              // [ESCENARIO-DESACTIVADO] Integración 1 — props removed from WalletsView:
+              // scenario="empty"
+              // expanded={false}
               example={walletExample}
             />
           )}
           {path === "/movements" && (
             <MovementsView
-              scenario="complete"
+              // [ESCENARIO-DESACTIVADO] Integración 1 — prop removed from MovementsView:
+              // scenario="complete"
               initialFilters={emptyMovementFilters}
               example={movementExample}
             />
           )}
           {path === "/transfers" && (
             <TransfersView
-              scenario="complete"
+              // [ESCENARIO-DESACTIVADO] Integración 1 — props removed from TransfersView:
+              // scenario="complete"
+              // outcome="completed"
+              // verification="completed"
               initialTab="history"
-              outcome="completed"
-              verification="completed"
               example={transferExample}
             />
           )}

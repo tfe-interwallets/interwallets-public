@@ -86,6 +86,38 @@ class ConsentServiceApplicationTests {
         assertTrue(response.body().contains(USER_ID));
     }
 
+    // ⚠️ MOCK — INTEGRACIÓN 1: the endpoints below answer from the in-memory MockWalletStore.
+
+    @Test
+    void mockWalletsRequireJwtAndReturnSeededSnapshot() throws Exception {
+        assertEquals(401, get("/api/consents/wallets", null).statusCode());
+
+        HttpResponse<String> response = get("/api/consents/wallets", token());
+
+        assertEquals(200, response.statusCode());
+        assertTrue(response.body().contains("\"accounts\":[\"junco-main\",\"junco-savings\"]"));
+        assertTrue(response.body().contains("\"unavailable\":[]"));
+    }
+
+    @Test
+    void mockWalletChangesApplyAllowedTransitionsAndRejectOthersWith409() throws Exception {
+        assertEquals(409, post("/api/consents/wallets/sauce/link").statusCode());
+
+        HttpResponse<String> revoked = post("/api/consents/wallets/ceibo/revoke");
+        assertEquals(200, revoked.statusCode());
+        assertTrue(revoked.body().contains("{\"id\":\"ceibo\",\"status\":\"revoked\""));
+
+        assertEquals(200, post("/api/consents/wallets/ceibo/reactivate").statusCode());
+    }
+
+    private HttpResponse<String> post(String path) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                .header("Authorization", "Bearer " + token())
+                .POST(HttpRequest.BodyPublishers.noBody())
+                .build();
+        return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
     private HttpResponse<String> get(String path, String token) throws Exception {
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).GET();
         if (token != null) {

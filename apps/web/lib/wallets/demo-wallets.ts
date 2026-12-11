@@ -4,10 +4,12 @@ import {
   type MovementWalletId,
 } from "@/lib/movements/demo-movements";
 
+// [MOCK-DEMO-INACTIVO] Integración 1 — endpoint of the MSW worker; the UI now calls /api/bff/wallets.
 export const demoWalletsEndpoint = "/api/demo/wallets";
 export const walletProviders = movementWallets;
 export type WalletProvider = (typeof walletProviders)[number];
 export type WalletProviderId = MovementWalletId;
+// [ESCENARIO-DESACTIVADO] Integración 1 — kept for the MSW handler and the future scenario tests.
 export type WalletScenario = "complete" | "empty" | "partial" | "error";
 export type WalletOperation = "link" | "revoke" | "reactivate";
 
@@ -20,8 +22,20 @@ export type WalletConnection = {
 export type WalletSnapshot = {
   connections: WalletConnection[];
   unavailable: WalletProviderId[];
+  /**
+   * Integración 1 — contract extension: last sync time (`HH:mm`) sent by consent-service.
+   * Replaces the hardcoded `demoSyncTime`.
+   */
+  syncedAt: string;
+  /**
+   * Integración 1 — contract extension: balance in cents per linked account sent by consent-service.
+   * Replaces `walletBalances` / `walletAccountBalance`.
+   */
+  balances: Partial<Record<MovementAccountId, number>>;
 };
 
+// [MOCK-DEMO-INACTIVO] Integración 1 — demo fixtures below are no longer read by the wallet screen
+// (it uses `snapshot.balances` / `snapshot.syncedAt`). Kept for the MSW handlers and the quick guide.
 export const walletBalances = {
   "sauce-main": 5_840_000,
   "junco-main": 2_440_000,

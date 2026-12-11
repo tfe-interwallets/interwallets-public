@@ -20,10 +20,11 @@ import {
   walletProviders,
   type WalletOperation,
   type WalletProvider,
-  type WalletScenario,
+  // [ESCENARIO-DESACTIVADO] Integración 1 — solo lo usaba la prop `scenario`.
+  // type WalletScenario,
   type WalletSnapshot,
 } from "@/lib/wallets/demo-wallets";
-import { requestWallets } from "@/lib/wallets/request-wallets";
+import { changeWallet, getWallets } from "@/lib/wallets/request-wallets";
 import { PageHeading } from "../../_components/page-heading";
 import { WalletCard, WalletCardSkeleton } from "./wallet-card";
 import { WalletDialog, type WalletPanel } from "./wallet-dialog";
@@ -62,14 +63,18 @@ const liveMessages = {
 };
 
 export function WalletsView({
-  scenario,
-  expanded,
-  failure,
+  // [ESCENARIO-DESACTIVADO] Integración 1 — solo camino feliz. Props que forzaban escenarios del mock:
+  //   scenario: "complete" | "empty" | "partial" | "error" → sin billeteras / Junco sin respuesta / 503.
+  //   expanded: boolean (?accounts=all)                    → mostrar todas las cuentas o solo la primera.
+  //   failure?: WalletOperation (?fail= / ?demo=)          → la operación fallaba una vez.
+  // scenario,
+  // expanded,
+  // failure,
   example,
 }: {
-  scenario: WalletScenario;
-  expanded: boolean;
-  failure?: WalletOperation;
+  // scenario: WalletScenario;
+  // expanded: boolean;
+  // failure?: WalletOperation;
   example?: WalletSnapshot;
 }) {
   const compact = useSyncExternalStore(
@@ -90,18 +95,17 @@ export function WalletsView({
   const trigger = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLDivElement>(null);
   const mutation = useRef<AbortController>(null);
-  const failedOnce = useRef(false);
+  // [ESCENARIO-DESACTIVADO] Integración 1 — recordaba que la falla forzada (`failure`) ya ocurrió.
+  // const failedOnce = useRef(false);
   const pendingToast = useRef<string | number>(null);
 
   useEffect(() => {
     if (example) return;
     const controller = new AbortController();
-    void requestWallets({
-      scenario,
-      expanded,
-      refreshed: attempt > 0,
-      signal: controller.signal,
-    })
+    // [ESCENARIO-DESACTIVADO] Integración 1 — antes:
+    // requestWallets({ scenario, expanded, refreshed: attempt > 0, signal: controller.signal })
+    // `refreshed` hacía que el mock "recuperara" partial/error. `attempt` sigue disparando el reintento.
+    void getWallets(controller.signal)
       .then((data) => {
         if (controller.signal.aborted) return;
         setSnapshot(data);
@@ -114,7 +118,7 @@ export function WalletsView({
         setSyncing(false);
       });
     return () => controller.abort();
-  }, [attempt, example, expanded, scenario]);
+  }, [attempt, example]);
 
   useEffect(
     () => () => {
@@ -155,17 +159,24 @@ export function WalletsView({
     });
     pendingToast.current = id;
     setNotice(pendingTitle);
-    const fail = failure === operation && !failedOnce.current;
-    if (fail) failedOnce.current = true;
+    // [ESCENARIO-DESACTIVADO] Integración 1 — falla forzada una vez por `?fail=` / `?demo=`:
+    // const fail = failure === operation && !failedOnce.current;
+    // if (fail) failedOnce.current = true;
 
     try {
-      const data = await requestWallets({
-        scenario,
-        expanded,
-        refreshed: attempt > 0,
-        signal: controller.signal,
-        mutation: { operation, provider: provider.id, fail },
-      });
+      // [ESCENARIO-DESACTIVADO] Integración 1 — antes:
+      // const data = await requestWallets({
+      //   scenario,
+      //   expanded,
+      //   refreshed: attempt > 0,
+      //   signal: controller.signal,
+      //   mutation: { operation, provider: provider.id, fail },
+      // });
+      const data = await changeWallet(
+        provider.id,
+        operation,
+        controller.signal,
+      );
       if (controller.signal.aborted) return;
       const count =
         data.connections.find((entry) => entry.id === provider.id)?.accounts
@@ -317,6 +328,8 @@ export function WalletsView({
                   key={provider.id}
                   provider={provider}
                   connection={connection}
+                  balances={snapshot?.balances ?? {}}
+                  syncedAt={snapshot?.syncedAt ?? ""}
                   unavailable={
                     snapshot?.unavailable.includes(provider.id) ?? false
                   }

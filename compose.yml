@@ -1,3 +1,23 @@
+include:
+  # Infraestructura (PostgreSQL, Keycloak, Kafka, Redis) y eureka-server, definidos junto al backend.
+  - apps/backend/docker-compose.yml
+
+# Valores comunes de los servicios Spring Boot. Dentro de la red de Compose cada servicio se
+# alcanza por su nombre, por eso aquí no se usa localhost.
+x-backend-service: &backend-service
+  init: true
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  environment: &backend-env
+    EUREKA_URL: http://eureka-server:8761/eureka/
+    KAFKA_BROKERS: kafka:9092
+    KEYCLOAK_ISSUER_URI: ${KEYCLOAK_PUBLIC_URL:-http://keycloak:8180}/realms/interwallets
+  depends_on:
+    eureka-server:
+      condition: service_healthy
+
 services:
   web:
     build:
@@ -9,18 +29,247 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
+    environment:
+      AUTH_SECRET: ${AUTH_SECRET:-local-development-only-secret-change-me}
+      AUTH_URL: ${WEB_PUBLIC_URL:-http://localhost:3000}
+      AUTH_TRUST_HOST: "true"
+      AUTH_KEYCLOAK_ID: interwallets-web
+      AUTH_KEYCLOAK_SECRET: ${INTERWALLETS_WEB_CLIENT_SECRET:-interwallets-web-local-secret}
+      AUTH_KEYCLOAK_ISSUER: ${KEYCLOAK_PUBLIC_URL:-http://keycloak:8180}/realms/interwallets
+      BACKEND_GATEWAY_URL: http://api-gateway:8080
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
     ports:
       - "127.0.0.1:${WEB_PORT:-3000}:3000"
 
-  ms-queries:
+  api-gateway:
+    <<: *backend-service
     build:
       context: .
-      dockerfile: apps/ms-queries/Dockerfile
-      target: runtime
+      dockerfile: apps/backend/Dockerfile
+      args:
+        SERVICE: api-gateway
+    environment:
+      <<: *backend-env
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 40s
+
+  consent-service:
+    <<: *backend-service
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile
+      args:
+        SERVICE: consent-service
+    environment:
+      <<: *backend-env
+      CONSENT_DB_URL: jdbc:postgresql://postgres:5432/interwallets_consent
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${CONSENT_PORT:-8082}:8082"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8082/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 40s
+
+  transfer-service:
+    <<: *backend-service
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile
+      args:
+        SERVICE: transfer-service
+    environment:
+      <<: *backend-env
+      TRANSFER_DB_URL: jdbc:postgresql://postgres:5432/interwallets_transfer
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${TRANSFER_PORT:-8083}:8083"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8083/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 40s
+
+  integration-service:
+    <<: *backend-service
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile
+      args:
+        SERVICE: integration-service
+    environment:
+      <<: *backend-env
+      INTEGRATION_DB_URL: jdbc:postgresql://postgres:5432/interwallets_integration
+      SIM_A_URL: http://sim-a:9001
+      SIM_B_URL: http://sim-b:9002
+      SIM_C_URL: http://sim-c:9003
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${INTEGRATION_PORT:-8084}:8084"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8084/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 40s
+
+  query-service:
+    <<: *backend-service
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile
+      args:
+        SERVICE: query-service
+    ports:
+      - "127.0.0.1:${QUERY_PORT:-8085}:8085"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8085/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 40s
+
+  audit-service:
+    <<: *backend-service
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile
+      args:
+        SERVICE: audit-service
+    environment:
+      <<: *backend-env
+      AUDIT_DB_URL: jdbc:postgresql://postgres:5432/interwallets_audit
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${AUDIT_PORT:-8086}:8086"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8086/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 40s
+
+  # Simuladores de proveedores: solo se levantan con el perfil "sims"
+  # (docker compose --profile sims up --build --wait).
+  sim-a:
     init: true
+    profiles: ["sims"]
     security_opt:
       - no-new-privileges:true
     cap_drop:
       - ALL
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile
+      args:
+        SERVICE: sim-a
+    environment:
+      SIM_A_DB_URL: jdbc:postgresql://postgres:5432/interwallets_sim_a
+    depends_on:
+      postgres:
+        condition: service_healthy
     ports:
-      - "127.0.0.1:${QUERIES_PORT:-8081}:8081"
+      - "127.0.0.1:${SIM_A_PORT:-9001}:9001"
+      - "127.0.0.1:${SIM_A_MANAGEMENT_PORT:-9101}:9101"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:9101/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 40s
+
+  sim-b:
+    init: true
+    profiles: ["sims"]
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile
+      args:
+        SERVICE: sim-b
+    environment:
+      SIM_B_DB_URL: jdbc:postgresql://postgres:5432/interwallets_sim_b
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${SIM_B_PORT:-9002}:9002"
+      - "127.0.0.1:${SIM_B_MANAGEMENT_PORT:-9102}:9102"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:9102/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 40s
+
+  sim-c:
+    init: true
+    profiles: ["sims"]
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile
+      args:
+        SERVICE: sim-c
+    environment:
+      SIM_C_DB_URL: jdbc:postgresql://postgres:5432/interwallets_sim_c
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${SIM_C_PORT:-9003}:9003"
+      - "127.0.0.1:${SIM_C_MANAGEMENT_PORT:-9103}:9103"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:9103/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 40s

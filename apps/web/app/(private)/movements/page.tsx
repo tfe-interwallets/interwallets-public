@@ -13,18 +13,23 @@ export default async function MovementsPage({
     typeof params.provider === "string" ? params.provider : undefined;
   const account =
     typeof params.account === "string" ? params.account : undefined;
-  const scenario =
-    params.scenario === "partial" ||
-    params.scenario === "error" ||
-    params.scenario === "empty"
-      ? params.scenario
-      : "complete";
+  // [ESCENARIO-DESACTIVADO] Integración 1 — solo camino feliz.
+  // ?scenario=partial|error|empty → simulaba: Junco sin respuesta | todas caídas | historial vacío.
+  // UI afectada: MovementsNotice (parcial/interrumpido) y estado vacío.
+  // Reactivar en la iteración de pruebas de escenarios.
+  // const scenario =
+  //   params.scenario === "partial" ||
+  //   params.scenario === "error" ||
+  //   params.scenario === "empty"
+  //     ? params.scenario
+  //     : "complete";
   return (
     <ViewTransition enter="PageTransition">
       <MovementsView
-        key={JSON.stringify([provider, account, scenario])}
+        // [ESCENARIO-DESACTIVADO] antes: key={JSON.stringify([provider, account, scenario])}
+        key={JSON.stringify([provider, account])}
         initialFilters={getMovementScope(provider, account)}
-        scenario={scenario}
+        // [ESCENARIO-DESACTIVADO] scenario={scenario}
       />
     </ViewTransition>
   );

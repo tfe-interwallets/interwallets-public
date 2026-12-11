@@ -68,10 +68,17 @@ public class SecurityConfig {
 
     private static Collection<GrantedAuthority> authorities(Jwt jwt) {
         List<GrantedAuthority> authorities = new ArrayList<>();
-        List<String> scopes = jwt.getClaimAsStringList("scope");
-        if (scopes != null) {
-            scopes.forEach(scope -> authorities.add(new SimpleGrantedAuthority("SCOPE_" + scope)));
-        }
+        // Keycloak sends "scope" as ONE space-separated string (RFC 6749 §3.3), e.g.
+        // "openid profile accounts:read transfers:write". getClaimAsStringList would keep it as a single
+        // element and no SCOPE_ authority would ever match, so split it. A list claim is also accepted.
+        Object scopeClaim = jwt.getClaim("scope");
+        Collection<?> scopes = scopeClaim instanceof String value
+                ? List.of(value.trim().split("\\s+"))
+                : scopeClaim instanceof Collection<?> values ? values : List.of();
+        scopes.stream()
+                .map(String::valueOf)
+                .filter(scope -> !scope.isBlank())
+                .forEach(scope -> authorities.add(new SimpleGrantedAuthority("SCOPE_" + scope)));
         Map<String, Object> realmAccess = jwt.getClaim("realm_access");
         if (realmAccess != null && realmAccess.get("roles") instanceof Collection<?> roles) {
             roles.forEach(role -> authorities.add(new SimpleGrantedAuthority("ROLE_" + role)));

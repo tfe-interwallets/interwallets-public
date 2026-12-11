@@ -85,6 +85,48 @@ class TransferServiceApplicationTests {
         assertTrue(response.body().contains(USER_ID));
     }
 
+    // ⚠️ MOCK — INTEGRACIÓN 1: the endpoints below answer from the in-memory MockTransferStore.
+
+    @Test
+    void mockTransfersRequireJwtAndReturnSeededSnapshot() throws Exception {
+        assertEquals(401, get("/api/transfers", null).statusCode());
+
+        HttpResponse<String> response = get("/api/transfers", token());
+
+        assertEquals(200, response.statusCode());
+        assertTrue(response.body().contains("\"junco-savings\":1000000"));
+        assertTrue(response.body().contains("\"status\":\"pending\""));
+    }
+
+    @Test
+    void mockSendValidatesIdempotencyKeyAndDraft() throws Exception {
+        String draft = "{\"account\":\"sauce-main\",\"destination\":\"ceibo-main\",\"cents\":1000}";
+
+        assertEquals(400, post("/api/transfers", null, draft).statusCode());
+        assertEquals(400, post("/api/transfers", UUID.randomUUID().toString(),
+                "{\"account\":\"sauce-main\",\"destination\":\"sauce-main\",\"cents\":1000}").statusCode());
+
+        HttpResponse<String> response = post("/api/transfers", UUID.randomUUID().toString(), draft);
+        assertEquals(200, response.statusCode());
+        assertTrue(response.body().contains("\"status\":\"completed\""));
+    }
+
+    @Test
+    void mockCheckReturns404ForUnknownTransfer() throws Exception {
+        assertEquals(404, post("/api/transfers/IW-000000-9999/check", null, "").statusCode());
+    }
+
+    private HttpResponse<String> post(String path, String idempotencyKey, String body) throws Exception {
+        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                .header("Authorization", "Bearer " + token())
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body));
+        if (idempotencyKey != null) {
+            builder.header("Idempotency-Key", idempotencyKey);
+        }
+        return HttpClient.newHttpClient().send(builder.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
     private HttpResponse<String> get(String path, String token) throws Exception {
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).GET();
         if (token != null) {

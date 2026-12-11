@@ -1,7 +1,8 @@
 import { addDays, format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
 import {
-  demoMovementsDay,
+  // [MOCK-DEMO-INACTIVO] Integración 1 — "hoy" era la fecha fija 2026-12-01; ahora es la fecha real.
+  // demoMovementsDay,
   movementAccount,
   movementStatuses,
   movementWallets,
@@ -56,14 +57,26 @@ export function getMovementScope(
     : emptyMovementFilters;
 }
 
+/**
+ * Today's date (`yyyy-MM-dd`, local time). Integración 1: replaces the fixed `demoMovementsDay`;
+ * the backend mock seeds its data relative to the current day, so the 7/30-day filters keep showing data.
+ */
+export function today() {
+  return format(new Date(), "yyyy-MM-dd");
+}
+
 export function getMovementDateRange(date: MovementDateFilter): DateRange {
   if (date.kind === "custom") return date;
+  // [MOCK-DEMO-INACTIVO] Integración 1 — antes el rango se calculaba desde `demoMovementsDay`:
+  // from: format(addDays(parseISO(demoMovementsDay), date.kind === "week" ? -6 : -29), "yyyy-MM-dd"),
+  // to: demoMovementsDay,
+  const to = today();
   return {
     from: format(
-      addDays(parseISO(demoMovementsDay), date.kind === "week" ? -6 : -29),
+      addDays(parseISO(to), date.kind === "week" ? -6 : -29),
       "yyyy-MM-dd",
     ),
-    to: demoMovementsDay,
+    to,
   };
 }
 

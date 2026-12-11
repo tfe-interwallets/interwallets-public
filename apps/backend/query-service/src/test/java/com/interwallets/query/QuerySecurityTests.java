@@ -67,6 +67,44 @@ class QuerySecurityTests {
         assertEquals(200, get("/api/queries/accounts", token()).statusCode());
     }
 
+    // ⚠️ MOCK — INTEGRACIÓN 1: the endpoints below answer fixed in-memory data (MockQueryFixtures).
+
+    @Test
+    void mockBalancesRequireJwtAndReturnEveryWallet() throws Exception {
+        assertEquals(401, get("/api/queries/balances", null).statusCode());
+
+        HttpResponse<String> response = get("/api/queries/balances", token());
+
+        assertEquals(200, response.statusCode());
+        assertTrue(response.body().contains("\"Sauce\":{\"cents\":5840000"));
+        assertTrue(response.body().contains("\"Junco\":{\"cents\":3440000"));
+        assertTrue(response.body().contains("\"Ceibo\":{\"cents\":3260000"));
+    }
+
+    @Test
+    void mockMovementsReturnHappyPathHistory() throws Exception {
+        HttpResponse<String> response = get("/api/queries/movements", token());
+
+        assertEquals(200, response.statusCode());
+        assertTrue(response.body().contains("\"unavailableWallets\":[]"));
+        assertTrue(response.body().contains("\"title\":\"Pago de internet (Hard Back)\""));
+        assertTrue(response.body().contains("\"account\":\"junco-savings\""));
+    }
+
+    @Test
+    void mockPerAccountRoutesAnswerKnownAccountsAndRejectUnknownOnes() throws Exception {
+        HttpResponse<String> balance = get("/api/queries/accounts/sauce-main/balance", token());
+        assertEquals(200, balance.statusCode());
+        assertTrue(balance.body().contains("\"cents\":5840000"));
+
+        HttpResponse<String> movements = get("/api/queries/accounts/ceibo-main/movements", token());
+        assertEquals(200, movements.statusCode());
+        assertTrue(movements.body().contains("\"title\":\"Ingreso a billetera (Hard Back)\""));
+
+        assertEquals(404, get("/api/queries/accounts/unknown/balance", token()).statusCode());
+        assertEquals(404, get("/api/queries/accounts/unknown/movements", token()).statusCode());
+    }
+
     private HttpResponse<String> get(String path, String token) throws Exception {
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).GET();
         if (token != null) {
@@ -88,7 +126,8 @@ class QuerySecurityTests {
                 .audience(List.of(AUDIENCE))
                 .issuedAt(now)
                 .expiresAt(now.plusSeconds(300))
-                .claim("scope", "accounts:read")
+                // Space-separated, like real Keycloak tokens: guards the scope-splitting fix in SecurityConfig.
+                .claim("scope", "openid profile accounts:read")
                 .claim("realm_access", Map.of("roles", List.of("wallet-viewer")))
                 .build();
         JwsHeader header = JwsHeader.with(SignatureAlgorithm.RS256).keyId("test").build();

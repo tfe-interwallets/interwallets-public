@@ -23,12 +23,14 @@ import {
 import {
   type OwnTransfer,
   type TransferDraft,
-  type TransferScenario,
+  // [ESCENARIO-DESACTIVADO] Integración 1 — solo lo usaba la prop `scenario`.
+  // type TransferScenario,
   type TransferSnapshot,
 } from "@/lib/transfers/demo-transfers";
 import {
-  changeTransfer,
+  checkTransfer,
   getTransfers,
+  sendTransfer,
 } from "@/lib/transfers/request-transfers";
 import { PageHeading } from "../../_components/page-heading";
 import { MovementDetail } from "../../movements/_components/movement-detail";
@@ -82,16 +84,20 @@ function outcomeMessage(record: OwnTransfer) {
 }
 
 export function TransfersView({
-  scenario,
+  // [ESCENARIO-DESACTIVADO] Integración 1 — solo camino feliz. Props que forzaban escenarios del mock:
+  //   scenario: "complete" | "empty" | "single"  → historial vacío / una sola cuenta.
+  //   outcome: OwnTransfer["status"]             → resultado elegido al enviar (?result=).
+  //   verification: OwnTransfer["status"]        → resolución elegida al consultar estado (?verification=).
+  // scenario,
   initialTab,
-  outcome,
-  verification,
+  // outcome,
+  // verification,
   example,
 }: {
-  scenario: TransferScenario;
+  // scenario: TransferScenario;
   initialTab: Tab;
-  outcome: OwnTransfer["status"];
-  verification: OwnTransfer["status"];
+  // outcome: OwnTransfer["status"];
+  // verification: OwnTransfer["status"];
   example?: TransferSnapshot;
 }) {
   const compact = useCompactMovements();
@@ -126,7 +132,8 @@ export function TransfersView({
   useEffect(() => {
     if (example) return;
     const controller = new AbortController();
-    void getTransfers(scenario, controller.signal).then(
+    // [ESCENARIO-DESACTIVADO] antes: getTransfers(scenario, controller.signal)
+    void getTransfers(controller.signal).then(
       (data) => {
         if (!controller.signal.aborted) setSnapshot(data);
       },
@@ -135,7 +142,7 @@ export function TransfersView({
       },
     );
     return () => controller.abort();
-  }, [example, scenario, loadAttempt]);
+  }, [example, loadAttempt]);
 
   useEffect(
     () => () => {
@@ -171,12 +178,19 @@ export function TransfersView({
     });
     toastId.current = id;
     try {
-      const result = await changeTransfer(scenario, controller.signal, {
-        kind: "send",
+      // [ESCENARIO-DESACTIVADO] Integración 1 — antes el cliente elegía el resultado con `outcome`:
+      // const result = await changeTransfer(scenario, controller.signal, {
+      //   kind: "send",
+      //   draft,
+      //   token: attempt.current.token,
+      //   outcome,
+      // });
+      // El token viaja ahora como header `Idempotency-Key` (mismo token = misma orden al reintentar).
+      const result = await sendTransfer(
         draft,
-        token: attempt.current.token,
-        outcome,
-      });
+        attempt.current.token,
+        controller.signal,
+      );
       if (controller.signal.aborted) return;
       attempt.current = null;
       queuedDetail.current = result.transfer.id;
@@ -229,11 +243,14 @@ export function TransfersView({
     setChecking(true);
     setNotice("Consultando estado");
     try {
-      const result = await changeTransfer(scenario, controller.signal, {
-        kind: "check",
-        id: active.id,
-        outcome: verification,
-      });
+      // [ESCENARIO-DESACTIVADO] Integración 1 — antes el cliente elegía la resolución con `verification`:
+      // const result = await changeTransfer(scenario, controller.signal, {
+      //   kind: "check",
+      //   id: active.id,
+      //   outcome: verification,
+      // });
+      // Ahora el backend resuelve la pendiente como completed; `stillPending` queda para la prueba futura.
+      const result = await checkTransfer(active.id, controller.signal);
       if (controller.signal.aborted) return;
       setSnapshot(result.snapshot);
       const remains = result.transfer.status === "pending";

@@ -36,7 +36,11 @@ export function BalancesView({ example }: { example?: BalanceSnapshot }) {
     const controller = new AbortController();
     pending.current = controller;
 
-    void getBalances(snapshot ? "refresh" : "initial", controller.signal)
+    // [ESCENARIO-DESACTIVADO] Integración 1 — solo camino feliz. Antes se enviaba
+    // `snapshot ? "refresh" : "initial"`: el mock devolvía la primera consulta sin Ceibo y la
+    // completaba al actualizar (dispara `ceiboRecovered`). Ver lib/balances/get-balances.ts.
+    // void getBalances(snapshot ? "refresh" : "initial", controller.signal)
+    void getBalances(controller.signal)
       .then(
         (next) => {
           if (!controller.signal.aborted)

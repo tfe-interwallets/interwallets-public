@@ -1,3 +1,6 @@
+// [MOCK-DEMO-INACTIVO] Integración 1 — inactivo: ninguna pantalla importa el worker MSW ni llama a
+// /api/demo/*. Los datos vienen de /api/bff/* → api-gateway → servicios (mock en memoria del backend).
+// Se conserva a propósito (no borrar) para reactivar los escenarios en la iteración de pruebas.
 import { setupWorker } from "msw/browser";
 import { accessHandler } from "./handlers/access";
 import { balancesHandler } from "./handlers/balances";

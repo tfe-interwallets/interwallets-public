@@ -1,9 +1,5 @@
 rootProject.name = "interwallets"
 
-// Standalone Spring Boot service that exposes the local health endpoint.
-include("ms-queries")
-project(":ms-queries").projectDir = file("apps/ms-queries")
-
 // Backend platform: one Gradle module per service so Nx can discover them from the root build.
 include("backend")
 project(":backend").projectDir = file("apps/backend")

@@ -1,3 +1,6 @@
+// [MOCK-DEMO-INACTIVO] Integración 1 — inactivo: ninguna pantalla importa el worker MSW ni llama a
+// /api/demo/*. Los datos vienen de /api/bff/* → api-gateway → servicios (mock en memoria del backend).
+// Se conserva a propósito (no borrar) para reactivar los escenarios en la iteración de pruebas.
 import { http, HttpResponse } from "msw/http";
 import { delay } from "msw/utils/delay";
 import {
@@ -12,7 +15,7 @@ import {
 const scopedMovements: Movement[] = [
   {
     id: "IW-261130-0039",
-    title: "Ingreso a Ahorros",
+    title: "Ingreso a Ahorros (Hard Front)",
     kind: "credit",
     account: "junco-savings",
     occurredAt: "2026-11-30T10:35:00-03:00",

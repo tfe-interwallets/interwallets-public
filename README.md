@@ -17,7 +17,6 @@ InterWallets es el monorepo del prototipo académico de integración de billeter
 | Aplicación | Base inicial |
 | --- | --- |
 | `web` | Next.js con App Router y TypeScript |
-| `ms-queries` | Spring Boot con Java 25 y un endpoint de salud local |
 | `backend` | Plataforma de microservicios Spring Boot: `eureka-server`, `api-gateway`, `consent-service`, `query-service`, `transfer-service`, `integration-service`, `audit-service` y los simuladores `sim-a`, `sim-b` y `sim-c` |
 
 El detalle de los servicios del backend está en la [guía del backend](apps/backend/README.md).

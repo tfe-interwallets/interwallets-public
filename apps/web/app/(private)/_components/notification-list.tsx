@@ -6,8 +6,8 @@ import { cn } from "@/lib/utils";
 const notifications = [
   {
     href: "/transfers",
-    title: "Transferencia completada",
-    description: "Junco acreditó $ 12.500,00 en Ahorros.",
+    title: "Transferencia completada (Hard Front)",
+    description: "Junco acreditó $ 12.500,00 en Ahorros (Hard Front).",
     time: "12:09",
     icon: CircleCheck,
     iconSize: "size-4.25",
@@ -16,8 +16,8 @@ const notifications = [
   },
   {
     href: "/balances",
-    title: "Ceibo no respondió",
-    description: "Su saldo quedó fuera del cálculo.",
+    title: "Ceibo no respondió (Hard Front)",
+    description: "Su saldo quedó fuera del cálculo (Hard Front).",
     time: "10:45",
     icon: TriangleAlert,
     iconSize: "size-3.75",

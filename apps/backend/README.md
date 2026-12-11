@@ -279,6 +279,30 @@ curl -i -H "Authorization: Bearer $ACCESS_TOKEN" http://localhost:8082/health-se
 El endpoint existe en gateway, consent, query, transfer, integration y audit. Los tests de
 seguridad automatizados hacen esta misma verificación con un JWT firmado localmente.
 
+### Endpoints mock (Integración 1)
+
+> ⚠️ **MOCK — datos EN MEMORIA, NO PERSISTENTES, solo camino feliz.** El estado vive en un `Map` por
+> usuario (`sub` del JWT) y se pierde al reiniciar el servicio. No usa la base de datos ni los
+> proveedores. Todo el código está en `infrastructure/mock/` de cada servicio y se marca con
+> `[ESCENARIO-DESACTIVADO]` lo que el mock del front simulaba y acá no existe. Detalle en
+> `docs/implementation/integration-1-Full-Back-mocks.md`.
+
+| Servicio | Método y ruta | Autorización | Respuesta |
+| --- | --- | --- | --- |
+| query | `GET /api/queries/balances` | `SCOPE_accounts:read` | Saldo por billetera (`BalanceSnapshot`). |
+| query | `GET /api/queries/movements` | `SCOPE_accounts:read` | Historial unificado (`MovementHistory`). |
+| query | `GET /api/queries/accounts/{id}/balance` | `SCOPE_accounts:read` | Saldo de una cuenta; 404 si no existe. |
+| query | `GET /api/queries/accounts/{id}/movements` | `SCOPE_accounts:read` | Movimientos de una cuenta; 404 si no existe. |
+| transfer | `GET /api/transfers` | `SCOPE_accounts:read` | Saldos por cuenta e historial (`TransferSnapshot`). |
+| transfer | `POST /api/transfers` + header `Idempotency-Key` | `SCOPE_transfers:write` | `TransferResult`; 400 si el borrador o la clave son inválidos. |
+| transfer | `POST /api/transfers/{id}/check` | `SCOPE_transfers:write` | `TransferResult`; una pendiente pasa a completada; 404 si no existe. |
+| consent | `GET /api/consents/wallets` | `SCOPE_accounts:read` | Vínculos, hora de sincronización y saldos (`WalletSnapshot`). |
+| consent | `POST /api/consents/wallets/{provider}/{link\|revoke\|reactivate}` | rol `wallet-user` | `WalletSnapshot`; 409 si la transición no está permitida. |
+
+**[BUG] corregido en Integración 1:** el `SecurityConfig` de cada servicio leía el claim `scope` con
+`getClaimAsStringList`, que deja el string de Keycloak (`"openid profile accounts:read …"`) como un único
+elemento. Ninguna autoridad `SCOPE_…` coincidía con tokens reales. Ahora el claim se separa por espacios.
+
 ## 10. Persistencia y migraciones
 
 Flyway corre al arrancar cada servicio con `spring.jpa.hibernate.ddl-auto=validate`.

@@ -1,5 +1,5 @@
 # Estructura del repositorio
-**Version 1.4.0** · InterWallets · 2026-12-07
+**Version 1.5.0** · InterWallets · 2026-12-09
 
 ---
 
@@ -17,7 +17,6 @@ interwallets/
 ├── .github/              # Instrucciones para GitHub Copilot
 ├── apps/
 │   ├── web/              # Interfaz Next.js
-│   ├── ms-queries/       # Servicio de consultas en Spring Boot
 │   └── backend/          # Plataforma de microservicios Spring Boot
 │       ├── common-model/
 │       ├── eureka-server/
@@ -76,6 +75,7 @@ Git excluye las variables locales (`.env`), las dependencias (`node_modules/`), 
 ## 5. Historial de cambios
 
 **[NOTE]**
+- 1.5.0 · Eliminado `apps/ms-queries`; el árbol y la configuración ya no lo incluyen.
 - 1.4.0 · `apps/backend` integrado al build raíz y al grafo de Nx; árbol y tabla de configuración actualizados.
 - 1.3.0 · Ubicación del documento principal y de los recursos de diseño.
 - 1.2.0 · Carpetas para vistas, bibliotecas y recursos de Pencil.

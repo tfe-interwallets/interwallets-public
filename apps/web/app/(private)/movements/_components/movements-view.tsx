@@ -14,7 +14,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type {
   Movement,
   MovementHistory,
-  MovementScenario,
+  // [ESCENARIO-DESACTIVADO] Integración 1 — solo lo usaba la prop `scenario`.
+  // MovementScenario,
 } from "@/lib/movements/demo-movements";
 import { getMovements } from "@/lib/movements/get-movements";
 import {
@@ -59,11 +60,12 @@ function historySummary(
 
 export function MovementsView({
   initialFilters,
-  scenario,
+  // [ESCENARIO-DESACTIVADO] Integración 1 — prop `scenario: MovementScenario` (complete|partial|error|empty).
+  // scenario,
   example,
 }: {
   initialFilters: MovementFilters;
-  scenario: MovementScenario;
+  // scenario: MovementScenario;
   example?: MovementHistory;
 }) {
   const [history, setHistory] = useState(example);
@@ -86,7 +88,10 @@ export function MovementsView({
   useEffect(() => {
     if (example) return;
     const controller = new AbortController();
-    getMovements(controller.signal, scenario, attempt > 0).then(
+    // [ESCENARIO-DESACTIVADO] Integración 1 — antes: getMovements(signal, scenario, attempt > 0).
+    // `attempt > 0` enviaba `retry=1` para que el mock "recuperara" las billeteras caídas.
+    // `attempt` se mantiene: cambiarlo sigue disparando una nueva consulta (botón Reintentar).
+    getMovements(controller.signal).then(
       (snapshot) => {
         if (controller.signal.aborted) return;
         setHistory(snapshot);
@@ -100,7 +105,7 @@ export function MovementsView({
       },
     );
     return () => controller.abort();
-  }, [attempt, example, scenario]);
+  }, [attempt, example]);
 
   const loading = !history && !failed;
   const searching = Boolean(query.trim());

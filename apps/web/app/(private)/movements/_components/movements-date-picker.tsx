@@ -13,14 +13,17 @@ import {
 } from "react-day-picker";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
-import { demoMovementsDay } from "@/lib/movements/demo-movements";
+// [MOCK-DEMO-INACTIVO] Integración 1 — "hoy" era la fecha fija del demo:
+// import { demoMovementsDay } from "@/lib/movements/demo-movements";
 import {
   getMovementDateRange,
+  today,
   type MovementDateFilter,
 } from "@/lib/movements/movement-filters";
 
-const demoToday = parseISO(demoMovementsDay);
-const defaultMonth = addDays(demoToday, -1);
+// [MOCK-DEMO-INACTIVO] Integración 1 — antes, constantes de módulo con la fecha del demo:
+// const demoToday = parseISO(demoMovementsDay);
+// const defaultMonth = addDays(demoToday, -1);
 
 function CalendarDateCell({ day, modifiers, children, ...props }: DayProps) {
   const weekday = day.date.getDay();
@@ -91,7 +94,9 @@ export function MovementsDatePicker({
     const { from, to } = getMovementDateRange(date);
     return { from: parseISO(from), to: parseISO(to) };
   });
-  const [month, setMonth] = useState(range?.from ?? defaultMonth);
+  // Computed per render (not at module load) so a page left open past midnight still uses the real day.
+  const currentDay = parseISO(today());
+  const [month, setMonth] = useState(range?.from ?? addDays(currentDay, -1));
   const days =
     range?.from && range.to
       ? differenceInCalendarDays(range.to, range.from) + 1
@@ -156,7 +161,7 @@ export function MovementsDatePicker({
           mode="range"
           locale={es}
           weekStartsOn={1}
-          today={demoToday}
+          today={currentDay}
           month={month}
           onMonthChange={setMonth}
           selected={range}

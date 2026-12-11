@@ -1,11 +1,14 @@
 # Pantallas y estados web
-**Version 1.2.0** · InterWallets · 2026-12-08
+**Version 1.3.0** · InterWallets · 2026-12-10
 
 ---
 
 ## AI READING INSTRUCTION
 
 Leé los bloques `[SPEC]` para ubicar las pantallas y sus estados.
+
+**[NOTE]**
+Desde la Integración 1 las pantallas privadas consumen `/api/bff/*` → api-gateway → servicios, que responden datos mockeados **en memoria y no persistentes**, solo camino feliz (ver `docs/implementation/integration-1-Full-Back-mocks.md`). Las filas marcadas **[ESCENARIO-DESACTIVADO]** dependían de parámetros del mock MSW del front (`?scenario=`, `?fail=`, `?demo=`, `?result=`, `?verification=`, `?accounts=all`) que hoy se ignoran. Se conservan para la iteración de pruebas de escenarios. Los IDs con fecha (`IW-261201-…`) ahora usan la fecha del día (`IW-<aammdd de hoy>-…`).
 
 ---
 
@@ -32,9 +35,10 @@ Pantalla [Saldos](http://localhost:3000/balances).
 
 | Estado | URL o cómo llegar |
 | --- | --- |
-| Carga inicial y consulta parcial | Abrí o recargá Saldos. |
-| Actualización y consulta completa | **Actualizar**, después de la primera consulta. |
-| Error de consulta | Sin URL propia. Se muestra si falla la solicitud a `/api/demo/balances`. |
+| Carga inicial y consulta completa | Abrí o recargá Saldos. |
+| Actualización | **Actualizar**, después de la primera consulta. |
+| **[ESCENARIO-DESACTIVADO]** Consulta parcial (Ceibo sin responder) y recuperación | Antes: la primera consulta del mock venía sin Ceibo y **Actualizar** la completaba (`query=initial\|refresh`). |
+| Error de consulta | Sin URL propia. Se muestra si falla la solicitud a `/api/bff/balances` (por ejemplo, con query-service apagado). |
 
 ## 3. Movimientos
 
@@ -45,15 +49,15 @@ Pantalla [Movimientos](http://localhost:3000/movements).
 | Estado | URL o cómo llegar |
 | --- | --- |
 | Carga inicial e historial completo | Abrí o recargá Movimientos. |
-| Sin movimientos | [Historial vacío](http://localhost:3000/movements?scenario=empty) |
-| Consulta parcial | [Historial parcial](http://localhost:3000/movements?scenario=partial) |
-| Error de consulta | [Error del historial](http://localhost:3000/movements?scenario=error) |
-| Reintento en curso | **Reintentar** desde la consulta parcial o el error. |
-| Buscador abierto y búsqueda con coincidencias | Abrí la lupa. Buscá `internet` o `IW-261201-0043`. |
+| **[ESCENARIO-DESACTIVADO]** Sin movimientos | [Historial vacío](http://localhost:3000/movements?scenario=empty) |
+| **[ESCENARIO-DESACTIVADO]** Consulta parcial | [Historial parcial](http://localhost:3000/movements?scenario=partial) |
+| **[ESCENARIO-DESACTIVADO]** Error de consulta | [Error del historial](http://localhost:3000/movements?scenario=error) |
+| Reintento en curso | **Reintentar** desde el error (la consulta parcial depende de un escenario desactivado). |
+| Buscador abierto y búsqueda con coincidencias | Abrí la lupa. Buscá `internet` o `0043`. |
 | Sin resultados | Buscá `farmacia`. En consulta parcial aparece «Sin coincidencias en los datos disponibles». |
 | Filtros abiertos o aplicados | **Filtros** → elegí fecha, billetera, cuenta o estado → **Aplicar**. |
 | Selección parcial de una billetera | **Filtros** → desplegá Junco → seleccioná solo **Ahorros**. |
-| Calendario sin fecha, con inicio o con rango completo | **Filtros** → **Personalizado**. Elegí el 25 de noviembre y el 1 de diciembre de 2026, en ese orden. |
+| Calendario sin fecha, con inicio o con rango completo | **Filtros** → **Personalizado**. Elegí una fecha de hace 6 días y la de hoy, en ese orden. |
 | Historial de una billetera o cuenta | [Junco](http://localhost:3000/movements?provider=junco) · [Ahorros de Junco](http://localhost:3000/movements?provider=junco&account=9076) |
 | Página siguiente o selector de cantidad | **Siguiente** o **Movimientos por página**, al pie del historial. |
 | Detalle completado, pendiente o rechazado | Abrí «Pago de internet», «Envío a Junco» o «Envío a Sauce», respectivamente. «Envío a Sauce» está en la página 2 con el tamaño predeterminado. |
@@ -62,44 +66,44 @@ Pantalla [Movimientos](http://localhost:3000/movements).
 
 **[SPEC]**
 
-Pantalla [Billeteras](http://localhost:3000/wallets). Los vínculos se conservan al recargar la pestaña. Usá una sesión nueva del navegador para recuperar el estado inicial simulado.
+Pantalla [Billeteras](http://localhost:3000/wallets). Los vínculos se guardan en memoria de consent-service por usuario: se conservan al recargar y entre pestañas, y vuelven al estado inicial al reiniciar el servicio. Junco muestra siempre sus dos cuentas.
 
 | Estado | URL o cómo llegar |
 | --- | --- |
 | Carga inicial y billeteras vinculadas | Abrí o recargá Billeteras. |
-| Junco con dos cuentas | [Todas las cuentas](http://localhost:3000/wallets?accounts=all) |
-| Sin billeteras vinculadas | [Billeteras vacías](http://localhost:3000/wallets?scenario=empty) |
-| Consulta parcial | [Billeteras con consulta parcial](http://localhost:3000/wallets?scenario=partial) |
-| Error de consulta | [Billeteras con error](http://localhost:3000/wallets?scenario=error) |
+| **[ESCENARIO-DESACTIVADO]** Junco con dos cuentas | [Todas las cuentas](http://localhost:3000/wallets?accounts=all) |
+| **[ESCENARIO-DESACTIVADO]** Sin billeteras vinculadas | [Billeteras vacías](http://localhost:3000/wallets?scenario=empty) |
+| **[ESCENARIO-DESACTIVADO]** Consulta parcial | [Billeteras con consulta parcial](http://localhost:3000/wallets?scenario=partial) |
+| **[ESCENARIO-DESACTIVADO]** Error de consulta | [Billeteras con error](http://localhost:3000/wallets?scenario=error) |
 | Reintento en curso | **Reintentar** en la tarjeta de Junco o en el aviso de error general. |
 | Proveedores ya vinculados | **Vincular** desde la pantalla inicial con las tres billeteras vinculadas. |
-| Elegir proveedor, consentimiento y vinculación | [Billeteras vacías](http://localhost:3000/wallets?scenario=empty) → **Vincular** → **Junco** → **Autorizar**. |
+| **[ESCENARIO-DESACTIVADO]** Elegir proveedor, consentimiento y vinculación | [Billeteras vacías](http://localhost:3000/wallets?scenario=empty) → **Vincular** → **Junco** → **Autorizar**. |
 | Confirmación de revocación y tarjeta revocada | **Opciones de Junco** → **Revocar acceso** → **Revocar**. |
 | Consentimiento de reactivación y acceso recuperado | En una tarjeta revocada, **Reactivar acceso** → **Autorizar**. |
-| Error al vincular | [Vinculación con error](http://localhost:3000/wallets?scenario=empty&fail=link) → **Vincular** → **Junco** → **Autorizar**. |
-| Error al revocar | [Revocación con error](http://localhost:3000/wallets?fail=revoke) → **Opciones de Junco** → **Revocar acceso** → **Revocar**. Junco debe estar vinculado. |
-| Error al reactivar | Revocá Junco en Billeteras. En la misma pestaña abrí [Reactivación con error](http://localhost:3000/wallets?fail=reactivate) → **Reactivar acceso** → **Autorizar**. |
+| **[ESCENARIO-DESACTIVADO]** Error al vincular | [Vinculación con error](http://localhost:3000/wallets?scenario=empty&fail=link) → **Vincular** → **Junco** → **Autorizar**. |
+| **[ESCENARIO-DESACTIVADO]** Error al revocar | [Revocación con error](http://localhost:3000/wallets?fail=revoke) → **Opciones de Junco** → **Revocar acceso** → **Revocar**. Junco debe estar vinculado. |
+| **[ESCENARIO-DESACTIVADO]** Error al reactivar | Revocá Junco en Billeteras. En la misma pestaña abrí [Reactivación con error](http://localhost:3000/wallets?fail=reactivate) → **Reactivar acceso** → **Autorizar**. |
 
 ## 5. Transferencias
 
 **[SPEC]**
 
-Pantalla [Transferencias](http://localhost:3000/transfers). Los envíos simulados se conservan al recargar la pestaña. Usá una pestaña nueva para recuperar los datos iniciales.
+Pantalla [Transferencias](http://localhost:3000/transfers). Los envíos se guardan en memoria de transfer-service por usuario: se conservan al recargar y vuelven a los datos iniciales al reiniciar el servicio. Un envío queda **rechazado** si supera el saldo de origen; si no, **completado**. **Consultar estado** resuelve la pendiente sembrada como completada.
 
 | Estado | URL o cómo llegar |
 | --- | --- |
 | Formulario y selectores de cuentas | **Nueva transferencia** → **Cuenta de origen** → **Cuenta de destino**. |
-| Sin destino compatible | [Una sola cuenta](http://localhost:3000/transfers?scenario=single) → elegí **Sauce** como origen. |
+| **[ESCENARIO-DESACTIVADO]** Sin destino compatible | [Una sola cuenta](http://localhost:3000/transfers?scenario=single) → elegí **Sauce** como origen. |
 | Validaciones del importe | Elegí las dos cuentas y usá **Revisar transferencia** con el importe vacío, `0`, `abc`, `12,345` o un importe superior al saldo. |
 | Confirmación, envío en curso y completado | Desde el formulario, elegí dos cuentas e ingresá un importe válido → **Revisar transferencia** → **Confirmar**. |
-| Envío rechazado | [Rechazo simulado](http://localhost:3000/transfers?result=rejected) → enviá una transferencia. |
-| Envío pendiente de verificación | [Envío pendiente](http://localhost:3000/transfers?result=pending) → enviá una transferencia. |
-| Historial con envíos y sin envíos | [Historial](http://localhost:3000/transfers?tab=history) · [Historial vacío](http://localhost:3000/transfers?tab=history&scenario=empty) |
-| Búsqueda con o sin resultados | En el historial, abrí la lupa y buscá `Junco`, `IW-261201-0042` o `IW-0000`. |
+| **[ESCENARIO-DESACTIVADO]** Envío rechazado | [Rechazo simulado](http://localhost:3000/transfers?result=rejected) → enviá una transferencia. |
+| **[ESCENARIO-DESACTIVADO]** Envío pendiente de verificación | [Envío pendiente](http://localhost:3000/transfers?result=pending) → enviá una transferencia. |
+| Historial con envíos y sin envíos | [Historial](http://localhost:3000/transfers?tab=history) · **[ESCENARIO-DESACTIVADO]** [Historial vacío](http://localhost:3000/transfers?tab=history&scenario=empty) |
+| Búsqueda con o sin resultados | En el historial, abrí la lupa y buscá `Junco`, `0042` o `IW-0000`. |
 | Filtros y rango de fechas | En el historial, abrí **Filtros** y elegí una fecha o un estado → **Aplicar**. |
 | Paginación y cantidad por página | En el historial, usá **Siguiente** o **Transferencias por página**. |
 | Detalle y consulta de estado | Desde el historial, abrí un envío. Si figura **Pendiente**, usá **Consultar estado** en el detalle. |
-| Consulta que sigue pendiente o que resuelve en rechazo | Abrí [Sigue pendiente](http://localhost:3000/transfers?tab=history&verification=pending) o [Verificación rechazada](http://localhost:3000/transfers?tab=history&verification=rejected) → **Envío a Junco** pendiente → **Consultar estado**. |
+| **[ESCENARIO-DESACTIVADO]** Consulta que sigue pendiente o que resuelve en rechazo | Abrí [Sigue pendiente](http://localhost:3000/transfers?tab=history&verification=pending) o [Verificación rechazada](http://localhost:3000/transfers?tab=history&verification=rejected) → **Envío a Junco** pendiente → **Consultar estado**. |
 
 ## 6. Mi perfil, sesión y notificaciones
 
@@ -118,5 +122,6 @@ Pantalla [Transferencias](http://localhost:3000/transfers). Los envíos simulado
 
 **[NOTE]**
 
+- 1.3.0 · Integración 1: datos desde el backend mockeado; escenarios del mock MSW marcados como desactivados.
 - 1.2.0 · Accesos al formulario, historial y estados de Transferencias.
 - 1.1.0 · Guía acotada a URLs y accesos a estados.

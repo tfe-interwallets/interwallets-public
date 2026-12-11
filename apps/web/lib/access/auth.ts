@@ -103,8 +103,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         session.user.id = token.sub ?? "";
       }
 
-      // This property is deliberately non-enumerable. It is available to auth()
-      // on the server, but is omitted from the JSON session sent to the browser.
+      // This property is deliberately non-enumerable so it is omitted from the JSON session sent to
+      // the browser. NOTE (Integración 1): NextAuth v5 `auth()` also goes through JSON, so it does NOT
+      // survive there either; the BFF reads the access token from the encrypted cookie instead
+      // (lib/server/auth-token.ts).
       Object.defineProperty(session, "__serverAuth", {
         configurable: true,
         enumerable: false,

@@ -11,11 +11,13 @@ import {
   type MovementFilters,
 } from "@/lib/movements/movement-filters";
 
+// [MOCK-DEMO-INACTIVO] Integración 1 — MSW endpoint; the UI now calls /api/bff/transfers.
 export const demoTransfersEndpoint = "/api/demo/transfers";
 export const transferAccounts = movementWallets.flatMap(({ accounts }) =>
   accounts.map(({ id }) => id),
 );
 
+// [ESCENARIO-DESACTIVADO] Integración 1 — kept for the MSW handler and the future scenario tests.
 export type TransferScenario = "complete" | "empty" | "single";
 export type OwnTransfer = Movement & {
   kind: "transfer";
@@ -103,6 +105,8 @@ export function parseTransferAmount(raw: string, available: number) {
   return { cents } as const;
 }
 
+// [MOCK-DEMO-INACTIVO] Integración 1 — only the MSW handler uses this; transfer-service now generates
+// the reference (IW-yyMMdd-NNNN) and the timestamp.
 export function nextTransferRecord(count: number) {
   const date = new Date(`${demoMovementsDay}T12:10:00-03:00`);
   date.setUTCMinutes(date.getUTCMinutes() + count);

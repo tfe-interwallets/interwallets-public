@@ -18,10 +18,12 @@ import {
 } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  demoSyncTime,
-  walletAccountBalance,
+  // [MOCK-DEMO-INACTIVO] Integración 1 — la hora y los saldos ahora vienen en el WalletSnapshot.
+  // demoSyncTime,
+  // walletAccountBalance,
   type WalletConnection,
   type WalletProvider,
+  type WalletSnapshot,
 } from "@/lib/wallets/demo-wallets";
 import { cn } from "@/lib/utils";
 import { AnimatedBalance } from "../../_components/animated-balance";
@@ -55,6 +57,8 @@ export const walletRevokeAction =
 export function WalletCard({
   provider,
   connection,
+  balances,
+  syncedAt,
   unavailable,
   syncing,
   compact,
@@ -65,6 +69,10 @@ export function WalletCard({
 }: {
   provider: WalletProvider;
   connection: WalletConnection;
+  /** Balance in cents per account, from consent-service (`WalletSnapshot.balances`). */
+  balances: WalletSnapshot["balances"];
+  /** Last sync time `HH:mm`, from consent-service (`WalletSnapshot.syncedAt`). */
+  syncedAt: string;
   unavailable: boolean;
   syncing: boolean;
   compact: boolean;
@@ -121,7 +129,8 @@ export function WalletCard({
                 ? "Consultando…"
                 : unavailable
                   ? "Sin respuesta"
-                  : `Sincronizado a las ${demoSyncTime}`}
+                  : // [MOCK-DEMO-INACTIVO] antes: `Sincronizado a las ${demoSyncTime}`
+                    `Sincronizado a las ${syncedAt}`}
           </p>
         </div>
         {unavailable && !revoked && (
@@ -241,12 +250,15 @@ export function WalletCard({
                 <div className="self-center text-right">
                   <p className="text-[10px]/[13px] text-muted-foreground">
                     {unavailable
-                      ? `Último saldo en ARS · ${demoSyncTime}`
+                      ? // [MOCK-DEMO-INACTIVO] antes: `Último saldo en ARS · ${demoSyncTime}`
+                        `Último saldo en ARS · ${syncedAt}`
                       : "Saldo en ARS"}
                   </p>
                   <p className="mt-px text-[15px]/[19px] font-medium whitespace-nowrap tabular-nums">
                     <AnimatedBalance
-                      cents={walletAccountBalance(account.id, connection)}
+                      // [MOCK-DEMO-INACTIVO] antes: walletAccountBalance(account.id, connection), que
+                      // además sumaba Ahorros a la cuenta principal de Junco cuando no se listaba.
+                      cents={balances[account.id] ?? 0}
                     />
                   </p>
                 </div>
