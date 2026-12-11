@@ -1,0 +1,419 @@
+# InterWallets public stack: one VM, Docker Compose and Caddy as the HTTPS edge.
+# Only Caddy publishes ports (80/443). Every other service lives on the internal
+# network: the browser talks to the web (BFF) and to Keycloak, never to the gateway.
+#
+# On the VM the images come from the registry (docker compose pull). In CI,
+# `docker compose build` builds them from the repository with the same
+# apps/backend/Dockerfile used locally (SERVICE build arg).
+#
+# Every service keeps the same internal port as the local compose.yml
+# (gateway 8080, consent 8082, transfer 8083, integration 8084, query 8085,
+# audit 8086, sims 9001-9003 with management on 9101-9103). None is published.
+name: interwallets-deploy
+
+# Sizes the heap from mem_limit and restarts on OOM instead of limping along.
+x-jvm-env: &jvm-env
+  JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError
+  TRACING_SAMPLE_RATE: ${TRACING_SAMPLE_RATE:-0.1}
+  TRACING_EXPORT_ENABLED: "false"
+  METRICS_EXPORT_ENABLED: "false"
+
+x-spring-env: &spring-env
+  <<: *jvm-env
+  EUREKA_URL: http://eureka-server:8761/eureka/
+  KEYCLOAK_ISSUER_URI: https://${AUTH_DOMAIN:?}/realms/interwallets
+  JWT_AUDIENCE: interwallets-api
+  KAFKA_BROKERS: kafka:9092
+  KAFKA_FUNCTIONS: ${KAFKA_FUNCTIONS:-}
+
+x-hardening: &hardening
+  init: true
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+
+x-spring: &spring
+  <<: *hardening
+  read_only: true
+  tmpfs:
+    - /tmp
+  mem_limit: ${SPRING_MEM_LIMIT:-512m}
+
+# Timing shared by the Spring health checks; each service sets its own URL.
+x-health-timing: &health-timing
+  interval: 10s
+  timeout: 5s
+  start_period: 120s
+  retries: 12
+
+x-backend-build: &backend-build
+  context: ..
+  dockerfile: apps/backend/Dockerfile
+
+services:
+  # ---------------------------------------------------------------- edge
+  caddy:
+    <<: *hardening
+    image: caddy:2.10-alpine
+    cap_add:
+      - NET_BIND_SERVICE
+    mem_limit: 128m
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?}
+      AUTH_DOMAIN: ${AUTH_DOMAIN:?}
+      ADMIN_ALLOWED_CIDRS: ${ADMIN_ALLOWED_CIDRS:-127.0.0.1/32}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      default:
+        # Containers resolve the public Keycloak name to Caddy, so the issuer
+        # seen by the BFF and the services matches the browser's issuer without
+        # depending on hairpin NAT.
+        aliases:
+          - ${AUTH_DOMAIN:?}
+    depends_on:
+      web:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+
+  web:
+    <<: *hardening
+    image: ${IMAGE_REGISTRY:?}/interwallets-web:${IMAGE_TAG:-main}
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+      target: runtime
+    mem_limit: 384m
+    environment:
+      AUTH_URL: https://${APP_DOMAIN:?}
+      AUTH_TRUST_HOST: "true"
+      AUTH_SECRET: ${AUTH_SECRET:?}
+      AUTH_KEYCLOAK_ID: interwallets-web
+      AUTH_KEYCLOAK_SECRET: ${INTERWALLETS_WEB_CLIENT_SECRET:?}
+      AUTH_KEYCLOAK_ISSUER: https://${AUTH_DOMAIN:?}/realms/interwallets
+      BACKEND_GATEWAY_URL: http://api-gateway:8080
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+
+  # ---------------------------------------------------------- identity
+  keycloak:
+    <<: *hardening
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: ["start", "--import-realm"]
+    mem_limit: 1g
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/interwallets_keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?}
+      KC_HOSTNAME: https://${AUTH_DOMAIN:?}
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?}
+      JAVA_OPTS_KC_HEAP: -XX:MaxRAMPercentage=70
+      # Placeholders resolved by the realm import (apps/backend/docker/keycloak).
+      INTERWALLETS_WEB_URL: https://${APP_DOMAIN:?}
+      INTERWALLETS_WEB_CLIENT_SECRET: ${INTERWALLETS_WEB_CLIENT_SECRET:?}
+      INTERWALLETS_TEST_USER_PASSWORD: ${INTERWALLETS_TEST_USER_PASSWORD:?}
+    volumes:
+      - ../apps/backend/docker/keycloak:/opt/keycloak/data/import:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q '"UP"' <&3
+      <<: *health-timing
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # ------------------------------------------------------------ data
+  postgres:
+    <<: *hardening
+    image: postgres:17-alpine
+    # The entrypoint switches to the postgres user, which needs these capabilities.
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    mem_limit: 512m
+    environment:
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?}
+      POSTGRES_DB: postgres
+      CONSENT_DB_PASSWORD: ${CONSENT_DB_PASSWORD:?}
+      TRANSFER_DB_PASSWORD: ${TRANSFER_DB_PASSWORD:?}
+      INTEGRATION_DB_PASSWORD: ${INTEGRATION_DB_PASSWORD:?}
+      AUDIT_DB_PASSWORD: ${AUDIT_DB_PASSWORD:?}
+      SIM_A_DB_PASSWORD: ${SIM_A_DB_PASSWORD:?}
+      SIM_B_DB_PASSWORD: ${SIM_B_DB_PASSWORD:?}
+      SIM_C_DB_PASSWORD: ${SIM_C_DB_PASSWORD:?}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ../apps/backend/docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    <<: *hardening
+    image: redis:7.4-alpine
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "96mb"]
+    mem_limit: 128m
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  kafka:
+    <<: *hardening
+    image: apache/kafka:4.0.0
+    mem_limit: 768m
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: CONTROLLER://:9093,PLAINTEXT://:9092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_NUM_PARTITIONS: 3
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx512m
+      # Ephemeral log, like the local Compose: events are not durable across restarts.
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      start_period: 30s
+      retries: 20
+
+  # ------------------------------------------------------- platform
+  eureka-server:
+    <<: *spring
+    image: ${IMAGE_REGISTRY:?}/interwallets-eureka-server:${IMAGE_TAG:-main}
+    build:
+      <<: *backend-build
+      args:
+        SERVICE: eureka-server
+    environment:
+      <<: *jvm-env
+      EUREKA_PORT: "8761"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--max-time", "3", "-o", "/dev/null", "http://127.0.0.1:8761/actuator/health"]
+      <<: *health-timing
+      start_period: 90s
+
+  api-gateway:
+    <<: *spring
+    image: ${IMAGE_REGISTRY:?}/interwallets-api-gateway:${IMAGE_TAG:-main}
+    build:
+      <<: *backend-build
+      args:
+        SERVICE: api-gateway
+    environment:
+      <<: *spring-env
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--max-time", "3", "-o", "/dev/null", "http://127.0.0.1:8080/actuator/health"]
+      <<: *health-timing
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  consent-service:
+    <<: *spring
+    image: ${IMAGE_REGISTRY:?}/interwallets-consent-service:${IMAGE_TAG:-main}
+    build:
+      <<: *backend-build
+      args:
+        SERVICE: consent-service
+    environment:
+      <<: *spring-env
+      CONSENT_DB_URL: jdbc:postgresql://postgres:5432/interwallets_consent
+      CONSENT_DB_USER: consent
+      CONSENT_DB_PASSWORD: ${CONSENT_DB_PASSWORD:?}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--max-time", "3", "-o", "/dev/null", "http://127.0.0.1:8082/actuator/health"]
+      <<: *health-timing
+    depends_on: &platform-deps
+      eureka-server:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
+  transfer-service:
+    <<: *spring
+    image: ${IMAGE_REGISTRY:?}/interwallets-transfer-service:${IMAGE_TAG:-main}
+    build:
+      <<: *backend-build
+      args:
+        SERVICE: transfer-service
+    environment:
+      <<: *spring-env
+      TRANSFER_DB_URL: jdbc:postgresql://postgres:5432/interwallets_transfer
+      TRANSFER_DB_USER: transfer
+      TRANSFER_DB_PASSWORD: ${TRANSFER_DB_PASSWORD:?}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--max-time", "3", "-o", "/dev/null", "http://127.0.0.1:8083/actuator/health"]
+      <<: *health-timing
+    depends_on: *platform-deps
+
+  integration-service:
+    <<: *spring
+    image: ${IMAGE_REGISTRY:?}/interwallets-integration-service:${IMAGE_TAG:-main}
+    build:
+      <<: *backend-build
+      args:
+        SERVICE: integration-service
+    environment:
+      <<: *spring-env
+      SPRING_PROFILES_ACTIVE: ${INTEGRATION_PROFILE:-baseline}
+      INTEGRATION_DB_URL: jdbc:postgresql://postgres:5432/interwallets_integration
+      INTEGRATION_DB_USER: integration
+      INTEGRATION_DB_PASSWORD: ${INTEGRATION_DB_PASSWORD:?}
+      SIM_A_URL: http://sim-a:9001
+      SIM_B_URL: http://sim-b:9002
+      SIM_C_URL: http://sim-c:9003
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--max-time", "3", "-o", "/dev/null", "http://127.0.0.1:8084/actuator/health"]
+      <<: *health-timing
+    depends_on: *platform-deps
+
+  query-service:
+    <<: *spring
+    image: ${IMAGE_REGISTRY:?}/interwallets-query-service:${IMAGE_TAG:-main}
+    build:
+      <<: *backend-build
+      args:
+        SERVICE: query-service
+    environment:
+      <<: *spring-env
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--max-time", "3", "-o", "/dev/null", "http://127.0.0.1:8085/actuator/health"]
+      <<: *health-timing
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+
+  audit-service:
+    <<: *spring
+    image: ${IMAGE_REGISTRY:?}/interwallets-audit-service:${IMAGE_TAG:-main}
+    build:
+      <<: *backend-build
+      args:
+        SERVICE: audit-service
+    environment:
+      <<: *spring-env
+      AUDIT_DB_URL: jdbc:postgresql://postgres:5432/interwallets_audit
+      AUDIT_DB_MIGRATION_USER: audit
+      AUDIT_DB_MIGRATION_PASSWORD: ${AUDIT_DB_PASSWORD:?}
+      AUDIT_APP_DB_USER: audit_app
+      AUDIT_APP_DB_PASSWORD: ${AUDIT_APP_DB_PASSWORD:?}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--max-time", "3", "-o", "/dev/null", "http://127.0.0.1:8086/actuator/health"]
+      <<: *health-timing
+    depends_on: *platform-deps
+
+  # ----------------------------------------------- provider simulators
+  # Always on in the deployment (locally they sit behind the "sims" profile).
+  sim-a:
+    <<: *spring
+    image: ${IMAGE_REGISTRY:?}/interwallets-sim-a:${IMAGE_TAG:-main}
+    build:
+      <<: *backend-build
+      args:
+        SERVICE: sim-a
+    environment:
+      <<: *jvm-env
+      SIM_A_DB_URL: jdbc:postgresql://postgres:5432/interwallets_sim_a
+      SIM_A_DB_USER: sim_a
+      SIM_A_DB_PASSWORD: ${SIM_A_DB_PASSWORD:?}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--max-time", "3", "-o", "/dev/null", "http://127.0.0.1:9101/health"]
+      <<: *health-timing
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  sim-b:
+    <<: *spring
+    image: ${IMAGE_REGISTRY:?}/interwallets-sim-b:${IMAGE_TAG:-main}
+    build:
+      <<: *backend-build
+      args:
+        SERVICE: sim-b
+    environment:
+      <<: *jvm-env
+      SIM_B_DB_URL: jdbc:postgresql://postgres:5432/interwallets_sim_b
+      SIM_B_DB_USER: sim_b
+      SIM_B_DB_PASSWORD: ${SIM_B_DB_PASSWORD:?}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--max-time", "3", "-o", "/dev/null", "http://127.0.0.1:9102/health"]
+      <<: *health-timing
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  sim-c:
+    <<: *spring
+    image: ${IMAGE_REGISTRY:?}/interwallets-sim-c:${IMAGE_TAG:-main}
+    build:
+      <<: *backend-build
+      args:
+        SERVICE: sim-c
+    environment:
+      <<: *jvm-env
+      SIM_C_DB_URL: jdbc:postgresql://postgres:5432/interwallets_sim_c
+      SIM_C_DB_USER: sim_c
+      SIM_C_DB_PASSWORD: ${SIM_C_DB_PASSWORD:?}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--max-time", "3", "-o", "/dev/null", "http://127.0.0.1:9103/health"]
+      <<: *health-timing
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
+  caddy-data:
+  caddy-config:

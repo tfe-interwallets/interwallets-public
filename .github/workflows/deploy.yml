@@ -1,0 +1,127 @@
+name: Deploy
+
+# On every push to main: builds the images declared in deploy/compose.yml,
+# publishes them to GHCR and, once the server is configured (repository
+# variable DEPLOY_ENABLED=true), pulls them on the VPS and restarts the stack.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  images:
+    name: Build and publish images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Image coordinates
+        id: coords
+        run: |
+          echo "registry=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" >>"$GITHUB_OUTPUT"
+          echo "tag=sha-${GITHUB_SHA::7}" >>"$GITHUB_OUTPUT"
+
+      - name: Throwaway environment for Compose interpolation
+        # deploy/compose.yml requires every secret (${VAR:?}). The build only
+        # needs them to parse the file, so CI uses random values that are
+        # discarded with the runner. The real deploy/.env lives on the server.
+        run: deploy/scripts/generate-env.sh
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push (sha tag)
+        # One bake run builds every service. apps/backend/Dockerfile compiles all
+        # Spring modules in a shared stage, so Gradle runs once for the ten
+        # backend images instead of once per image.
+        env:
+          REGISTRY: ${{ steps.coords.outputs.registry }}
+          TAG: ${{ steps.coords.outputs.tag }}
+          # linux/amd64,linux/arm64 also works, but the Gradle stage would run under emulation.
+          PLATFORMS: ${{ vars.IMAGE_PLATFORMS || 'linux/amd64' }}
+        run: |
+          set -a
+          # shellcheck disable=SC1091
+          source deploy/.env
+          set +a
+          # deploy/.env has template values for these; the workflow decides them.
+          export IMAGE_REGISTRY="$REGISTRY" IMAGE_TAG="$TAG"
+          docker buildx bake \
+            --file deploy/compose.yml \
+            --set "*.platform=$PLATFORMS" \
+            --set "*.cache-from=type=gha" \
+            --set "*.cache-to=type=gha,mode=max" \
+            --set "*.labels.org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+            --set "*.labels.org.opencontainers.image.revision=${GITHUB_SHA}" \
+            --push
+
+      - name: Move the main tag
+        # Points :main at the images just pushed, for manual deploys.
+        env:
+          REGISTRY: ${{ steps.coords.outputs.registry }}
+          TAG: ${{ steps.coords.outputs.tag }}
+        run: |
+          for name in web eureka-server api-gateway consent-service query-service \
+              transfer-service integration-service audit-service sim-a sim-b sim-c; do
+            docker buildx imagetools create \
+              --tag "$REGISTRY/interwallets-$name:main" \
+              "$REGISTRY/interwallets-$name:$TAG"
+          done
+
+  deploy:
+    name: Deploy to staging
+    needs: images
+    if: vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
+    environment:
+      name: staging
+      url: https://${{ vars.APP_DOMAIN }}
+    env:
+      TARGET: ${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Configure SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" >~/.ssh/id_deploy
+          printf '%s\n' "$SSH_KNOWN_HOSTS" >~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_deploy ~/.ssh/known_hosts
+          printf 'Host *\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n' >~/.ssh/config
+      - name: Upload deployment files
+        # deploy/.env stays on the server: it is not in the repository.
+        run: tar -czf - deploy apps/backend/docker | ssh "$TARGET" 'mkdir -p ~/interwallets && tar -xzf - -C ~/interwallets'
+      - name: Log in to GHCR on the server
+        # The job token expires when the job ends, so no long-lived credential stays on the server.
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$GHCR_TOKEN" | ssh "$TARGET" "docker login ghcr.io -u '$GITHUB_ACTOR' --password-stdin"
+      - name: Deploy
+        run: ssh "$TARGET" "IMAGE_TAG=sha-${GITHUB_SHA::7} ~/interwallets/deploy/scripts/deploy.sh"
+      - name: Log out from GHCR
+        if: always()
+        run: ssh "$TARGET" 'docker logout ghcr.io' || true
+      - name: Smoke test from outside
+        run: deploy/scripts/smoke-test.sh "https://${{ vars.APP_DOMAIN }}" "https://${{ vars.AUTH_DOMAIN }}"

@@ -1,0 +1,102 @@
+# Local test of the public stack with *.localhost domains. NOT for the VPS.
+#
+# IMPORTANT: the usernames and passwords used in this local test (Keycloak admin,
+# INTERWALLETS_TEST_USER_PASSWORD, database passwords, etc.) are NOT valid or
+# production credentials. Do not reuse them anywhere else, and never copy them
+# into the VPS. Real secrets come from generate-env.sh on the server.
+#
+#   docker compose -f deploy/compose.yml -f deploy/compose.local.yml up -d --wait
+#
+# With APP_DOMAIN=app.localhost and AUTH_DOMAIN=auth.localhost, Caddy cannot get
+# Let's Encrypt certificates and signs them with its own local CA. The browser
+# lets you click through the warning, but the web (Node) and the Spring services
+# (Java) reach Keycloak at https://auth.localhost server-side and reject that CA
+# ("fetch failed" / UNABLE_TO_GET_ISSUER_CERT_LOCALLY -> Auth.js error=Configuration).
+#
+# This override adds a one-shot "truststore" job that waits for Caddy's root CA
+# and publishes it, as a PEM for Node and inside a copy of the JDK cacerts for Java.
+# It also pins Caddy's IP so the Java services can map AUTH_DOMAIN in /etc/hosts.
+# On the VPS the certificates come from Let's Encrypt and the domain is not
+# *.localhost, so none of this is needed.
+#
+# The fixed subnet changes the network: the first time, run `down` (without -v)
+# before `up` so Compose recreates it.
+
+x-local-trust-java: &local-trust-java
+  # Same value as the base file plus the truststore with Caddy's root CA.
+  JAVA_TOOL_OPTIONS: >-
+    -XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError
+    -Djavax.net.ssl.trustStore=/truststore/cacerts
+    -Djavax.net.ssl.trustStorePassword=changeit
+
+x-local-trust-java-service: &local-trust-java-service
+  environment: *local-trust-java
+  volumes:
+    - truststore:/truststore:ro
+  # Netty (used by the reactive api-gateway) resolves every *.localhost name to
+  # 127.0.0.1 (RFC 6761) instead of asking Docker's DNS, so the network alias on
+  # Caddy is ignored and the JWKS fetch hits the container itself. An /etc/hosts
+  # entry wins over that rule, which needs a fixed IP for Caddy.
+  extra_hosts:
+    - "${AUTH_DOMAIN:?}:172.30.250.10"
+  depends_on:
+    truststore:
+      condition: service_completed_successfully
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.250.0/24
+
+services:
+  # Caddy must start first so its local CA exists; the base file makes it wait
+  # for web, which would create a cycle with the truststore job.
+  caddy:
+    depends_on: !reset {}
+    networks:
+      default:
+        ipv4_address: 172.30.250.10
+
+  truststore:
+    image: eclipse-temurin:25.0.5.1_2-jre-noble
+    user: "0:0"
+    volumes:
+      - caddy-data:/caddy-data:ro
+      - truststore:/truststore
+    entrypoint: ["bash", "-c"]
+    command:
+      - |
+        set -euo pipefail
+        ca=/caddy-data/caddy/pki/authorities/local/root.crt
+        for _ in $$(seq 1 60); do [[ -f "$$ca" ]] && break; sleep 1; done
+        [[ -f "$$ca" ]] || { echo "Caddy local CA not found at $$ca" >&2; exit 1; }
+        cp "$$ca" /truststore/caddy-root.crt
+        cp "$$JAVA_HOME/lib/security/cacerts" /truststore/cacerts
+        keytool -importcert -noprompt -alias caddy-local-root \
+          -file "$$ca" -keystore /truststore/cacerts -storepass changeit
+        chmod 0644 /truststore/cacerts /truststore/caddy-root.crt
+        echo "Truststore ready"
+    depends_on:
+      caddy:
+        condition: service_started
+
+  web:
+    environment:
+      NODE_EXTRA_CA_CERTS: /truststore/caddy-root.crt
+    volumes:
+      - truststore:/truststore:ro
+    depends_on:
+      truststore:
+        condition: service_completed_successfully
+
+  # Services that validate Keycloak tokens (they fetch the JWKS over HTTPS).
+  api-gateway: *local-trust-java-service
+  consent-service: *local-trust-java-service
+  transfer-service: *local-trust-java-service
+  integration-service: *local-trust-java-service
+  query-service: *local-trust-java-service
+  audit-service: *local-trust-java-service
+
+volumes:
+  truststore:
