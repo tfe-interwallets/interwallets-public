@@ -1,5 +1,5 @@
 # Despliegue público
-**Version 1.1.0** · InterWallets · 2026-12-10
+**Version 1.2.0** · InterWallets · 2026-12-10
 
 ---
 
@@ -140,6 +140,12 @@ Para volver a una versión anterior, ejecutá en el servidor:
 IMAGE_TAG=sha-1a2b3c4 ~/interwallets/deploy/scripts/deploy.sh
 ```
 
+**[BUG]**
+`docker buildx bake` falló con `Your build is requesting privileges ... Read access to path ..` y `ERROR: additional privileges requested`. Bake conserva el `context: ..` de `deploy/compose.yml` tal cual y lo resuelve desde el directorio donde se ejecuta, no desde la carpeta del compose. Ejecutado desde la raíz del repo, `..` apuntaba a la carpeta superior al repositorio: aun agregando el permiso, fallaba con `cannot find ..\apps`. El paso *Build and push* ahora corre con `working-directory: deploy`, donde `..` es la raíz del repo, y autoriza esa lectura con `--allow=fs.read=..`. Para comprobarlo sin construir: desde `deploy/`, ejecutá `docker buildx bake --allow=fs.read=.. --file compose.yml --call=check`.
+
+**[BUG]**
+`deploy/scripts/generate-env.sh: Permission denied` (exit code 126) en el runner. En Windows, Git no registra el permiso de ejecución (`core.fileMode=false`), así que los scripts se commitearon como `100644`. Se corrigió con `git update-index --chmod=+x deploy/scripts/*.sh`, que los deja en `100755`. Repetí ese comando cada vez que agregues un `.sh` desde Windows y verificá con `git ls-files -s deploy/scripts/` antes de commitear: el cambio de modo no se ve en el diff de contenido y se pierde fácil (por ejemplo, al guardar los cambios en un stash). Los finales de línea no son problema: `.gitattributes` fuerza LF.
+
 ## 7. Verificar el despliegue
 
 **[SPEC]**
@@ -226,5 +232,6 @@ Pendiente de decidir con el equipo:
 ## 12. Historial de cambios
 
 **[NOTE]**
+- 1.2.0 · Primeras ejecuciones del workflow: scripts marcados como ejecutables y `buildx bake` ejecutado desde `deploy/` con `--allow=fs.read=..`.
 - 1.1.0 · Adaptado a `feat/deploy-initial-setup`: puertos nativos de cada servicio, `SERVICE=sim-a` en lugar de `simulators/sim-a`, `JAVA_TOOL_OPTIONS` en el compose y build único con `buildx bake`. El `ci.yml` de referencia no se incorporó. `compose.local.yml` permite el login en la prueba local con `*.localhost`.
 - 1.0.0 · Stack público con Docker Compose y Caddy, imágenes en GHCR, pipelines de CI/CD y smoke tests.

@@ -50,6 +50,12 @@ jobs:
         # One bake run builds every service. apps/backend/Dockerfile compiles all
         # Spring modules in a shared stage, so Gradle runs once for the ten
         # backend images instead of once per image.
+        #
+        # Runs from deploy/: bake keeps the compose "context: .." literally and
+        # resolves it against the working directory, so from the repository root
+        # it would point at the folder above the repo. From deploy/, ".." is the
+        # repository root; --allow=fs.read=.. grants bake read access to it.
+        working-directory: deploy
         env:
           REGISTRY: ${{ steps.coords.outputs.registry }}
           TAG: ${{ steps.coords.outputs.tag }}
@@ -58,12 +64,13 @@ jobs:
         run: |
           set -a
           # shellcheck disable=SC1091
-          source deploy/.env
+          source .env
           set +a
           # deploy/.env has template values for these; the workflow decides them.
           export IMAGE_REGISTRY="$REGISTRY" IMAGE_TAG="$TAG"
           docker buildx bake \
-            --file deploy/compose.yml \
+            --allow=fs.read=.. \
+            --file compose.yml \
             --set "*.platform=$PLATFORMS" \
             --set "*.cache-from=type=gha" \
             --set "*.cache-to=type=gha,mode=max" \
