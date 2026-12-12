@@ -1,7 +1,7 @@
 package com.interwallets.consent.infrastructure.mock;
 
-import com.interwallets.consent.api.WalletResponses.WalletConnection;
-import com.interwallets.consent.api.WalletResponses.WalletSnapshot;
+import com.interwallets.consent.api.mock.WalletResponses.WalletConnection;
+import com.interwallets.consent.api.mock.WalletResponses.WalletSnapshot;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
@@ -12,6 +12,7 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
@@ -38,8 +39,13 @@ import org.springframework.stereotype.Component;
  *   <li>{@code ?accounts=all}: antes mostraba solo la primera cuenta de cada proveedor salvo este flag;
  *       ahora siempre se devuelven todas las cuentas.</li>
  * </ul>
+ *
+ * <p>[MOCK-DESACTIVADO cuando app.consent.mock-enabled=false] La implementación persistente es
+ * {@code ProviderLinkService} ({@code /api/consent/providers}). Este mock no se borra: se apaga con
+ * {@code CONSENT_MOCK_ENABLED=false} cuando el front migre al contrato nuevo.</p>
  */
 @Component
+@ConditionalOnProperty(name = "app.consent.mock-enabled", havingValue = "true")
 public class MockWalletStore {
 
     private static final Logger log = LoggerFactory.getLogger(MockWalletStore.class);

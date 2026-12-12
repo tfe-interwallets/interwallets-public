@@ -59,11 +59,19 @@ public class SecurityConfig {
             @Value("${app.security.audience}") String audience) {
         return new SupplierJwtDecoder(() -> {
             NimbusJwtDecoder decoder = JwtDecoders.fromIssuerLocation(issuerUri);
-            decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
-                    JwtValidators.createDefaultWithIssuer(issuerUri),
-                    new AudienceValidator(audience)));
+            decoder.setJwtValidator(tokenValidator(issuerUri, audience));
             return decoder;
         });
+    }
+
+    /**
+     * Expiry, not-before, issuer and audience (RNF-37). Public so the tests validate their tokens with exactly the
+     * same rules; only the signing key differs.
+     */
+    public static OAuth2TokenValidator<Jwt> tokenValidator(String issuerUri, String audience) {
+        return new DelegatingOAuth2TokenValidator<>(
+                JwtValidators.createDefaultWithIssuer(issuerUri),
+                new AudienceValidator(audience));
     }
 
     @Bean

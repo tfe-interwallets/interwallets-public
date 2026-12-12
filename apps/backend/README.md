@@ -299,6 +299,45 @@ seguridad automatizados hacen esta misma verificación con un JWT firmado localm
 | consent | `GET /api/consents/wallets` | `SCOPE_accounts:read` | Vínculos, hora de sincronización y saldos (`WalletSnapshot`). |
 | consent | `POST /api/consents/wallets/{provider}/{link\|revoke\|reactivate}` | rol `wallet-user` | `WalletSnapshot`; 409 si la transición no está permitida. |
 
+El mock de consent queda detrás de `CONSENT_MOCK_ENABLED` (`app.consent.mock-enabled`, por defecto `true`).
+Con `false` no se registra y solo responde la API persistente de la sección siguiente.
+
+### consent-service persistente
+
+Vinculaciones y consentimientos en PostgreSQL (migración `V2__consent_core.sql`). Cubre RF-03 a RF-07,
+RF-48, RF-49 y T-18. El usuario siempre es el `sub` del token; un recurso de otro usuario responde 404.
+
+| Método y ruta | Autorización | Respuesta |
+| --- | --- | --- |
+| `GET /api/consent/providers` | `SCOPE_accounts:read` | `ProvidersResponse`: sim-a, sim-b y sim-c con estado `not_linked`, `linked`, `expired` o `revoked`, alcance, vencimiento y cuentas enmascaradas. |
+| `POST /api/consent/providers/{id}/link`, body opcional `{"scope":"READ"\|"TRANSFER"}` | rol `wallet-user`; `TRANSFER` exige además `SCOPE_transfers:write` | `ProviderView`. Idempotente; pasar de READ a TRANSFER emite un consentimiento nuevo. |
+| `DELETE /api/consent/providers/{id}` | rol `wallet-user` | `ProviderView` revocado. Idempotente. |
+| `POST /api/consent/providers/{id}/renew` | rol `wallet-user` | `ProviderView`; nuevo consentimiento con el mismo alcance, sin desvincular. 409 si está revocado. |
+| `GET /internal/consent/accounts?scope=READ\|TRANSFER` | `SCOPE_accounts:read` | `List<Account>` con consentimiento vigente. Para query y transfer; el gateway deniega `/internal/**`. |
+
+Errores en formato `ProblemDetail`: proveedor desconocido o vínculo inexistente → 404, transición no
+permitida o cambio concurrente → 409, alcance inválido → 400.
+
+| Variable | Default | Efecto |
+| --- | --- | --- |
+| `CONSENT_TTL` | `P90D` | Vigencia de cada consentimiento (ISO-8601). Valor provisional. |
+| `CONSENT_MOCK_ENABLED` | `true` | Activa el mock `/api/consents/wallets`. Pasar a `false` cuando el front migre. |
+
+Decisiones:
+
+- El vencimiento se aplica al consultar: un vínculo `linked` con el consentimiento vencido pasa a `expired`
+  al listarlo, y `/internal/consent/accounts` lo excluye siempre.
+- Un vínculo revocado es historial. Volver a vincular crea una fila nueva; el índice único parcial
+  `(user_sub, provider_code) WHERE status <> 'REVOKED'` impide dos vínculos vigentes, también ante
+  pedidos concurrentes.
+- Las cuentas salen de un catálogo local con los datos sintéticos de cada simulador
+  (`ProviderCatalog`), detrás de `ProviderAccountsPort`. Todos los usuarios ven las mismas cuentas
+  hasta que integration-service exponga sus endpoints.
+
+- La auditoría es provisional: un log estructurado `interwallets.audit.consent` marcado `[AUDITORIA-PENDIENTE]`.
+
+Pendientes de consent-service: ver `docs/implementation/consent-ms-build1/consent-service-v1-review.md` §7.
+
 **[BUG] corregido en Integración 1:** el `SecurityConfig` de cada servicio leía el claim `scope` con
 `getClaimAsStringList`, que deja el string de Keycloak (`"openid profile accounts:read …"`) como un único
 elemento. Ninguna autoridad `SCOPE_…` coincidía con tokens reales. Ahora el claim se separa por espacios.
@@ -409,7 +448,9 @@ Los valores son provisionales (`TODO`: ajustar tras la corrida piloto). El retry
   corrida piloto.
 - Implementar `OutboxPublisher` (claim, publicación a `transfer.events`, `published_at`,
   reintentos) y el `Supplier` que active el binding.
-- Implementar consentimiento, vinculación, transferencias, idempotencia y compensación.
+- Implementar transferencias, idempotencia y compensación. (Consentimiento y vinculación: hechos en
+  consent-service; quedan sus pendientes de la sección 9.)
+- Reemplazar el catálogo local de cuentas de consent-service por un cliente de integration-service.
 - Implementar el consumidor `UserDeleted` (revocar vínculos y borrar credenciales).
 - Implementar la cadena de hash de auditoría y el enmascaramiento de `resource_ref`.
 - Completar los clientes de query-service (RestClient load-balanced, propagación de Bearer y

@@ -35,7 +35,12 @@ spring:
             - id: consent-service
               uri: lb://consent-service
               predicates:
-                - Path=/api/consents/**,/api/accounts/**
+                # /api/consent/** es la API persistente; /api/consents/** es el mock de Integración 1, que
+                # convive hasta que el front migre (CONSENT_MOCK_ENABLED en consent-service).
+                - Path=/api/consent/**,/api/consents/**
+                # Desactivado: consent-service no expone /api/accounts/**. Las cuentas vinculadas se leen con
+                # /api/consent/providers y query-service/transfer-service usan /internal/consent/accounts.
+                # - Path=/api/accounts/**
             - id: query-service
               uri: lb://query-service
               predicates:

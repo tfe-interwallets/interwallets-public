@@ -25,6 +25,6 @@ public class UserEventsConfiguration {
     Consumer<UserDeletedEvent> userDeleted() {
         return event -> log.info(
                 "TODO: revoke provider links and credentials for deleted user {} (event at {})",
-                event.userId(), event.occurredAt());
+                event.sub(), event.occurredAt());
     }
 }

@@ -3,8 +3,8 @@ package com.interwallets.consent.infrastructure.mock;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.interwallets.consent.api.WalletResponses.WalletConnection;
-import com.interwallets.consent.api.WalletResponses.WalletSnapshot;
+import com.interwallets.consent.api.mock.WalletResponses.WalletConnection;
+import com.interwallets.consent.api.mock.WalletResponses.WalletSnapshot;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 

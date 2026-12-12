@@ -76,6 +76,12 @@ management:
 app:
   security:
     audience: ${JWT_AUDIENCE:interwallets-api}
+  consent:
+    # Vigencia de cada consentimiento (ISO-8601). 90 días es un valor provisional (RF-05).
+    ttl: ${CONSENT_TTL:P90D}
+    # [MOCK-DESACTIVADO cuando es false] Mock en memoria de /api/consents/wallets (Integración 1).
+    # Queda en true hasta que el front use /api/consent/providers; después pasa a false.
+    mock-enabled: ${CONSENT_MOCK_ENABLED:true}
 
 info:
   app:

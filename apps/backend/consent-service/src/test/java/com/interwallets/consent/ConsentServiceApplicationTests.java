@@ -45,7 +45,9 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
         properties = {
                 "eureka.client.enabled=false",
                 "spring.cloud.function.definition=",
-                "spring.flyway.enabled=true"
+                "spring.flyway.enabled=true",
+                // ⚠️ MOCK — INTEGRACIÓN 1: the mock tests below need it on (it is the default too).
+                "app.consent.mock-enabled=true"
         })
 @Import(ConsentServiceApplicationTests.JwtTestConfig.class)
 @Testcontainers(disabledWithoutDocker = true)
