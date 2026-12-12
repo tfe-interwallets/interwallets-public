@@ -59,8 +59,11 @@ docker image prune --force >/dev/null
 
 if [[ "${SMOKE_USE_CADDY_CA:-false}" == "true" ]]; then
   # MSYS_NO_PATHCONV stops Git Bash on Windows from rewriting the container path.
+  # The destination is relative (cwd is deploy_dir): with MSYS_NO_PATHCONV, an
+  # absolute Git Bash path like /c/Users/... reaches the native docker CLI
+  # unconverted and fails with 'invalid output path'.
   MSYS_NO_PATHCONV=1 "${compose[@]}" cp \
-    caddy:/data/caddy/pki/authorities/local/root.crt "$deploy_dir/caddy-local-root.crt"
+    caddy:/data/caddy/pki/authorities/local/root.crt caddy-local-root.crt
   export SMOKE_CA_FILE="$deploy_dir/caddy-local-root.crt"
 fi
 "$deploy_dir/scripts/smoke-test.sh" "https://$APP_DOMAIN" "https://$AUTH_DOMAIN"
