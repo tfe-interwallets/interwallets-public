@@ -126,7 +126,7 @@ class QuerySecurityTests {
                 .audience(List.of(AUDIENCE))
                 .issuedAt(now)
                 .expiresAt(now.plusSeconds(300))
-                // Space-separated, like real Keycloak tokens: guards the scope-splitting fix in SecurityConfig.
+                // Space-separated, like real Keycloak tokens: guards the scope-splitting fix in common-security (KeycloakAuthorities).
                 .claim("scope", "openid profile accounts:read")
                 .claim("realm_access", Map.of("roles", List.of("wallet-viewer")))
                 .build();

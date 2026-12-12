@@ -342,6 +342,12 @@ Pendientes de consent-service: ver `docs/implementation/consent-ms-build1/consen
 `getClaimAsStringList`, que deja el string de Keycloak (`"openid profile accounts:read …"`) como un único
 elemento. Ninguna autoridad `SCOPE_…` coincidía con tokens reales. Ahora el claim se separa por espacios.
 
+**[NOTE]** La seguridad de los seis servicios (api-gateway incluido) vive en `common-security`, una auto-configuración
+de Spring Boot: `SecurityFilterChain` stateless, `JwtDecoder` perezoso con validación de issuer y audiencia
+(`JwtValidation`), y conversión de scopes y roles de Keycloak (`KeycloakAuthorities`). Cada servicio solo declara
+`app.security.audience`; el gateway agrega `app.security.public-paths` y `app.security.denied-paths`. Un servicio
+puede reemplazar cualquier bean declarando el suyo (`@ConditionalOnMissingBean`).
+
 ## 10. Persistencia y migraciones
 
 Flyway corre al arrancar cada servicio con `spring.jpa.hibernate.ddl-auto=validate`.

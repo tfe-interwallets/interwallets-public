@@ -109,6 +109,13 @@ management:
 app:
   security:
     audience: ${JWT_AUDIENCE:interwallets-api}
+    # common-security: actuator health/info are always public; these are the gateway's additions.
+    public-paths:
+      - /fallback
+    # Never exposed through the gateway, even with a valid token.
+    denied-paths:
+      - /internal/**
+      - /sim-admin/**
 
 info:
   app:

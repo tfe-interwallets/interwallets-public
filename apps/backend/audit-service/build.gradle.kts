@@ -1,4 +1,4 @@
-﻿plugins {
+plugins {
     id("org.springframework.boot")
 }
 
@@ -6,14 +6,14 @@ description = "Append-only audit trail with hash chain"
 
 dependencies {
     implementation(project(":backend:common-model"))
+    // Resource-server security (Keycloak JWT, audience, scopes and roles) as auto-configuration.
+    implementation(project(":backend:common-security"))
 
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
     implementation("org.springframework.boot:spring-boot-starter-flyway")
     runtimeOnly("org.flywaydb:flyway-database-postgresql")
     runtimeOnly("org.postgresql:postgresql")
-    implementation("org.springframework.boot:spring-boot-starter-security")
-    implementation("org.springframework.boot:spring-boot-starter-oauth2-resource-server")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.springframework.cloud:spring-cloud-starter-netflix-eureka-client")
     implementation("org.springframework.cloud:spring-cloud-starter-stream-kafka")

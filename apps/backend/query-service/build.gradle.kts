@@ -1,4 +1,4 @@
-﻿plugins {
+plugins {
     id("org.springframework.boot")
 }
 
@@ -6,10 +6,10 @@ description = "Stateless query aggregation service"
 
 dependencies {
     implementation(project(":backend:common-model"))
+    // Resource-server security (Keycloak JWT, audience, scopes and roles) as auto-configuration.
+    implementation(project(":backend:common-security"))
 
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
-    implementation("org.springframework.boot:spring-boot-starter-security")
-    implementation("org.springframework.boot:spring-boot-starter-oauth2-resource-server")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.springframework.cloud:spring-cloud-starter-netflix-eureka-client")
     implementation("org.springframework.cloud:spring-cloud-starter-loadbalancer")

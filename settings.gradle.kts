@@ -6,6 +6,7 @@ project(":backend").projectDir = file("apps/backend")
 
 include(
     "backend:common-model",
+    "backend:common-security",
     "backend:eureka-server",
     "backend:api-gateway",
     "backend:consent-service",
@@ -20,6 +21,7 @@ include(
 )
 
 project(":backend:common-model").projectDir = file("apps/backend/common-model")
+project(":backend:common-security").projectDir = file("apps/backend/common-security")
 project(":backend:eureka-server").projectDir = file("apps/backend/eureka-server")
 project(":backend:api-gateway").projectDir = file("apps/backend/api-gateway")
 project(":backend:consent-service").projectDir = file("apps/backend/consent-service")

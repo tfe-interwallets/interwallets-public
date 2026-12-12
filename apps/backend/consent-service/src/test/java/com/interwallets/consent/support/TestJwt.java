@@ -1,6 +1,6 @@
 package com.interwallets.consent.support;
 
-import com.interwallets.consent.infrastructure.security.SecurityConfig;
+import com.interwallets.common.security.JwtValidation;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
@@ -56,12 +56,12 @@ public final class TestJwt {
     }
 
     /**
-     * Decoder that trusts the local key; replaces the lazy Keycloak decoder of {@code SecurityConfig}. It applies
-     * the same validator as production ({@link SecurityConfig#tokenValidator}): expiry, issuer and audience.
+     * Decoder that trusts the local key; replaces the lazy Keycloak decoder of {@code common-security}. It applies
+     * the same validator as production ({@link JwtValidation#validator}): expiry, issuer and audience.
      */
     public static JwtDecoder decoder() {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withPublicKey((RSAPublicKey) KEY_PAIR.getPublic()).build();
-        decoder.setJwtValidator(SecurityConfig.tokenValidator(ISSUER, AUDIENCE));
+        decoder.setJwtValidator(JwtValidation.validator(ISSUER, AUDIENCE));
         return decoder;
     }
 
