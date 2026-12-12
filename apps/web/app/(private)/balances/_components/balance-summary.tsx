@@ -11,20 +11,32 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  balanceWallets,
-  formatBalance,
+  formatInstant,
   summarizeBalances,
   type BalanceSnapshot,
-} from "@/lib/balances/demo-balances";
+  type ProviderBalances,
+} from "@/lib/balances/types";
+import { balanceTypeLabels, currencyName, formatMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { AnimatedBalance } from "../../_components/animated-balance";
+
+/*
+ * Integración 3: totals per currency and balance type (RF-10); the first one is the headline and the rest go below.
+ * The notices name the providers that did or did not answer, whatever they are.
+ *
+ * [MOCK-DEMO-INACTIVO] Integración 1 — antes: un único total en «Pesos argentinos (ARS)», «N de 3 billeteras» con el
+ * catálogo fijo y avisos atados a Ceibo («Ceibo no respondió» / «Ceibo respondió», prop `ceiboRecovered`).
+ */
+
+const names = new Intl.ListFormat("es-AR", { type: "conjunction" });
 
 type BalanceSummaryProps = {
   snapshot: BalanceSnapshot | null;
   loading: boolean;
   refreshing: boolean;
   failed: boolean;
-  ceiboRecovered: boolean;
+  /** Providers that did not answer in the previous query and answered in this one. */
+  recovered: ProviderBalances[];
 };
 
 export function BalanceSummary({
@@ -32,9 +44,10 @@ export function BalanceSummary({
   loading,
   refreshing,
   failed,
-  ceiboRecovered,
+  recovered,
 }: BalanceSummaryProps) {
-  const { included, complete, total } = summarizeBalances(snapshot);
+  const { included, expected, complete, totals } = summarizeBalances(snapshot);
+  const [headline, ...others] = totals;
 
   return (
     <Card
@@ -52,7 +65,9 @@ export function BalanceSummary({
             {refreshing ? "Último saldo disponible" : "Saldo consolidado"}
           </h2>
           <p className="text-xs leading-4 font-medium text-muted-foreground md:text-[13px] md:leading-4.25">
-            Pesos argentinos (ARS)
+            {headline
+              ? `${currencyName(headline.currency)} (${headline.currency}) · ${balanceTypeLabels[headline.balanceType]}${headline.complete ? "" : " · suma parcial"}`
+              : "Sin saldos conocidos"}
           </p>
         </div>
         {snapshot && (
@@ -93,11 +108,34 @@ export function BalanceSummary({
               "max-[23rem]:text-[clamp(1.875rem,10vw,2.4375rem)] md:text-[53px] md:tracking-[-1.7px] lg:text-[52px] min-[90rem]:text-[59px]",
             )}
           >
-            <AnimatedBalance cents={total} />
+            {headline ? (
+              <AnimatedBalance
+                cents={headline.cents}
+                currency={headline.currency}
+              />
+            ) : (
+              "—"
+            )}
           </p>
+          {others.length > 0 && (
+            <ul className="flex flex-col gap-1 text-sm leading-4.5 font-semibold tabular-nums md:text-base">
+              {others.map((total) => (
+                <li
+                  key={`${total.currency}-${total.balanceType}`}
+                  className="flex flex-wrap items-baseline justify-between gap-x-2"
+                >
+                  <span className="text-xs font-medium text-muted-foreground md:text-[13px]">
+                    {total.currency} · {balanceTypeLabels[total.balanceType]}
+                    {!total.complete && " · parcial"}
+                  </span>
+                  <span>{formatMoney(total.cents, total.currency)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
           <p className="flex items-center gap-2 text-xs leading-4 font-medium text-muted-foreground md:text-[13px] md:leading-4.25">
             <Layers aria-hidden="true" className="size-4" />
-            {included} de {balanceWallets.length} billeteras incluidas
+            {included} de {expected} billeteras incluidas
           </p>
         </>
       )}
@@ -107,18 +145,18 @@ export function BalanceSummary({
           complete={complete}
           refreshing={refreshing}
           failed={failed}
-          ceiboRecovered={ceiboRecovered}
+          recovered={recovered}
         />
       )}
       {snapshot && (
         <div className="flex min-h-4.5 flex-wrap items-center justify-between gap-x-2 text-xs leading-4 font-medium text-muted-foreground md:text-[13px] md:leading-4.25">
           <span>Última consulta</span>
           <time
-            dateTime={snapshot.time}
+            dateTime={snapshot.consultedAt}
             className="flex items-center gap-1.75 md:text-sm md:leading-4.5"
           >
-            <Clock3 aria-hidden="true" className="size-3.75" /> Hoy,{" "}
-            {snapshot.time}
+            <Clock3 aria-hidden="true" className="size-3.75" />{" "}
+            {formatInstant(snapshot.consultedAt)}
           </time>
         </div>
       )}
@@ -131,9 +169,11 @@ function BalanceNotice({
   complete,
   refreshing,
   failed,
-  ceiboRecovered,
+  recovered,
 }: Omit<BalanceSummaryProps, "loading"> & { complete: boolean }) {
-  const ceibo = snapshot?.wallets.Ceibo;
+  const { unavailable, expected } = summarizeBalances(snapshot);
+  const missing = names.format(unavailable.map(({ name }) => name));
+  const back = names.format(recovered.map(({ name }) => name));
   const notice = failed
     ? {
         icon: TriangleAlert,
@@ -146,22 +186,35 @@ function BalanceNotice({
           icon: RefreshCw,
           tone: "bg-muted text-foreground",
           title: "Consultando las billeteras",
-          description: `El importe corresponde a la consulta de las ${snapshot?.time}.`,
+          description: snapshot
+            ? `El importe corresponde a la consulta de ${formatInstant(snapshot.consultedAt)}.`
+            : "Consultando…",
         }
-      : complete && ceibo
+      : complete
         ? {
             icon: CircleCheck,
             tone: "bg-success text-success-foreground",
-            title: ceiboRecovered ? "Ceibo respondió" : "Consulta completa",
-            description: ceiboRecovered
-              ? `Se incorporaron ${formatBalance(ceibo.cents)} al total.`
-              : "Las tres billeteras respondieron.",
+            title: recovered.length
+              ? `${back} ${recovered.length === 1 ? "respondió" : "respondieron"}`
+              : expected === 0
+                ? "Sin billeteras vinculadas"
+                : "Consulta completa",
+            description: recovered.length
+              ? "Sus saldos se incorporaron a los totales."
+              : expected === 0
+                ? "Vinculá una billetera para ver sus saldos."
+                : expected === 1
+                  ? "La billetera respondió."
+                  : `Las ${expected} billeteras respondieron.`,
           }
         : {
             icon: TriangleAlert,
             tone: "bg-warning text-warning-foreground",
-            title: "Ceibo no respondió",
-            description: "Su saldo quedó fuera del cálculo.",
+            title: unavailable.length
+              ? `${missing} ${unavailable.length === 1 ? "no respondió" : "no respondieron"}`
+              : "Saldos incompletos",
+            description:
+              "Su saldo es desconocido y quedó fuera de los totales, que son parciales.",
           };
   const Icon = notice.icon;
   const message = (

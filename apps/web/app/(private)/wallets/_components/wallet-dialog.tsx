@@ -19,18 +19,31 @@ import {
   DrawerDescription,
   DrawerTitle,
 } from "@/components/ui/drawer";
+// [MOCK-DEMO-INACTIVO] Integración 1 — demo catalog and WalletSnapshot of the consent mock:
+// import {
+//   walletProviders,
+//   type WalletOperation,
+//   type WalletProvider,
+//   type WalletSnapshot,
+// } from "@/lib/wallets/demo-wallets";
+import { formatInstant } from "@/lib/balances/types";
+import { lastFour } from "@/lib/providers/account-catalog";
 import {
-  walletProviders,
+  operationFor,
+  type ConsentProvider,
   type WalletOperation,
-  type WalletProvider,
-  type WalletSnapshot,
-} from "@/lib/wallets/demo-wallets";
+  type WalletView,
+} from "@/lib/wallets/types";
 import { WalletAvatar, walletRevokeAction } from "./wallet-card";
 
 export type WalletPanel =
   | { kind: "choose" }
-  | { kind: "options"; provider: WalletProvider }
-  | { kind: WalletOperation; provider: WalletProvider; fromChooser?: boolean };
+  | { kind: "options"; provider: ConsentProvider }
+  | {
+      kind: WalletOperation;
+      provider: ConsentProvider;
+      fromChooser?: boolean;
+    };
 
 const overlay =
   "bg-[#15151548] supports-backdrop-filter:backdrop-blur-none motion-reduce:transition-none motion-reduce:animate-none";
@@ -52,10 +65,10 @@ export function WalletDialog({
   panel: WalletPanel;
   open: boolean;
   busy: boolean;
-  snapshot: WalletSnapshot | null;
+  snapshot: WalletView | null;
   onClose: () => void;
   onChange: (panel: WalletPanel) => void;
-  onConfirm: (operation: WalletOperation, provider: WalletProvider) => void;
+  onConfirm: (operation: WalletOperation, provider: ConsentProvider) => void;
   finalFocus: () => HTMLElement | null;
   preview?: boolean;
 }) {
@@ -69,7 +82,8 @@ export function WalletDialog({
   const chooser = panel.kind === "choose";
   const options = panel.kind === "options";
   const revoking = panel.kind === "revoke";
-  const provider = chooser ? undefined : panel.provider;
+  const renewing = panel.kind === "renew";
+  const providers = snapshot?.providers ?? [];
 
   useEffect(() => {
     if (open && !preview) heading.current?.focus({ preventScroll: true });
@@ -79,10 +93,10 @@ export function WalletDialog({
     if (!next && !busy) onClose();
   }
 
-  function selectProvider(selected: WalletProvider) {
-    const entry = snapshot?.connections.find(({ id }) => id === selected.id);
+  function selectProvider(selected: ConsentProvider) {
+    // [MOCK-DEMO-INACTIVO] antes: revocado → "reactivate". Ahora revocado → link (vincular de nuevo), vencido → renew.
     onChange({
-      kind: entry?.status === "revoked" ? "reactivate" : "link",
+      kind: operationFor(selected.status),
       provider: selected,
       fromChooser: true,
     });
@@ -94,10 +108,12 @@ export function WalletDialog({
       ? panel.provider.name
       : revoking
         ? `¿Revocar el acceso a ${panel.provider.name}?`
-        : "Autorizar a Interwallets";
+        : renewing
+          ? "Renovar el permiso"
+          : "Autorizar a Interwallets";
   const allLinked =
-    snapshot?.connections.filter(({ status }) => status === "linked").length ===
-    walletProviders.length;
+    providers.length > 0 &&
+    providers.every(({ status }) => status === "linked");
   const description = chooser
     ? allLinked
       ? "Todos los proveedores de prueba ya están vinculados."
@@ -105,12 +121,11 @@ export function WalletDialog({
     : revoking
       ? "Para volver a acceder a tus cuentas, Interwallets necesitará una nueva autorización."
       : options
-        ? undefined
+        ? panel.provider.expiresAt
+          ? `Permiso hasta ${formatInstant(panel.provider.expiresAt)}.`
+          : undefined
         : `${panel.provider.name} compartirá los datos de tus cuentas con Interwallets si das tu permiso.`;
   const back = !chooser && !options && !revoking && panel.fromChooser;
-  const accountIds = snapshot?.connections.find(
-    ({ id }) => id === provider?.id,
-  )?.accounts;
 
   const contents = (
     <div className="flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] md:px-6 md:pb-6">
@@ -134,10 +149,8 @@ export function WalletDialog({
       </header>
       {chooser && (
         <ul className="grid gap-1.5">
-          {walletProviders.map((wallet) => {
-            const linked = snapshot?.connections.some(
-              ({ id, status }) => id === wallet.id && status === "linked",
-            );
+          {providers.map((wallet) => {
+            const linked = wallet.status === "linked";
             return (
               <li key={wallet.id}>
                 <Button
@@ -149,9 +162,9 @@ export function WalletDialog({
                 >
                   <WalletAvatar provider={wallet} />
                   <span className="flex-1 text-left">{wallet.name}</span>
-                  {linked ? (
+                  {linked || wallet.status === "expired" ? (
                     <span className="text-xs font-medium text-muted-foreground">
-                      Vinculado
+                      {linked ? "Vinculado" : "Vencido"}
                     </span>
                   ) : (
                     <ChevronRight
@@ -201,18 +214,21 @@ export function WalletDialog({
               </div>
               <div>
                 <dt className="text-xs/4 font-medium text-muted-foreground">
-                  {revoking ? "Cuentas incluidas" : "Vigencia de prueba"}
+                  {revoking ? "Cuentas incluidas" : "Vigencia"}
                 </dt>
                 <dd className="mt-[3px] text-sm/4.5 font-medium">
                   {revoking
-                    ? panel.provider.accounts
-                        .filter(({ id }) => accountIds?.includes(id))
-                        .map(({ id, name, lastFour }) => (
+                    ? panel.provider.accounts.map(
+                        ({ id, currency, maskedRef }) => (
                           <span key={id} className="block">
-                            {name} ···· {lastFour}
+                            Cuenta en {currency} ···· {lastFour(maskedRef)}
                           </span>
-                        ))
-                    : "Hasta el 8 dic 2026 a las 10:46"}
+                        ),
+                      )
+                    : // [MOCK-DEMO-INACTIVO] antes: "Hasta el 8 dic 2026 a las 10:46" (fija)
+                      renewing && panel.provider.expiresAt
+                      ? `Venció: ${formatInstant(panel.provider.expiresAt)}. Al renovar empieza un nuevo período.`
+                      : "La define el consentimiento; la ves en la tarjeta al vincular."}
                 </dd>
               </div>
             </dl>
@@ -253,7 +269,7 @@ export function WalletDialog({
             ) : (
               <ShieldCheck aria-hidden="true" className="size-4" />
             )}
-            {revoking ? "Revocar" : "Autorizar"}
+            {revoking ? "Revocar" : renewing ? "Renovar" : "Autorizar"}
           </Button>
         )}
       </div>

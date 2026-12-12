@@ -63,12 +63,21 @@ app:
   providers:
     sim-a:
       base-url: ${SIM_A_URL:http://localhost:9001}
+      # Provisional (D-16): a read must fit in the 3.5 s budget of query-service.
+      connect-timeout: ${PROVIDER_CONNECT_TIMEOUT:PT1S}
+      read-timeout: ${PROVIDER_READ_TIMEOUT:PT2S}
       resilience-instance: sim-a
     sim-b:
       base-url: ${SIM_B_URL:http://localhost:9002}
+      # Provisional (D-16): a read must fit in the 3.5 s budget of query-service.
+      connect-timeout: ${PROVIDER_CONNECT_TIMEOUT:PT1S}
+      read-timeout: ${PROVIDER_READ_TIMEOUT:PT2S}
       resilience-instance: sim-b
     sim-c:
       base-url: ${SIM_C_URL:http://localhost:9003}
+      # Provisional (D-16): a read must fit in the 3.5 s budget of query-service.
+      connect-timeout: ${PROVIDER_CONNECT_TIMEOUT:PT1S}
+      read-timeout: ${PROVIDER_READ_TIMEOUT:PT2S}
       resilience-instance: sim-c
 
 # One resilience instance per provider. Defaults are deliberately conservative and are
@@ -96,6 +105,8 @@ resilience4j:
         retry-exceptions:
           - java.io.IOException
           - org.springframework.web.client.ResourceAccessException
+          # Integración 3: the adapters normalise timeouts and 5xx to this exception (reads only).
+          - com.interwallets.integration.domain.port.ProviderUnavailableException
     instances:
       sim-a:
         base-config: provider-default
@@ -112,6 +123,9 @@ resilience4j:
         wait-duration-in-open-state: 30s
         permitted-number-of-calls-in-half-open-state: 5
         automatic-transition-from-open-to-half-open-enabled: true
+        # A 404 means the account does not exist there: not a provider failure.
+        ignore-exceptions:
+          - com.interwallets.integration.domain.port.UnknownProviderAccountException
     instances:
       sim-a:
         base-config: provider-default

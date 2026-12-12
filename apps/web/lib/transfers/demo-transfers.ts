@@ -6,6 +6,7 @@ import {
   type MovementAccountId,
 } from "@/lib/movements/demo-movements";
 import {
+  argentinaDay,
   getMovementDateRange,
   normalizeSearch,
   type MovementFilters,
@@ -19,7 +20,7 @@ export const transferAccounts = movementWallets.flatMap(({ accounts }) =>
 
 // [ESCENARIO-DESACTIVADO] Integración 1 — kept for the MSW handler and the future scenario tests.
 export type TransferScenario = "complete" | "empty" | "single";
-export type OwnTransfer = Movement & {
+export type OwnTransfer = Movement<MovementAccountId> & {
   kind: "transfer";
   destination: MovementAccountId;
   rejection?: "balance" | "provider";
@@ -75,7 +76,8 @@ export function matchTransfers(
   return history.filter((transfer) => {
     if (filters.statuses.length && !filters.statuses.includes(transfer.status))
       return false;
-    const day = transfer.occurredAt.slice(0, 10);
+    // Integración 3: day in Buenos Aires, whatever the offset of the instant (same rule as Movimientos).
+    const day = argentinaDay(transfer.occurredAt);
     if (dates && (day < dates.from || day > dates.to)) return false;
     const destination = movementAccount(transfer.destination);
     return [

@@ -60,25 +60,33 @@ export function movementAccount(id: MovementAccountId) {
   }
 }
 
-export type Movement = {
+/**
+ * A movement as the screens show it. Integración 3: account ids are plain strings (the linked-account ids that
+ * query-service returns), and `currency` is the ISO code of the amount (ARS when absent, as in the legacy demo data
+ * that Transferencias still uses). `Id` narrows the ids to the legacy catalog where that is still needed.
+ */
+export type Movement<Id extends string = string> = {
   id: string;
   title: string;
-  kind: "received" | "credit" | "service" | "transfer";
-  account: MovementAccountId;
-  destination?: MovementAccountId;
+  kind: "received" | "credit" | "debit" | "service" | "transfer";
+  account: Id;
+  destination?: Id;
   occurredAt: string;
   status: MovementStatus;
   cents: number;
+  currency?: string;
 };
 
 export type MovementHistory = {
   consultedAt: string;
   movements: Movement[];
+  // [MOCK-DEMO-INACTIVO] Integración 1 — extra pool shown only with an account filter; the contract v2 has none.
   scopedMovements?: Movement[];
-  unavailableWallets?: MovementWalletId[];
+  /** Ids of the providers that did not answer (legacy demo: wallet ids). */
+  unavailableWallets?: string[];
 };
 
-export const exampleMovements: Movement[] = [
+export const exampleMovements: Movement<MovementAccountId>[] = [
   {
     id: "IW-261201-0044",
     title: "Transferencia recibida (Hard Front)",

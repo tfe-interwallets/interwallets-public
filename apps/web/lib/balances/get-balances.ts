@@ -1,10 +1,12 @@
 import { bffFetch } from "@/lib/bff";
-import type { BalanceSnapshot } from "./demo-balances";
+import type { BalanceSnapshot } from "./types";
 // [MOCK-DEMO-INACTIVO] Integración 1 — imports used only by the former MSW call below.
 // import { demoBalancesEndpoint, type BalanceQuery } from "./demo-balances";
 
 /**
- * Aggregated balance per wallet: GET /api/bff/balances → query-service (⚠️ mock in memory, happy path).
+ * Balances per account and totals per currency and balance type: GET /api/bff/balances → query-service,
+ * contract v2 (Integración 3). A provider that does not answer comes with `status: "unavailable"` and its amounts
+ * as `null`; reproducible with /sim-admin of each simulator.
  *
  * [ESCENARIO-DESACTIVADO] Integración 1 — solo camino feliz.
  * `query=initial|refresh` → simulaba: la primera consulta venía SIN Ceibo (`Ceibo: null`, saldo parcial)

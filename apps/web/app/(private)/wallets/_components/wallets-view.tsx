@@ -16,15 +16,24 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
 import { cn } from "@/lib/utils";
-import {
-  walletProviders,
-  type WalletOperation,
-  type WalletProvider,
-  // [ESCENARIO-DESACTIVADO] Integración 1 — solo lo usaba la prop `scenario`.
-  // type WalletScenario,
-  type WalletSnapshot,
-} from "@/lib/wallets/demo-wallets";
+// [MOCK-DEMO-INACTIVO] Integración 1 — demo catalog and WalletSnapshot of the consent mock:
+// import {
+//   walletProviders,
+//   type WalletOperation,
+//   type WalletProvider,
+//   // [ESCENARIO-DESACTIVADO] Integración 1 — solo lo usaba la prop `scenario`.
+//   // type WalletScenario,
+//   type WalletSnapshot,
+// } from "@/lib/wallets/demo-wallets";
 import { changeWallet, getWallets } from "@/lib/wallets/request-wallets";
+import {
+  operationFor,
+  providerUnavailable,
+  visibleProviders,
+  type ConsentProvider,
+  type WalletOperation,
+  type WalletView,
+} from "@/lib/wallets/types";
 import { PageHeading } from "../../_components/page-heading";
 import { WalletCard, WalletCardSkeleton } from "./wallet-card";
 import { WalletDialog, type WalletPanel } from "./wallet-dialog";
@@ -54,13 +63,16 @@ const liveMessages = {
     detail: (count: number) =>
       `Retiraste el acceso a ${count === 1 ? "1 cuenta" : `${count} cuentas`}.`,
   },
-  reactivate: {
-    success: (name: string) => `${name} vinculado de nuevo`,
-    error: (name: string) => `No se pudo revincular ${name}`,
+  // [MOCK-DEMO-INACTIVO] Integración 1 — "reactivate" was replaced by link (revoked) and renew (expired).
+  renew: {
+    success: (name: string) => `Permiso de ${name} renovado`,
+    error: (name: string) => `No se pudo renovar el permiso de ${name}`,
     detail: (count: number) =>
       `Se recuperó el acceso a ${count === 1 ? "1 cuenta" : `${count} cuentas`}.`,
   },
 };
+
+const skeletonCount = 2;
 
 export function WalletsView({
   // [ESCENARIO-DESACTIVADO] Integración 1 — solo camino feliz. Props que forzaban escenarios del mock:
@@ -75,16 +87,14 @@ export function WalletsView({
   // scenario: WalletScenario;
   // expanded: boolean;
   // failure?: WalletOperation;
-  example?: WalletSnapshot;
+  example?: WalletView;
 }) {
   const compact = useSyncExternalStore(
     subscribeToViewport,
     () => window.matchMedia(compactMedia).matches,
     () => false,
   );
-  const [snapshot, setSnapshot] = useState<WalletSnapshot | null>(
-    example ?? null,
-  );
+  const [snapshot, setSnapshot] = useState<WalletView | null>(example ?? null);
   const [queryFailed, setQueryFailed] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -129,7 +139,8 @@ export function WalletsView({
   );
 
   const loading = !snapshot && !queryFailed;
-  const empty = snapshot?.connections.length === 0;
+  const cards = visibleProviders(snapshot);
+  const empty = snapshot !== null && cards.length === 0;
 
   function show(next: WalletPanel, source: HTMLButtonElement | null) {
     trigger.current = source;
@@ -142,7 +153,10 @@ export function WalletsView({
     setAttempt((value) => value + 1);
   }
 
-  async function confirm(operation: WalletOperation, provider: WalletProvider) {
+  async function confirm(
+    operation: WalletOperation,
+    provider: ConsentProvider,
+  ) {
     if (mutation.current) return;
     setBusy(true);
     const controller = new AbortController();
@@ -179,7 +193,7 @@ export function WalletsView({
       );
       if (controller.signal.aborted) return;
       const count =
-        data.connections.find((entry) => entry.id === provider.id)?.accounts
+        data.providers.find((entry) => entry.id === provider.id)?.accounts
           .length ?? 0;
       setSnapshot(data);
       setQueryFailed(false);
@@ -317,22 +331,17 @@ export function WalletsView({
             aria-busy={loading}
             className="grid items-start gap-2 md:gap-3.5 lg:grid-cols-3"
           >
-            {walletProviders.map((provider) => {
-              if (loading) return <WalletCardSkeleton key={provider.id} />;
-              const connection = snapshot?.connections.find(
-                ({ id }) => id === provider.id,
-              );
-              if (!connection) return null;
-              return (
+            {loading &&
+              Array.from({ length: skeletonCount }, (_, index) => (
+                <WalletCardSkeleton key={index} />
+              ))}
+            {snapshot &&
+              cards.map((provider) => (
                 <WalletCard
                   key={provider.id}
                   provider={provider}
-                  connection={connection}
-                  balances={snapshot?.balances ?? {}}
-                  syncedAt={snapshot?.syncedAt ?? ""}
-                  unavailable={
-                    snapshot?.unavailable.includes(provider.id) ?? false
-                  }
+                  view={snapshot}
+                  unavailable={providerUnavailable(snapshot, provider.id)}
                   syncing={syncing}
                   compact={compact}
                   onOptions={(source) =>
@@ -341,13 +350,15 @@ export function WalletsView({
                   onRevoke={(source) =>
                     show({ kind: "revoke", provider }, source)
                   }
-                  onReactivate={(source) =>
-                    show({ kind: "reactivate", provider }, source)
+                  onRelink={(source) =>
+                    show(
+                      { kind: operationFor(provider.status), provider },
+                      source,
+                    )
                   }
                   onRetry={retry}
                 />
-              );
-            })}
+              ))}
           </section>
         )
       )}

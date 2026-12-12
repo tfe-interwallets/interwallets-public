@@ -1,6 +1,7 @@
 import {
   Check,
   ChevronRight,
+  Clock,
   Ellipsis,
   Minus,
   RotateCw,
@@ -17,33 +18,48 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  // [MOCK-DEMO-INACTIVO] Integración 1 — la hora y los saldos ahora vienen en el WalletSnapshot.
-  // demoSyncTime,
-  // walletAccountBalance,
-  type WalletConnection,
-  type WalletProvider,
-  type WalletSnapshot,
-} from "@/lib/wallets/demo-wallets";
+// [MOCK-DEMO-INACTIVO] Integración 1 — demo catalog (Sauce/Junco/Ceibo) and the WalletSnapshot of the consent mock:
+// import {
+//   demoSyncTime,
+//   walletAccountBalance,
+//   type WalletConnection,
+//   type WalletProvider,
+//   type WalletSnapshot,
+// } from "@/lib/wallets/demo-wallets";
+import { formatInstant } from "@/lib/balances/types";
+import { balanceTypeLabels } from "@/lib/money";
+import { lastFour } from "@/lib/providers/account-catalog";
+import { providerColor, providerInitial } from "@/lib/providers/provider-style";
 import { cn } from "@/lib/utils";
+import {
+  accountBalance,
+  type ConsentProvider,
+  type WalletView,
+} from "@/lib/wallets/types";
 import { AnimatedBalance } from "../../_components/animated-balance";
 
-const providerColor = {
-  sauce: "bg-success",
-  junco: "bg-accent",
-  ceibo: "bg-destructive-surface",
-};
+// [MOCK-DEMO-INACTIVO] Integración 1 — fixed colours of the demo catalog; now lib/providers/provider-style.ts.
+// const providerColor = {
+//   sauce: "bg-success",
+//   junco: "bg-accent",
+//   ceibo: "bg-destructive-surface",
+// };
 
-export function WalletAvatar({ provider }: { provider: WalletProvider }) {
+/** Name and colour of a provider: the name comes from the backend, the colour from the front configuration. */
+export function WalletAvatar({
+  provider,
+}: {
+  provider: { id: string; name: string };
+}) {
   return (
     <span
       aria-hidden="true"
       className={cn(
         "grid size-9 shrink-0 place-items-center rounded-lg text-[17px]/[22px] font-semibold text-[#33312b]",
-        providerColor[provider.id],
+        providerColor(provider.id),
       )}
     >
-      {provider.name[0]}
+      {providerInitial(provider.name)}
     </span>
   );
 }
@@ -56,35 +72,34 @@ export const walletRevokeAction =
 
 export function WalletCard({
   provider,
-  connection,
-  balances,
-  syncedAt,
+  view,
   unavailable,
   syncing,
   compact,
   onOptions,
   onRevoke,
-  onReactivate,
+  onRelink,
   onRetry,
 }: {
-  provider: WalletProvider;
-  connection: WalletConnection;
-  /** Balance in cents per account, from consent-service (`WalletSnapshot.balances`). */
-  balances: WalletSnapshot["balances"];
-  /** Last sync time `HH:mm`, from consent-service (`WalletSnapshot.syncedAt`). */
-  syncedAt: string;
+  /** The provider with the user's link status, from consent-service. */
+  provider: ConsentProvider;
+  /** Whole screen data: the balances of query-service are joined by `accountId`. */
+  view: WalletView;
   unavailable: boolean;
   syncing: boolean;
   compact: boolean;
   onOptions: (trigger: HTMLButtonElement) => void;
   onRevoke: (trigger: HTMLButtonElement | null) => void;
-  onReactivate: (trigger: HTMLButtonElement) => void;
+  /** «Vincular de nuevo» (revoked) or «Renovar» (expired). */
+  onRelink: (trigger: HTMLButtonElement) => void;
   onRetry: () => void;
 }) {
-  const revoked = connection.status === "revoked";
+  const revoked = provider.status === "revoked";
+  const expired = provider.status === "expired";
+  const inactive = revoked || expired;
   const options = useRef<HTMLButtonElement>(null);
   const [popoverOpen, setPopoverOpen] = useState(false);
-  const Icon = revoked ? Minus : Check;
+  const Icon = revoked ? Minus : expired ? Clock : Check;
   const menuButton = (
     <Button
       ref={options}
@@ -101,7 +116,7 @@ export function WalletCard({
       <header
         className={cn(
           "flex min-w-0 items-center gap-2.25",
-          revoked ? "min-h-[39px] lg:min-h-[41px]" : "min-h-11",
+          inactive ? "min-h-[39px] lg:min-h-[41px]" : "min-h-11",
           unavailable && "max-[350px]:gap-1.5",
         )}
       >
@@ -119,21 +134,25 @@ export function WalletCard({
           <p
             className={cn(
               "mt-0.5 text-[11px]/[14px] text-muted-foreground",
-              revoked ? "lg:mt-1" : unavailable ? "mt-1" : "md:mt-1",
-              unavailable && "text-warning-foreground",
+              inactive ? "lg:mt-1" : unavailable ? "mt-1" : "md:mt-1",
+              unavailable && !inactive && "text-warning-foreground",
             )}
           >
             {revoked
               ? "Permiso retirado"
-              : syncing
-                ? "Consultando…"
-                : unavailable
-                  ? "Sin respuesta"
-                  : // [MOCK-DEMO-INACTIVO] antes: `Sincronizado a las ${demoSyncTime}`
-                    `Sincronizado a las ${syncedAt}`}
+              : expired
+                ? "Permiso vencido"
+                : syncing
+                  ? "Consultando…"
+                  : unavailable
+                    ? "Sin respuesta"
+                    : provider.expiresAt
+                      ? // [MOCK-DEMO-INACTIVO] antes: `Sincronizado a las ${demoSyncTime}` (hora fija del mock)
+                        `Permiso hasta ${formatInstant(provider.expiresAt)}`
+                      : "Permiso activo"}
           </p>
         </div>
-        {unavailable && !revoked && (
+        {unavailable && !inactive && (
           <Button
             type="button"
             variant="ghost"
@@ -151,24 +170,30 @@ export function WalletCard({
             Reintentar
           </Button>
         )}
-        {(!unavailable || revoked) && (
+        {(!unavailable || inactive) && (
           <span
             className={cn(
               "inline-flex h-6.5 shrink-0 items-center gap-1.5 rounded-full px-2.25 text-[11px]/[14px] font-semibold",
               revoked
                 ? "bg-secondary text-secondary-foreground"
-                : "bg-success text-success-foreground",
+                : expired
+                  ? "bg-warning text-warning-foreground"
+                  : "bg-success text-success-foreground",
             )}
           >
             <span
               className={cn(
                 "grid size-3.5 place-items-center rounded-full text-white",
-                revoked ? "bg-[#5c584e]" : "bg-success-foreground",
+                revoked
+                  ? "bg-[#5c584e]"
+                  : expired
+                    ? "bg-warning-foreground"
+                    : "bg-success-foreground",
               )}
             >
               <Icon aria-hidden="true" className="size-2.5" />
             </span>
-            {revoked ? "Revocado" : "Vinculado"}
+            {revoked ? "Revocado" : expired ? "Vencido" : "Vinculado"}
           </span>
         )}
         {!revoked &&
@@ -215,69 +240,107 @@ export function WalletCard({
             </Popover>
           ))}
       </header>
-      {revoked ? (
+      {inactive ? (
         <div className="rounded-[12px] bg-muted px-3 py-2">
           <p className="text-[13px]/[17px] text-muted-foreground">
-            Interwallets ya no puede consultar tus cuentas de {provider.name}.
+            {revoked
+              ? `Interwallets ya no puede consultar tus cuentas de ${provider.name}.`
+              : `Venció tu permiso: Interwallets no consulta tus cuentas de ${provider.name} hasta que lo renueves.`}
           </p>
           <Button
             type="button"
             variant="ghost"
             className="mt-1 h-11 cursor-pointer justify-start gap-1 rounded-full border-0 px-0 text-xs font-semibold text-link hover:text-link hover:underline"
-            onClick={(event) => onReactivate(event.currentTarget)}
+            onClick={(event) => onRelink(event.currentTarget)}
           >
             <ShieldCheck aria-hidden="true" className="size-3.5" />
-            Reactivar acceso
+            {/* [MOCK-DEMO-INACTIVO] antes: «Reactivar acceso» */}
+            {revoked ? "Vincular de nuevo" : "Renovar permiso"}
           </Button>
         </div>
       ) : (
-        provider.accounts
-          .filter(({ id }) => connection.accounts.includes(id))
-          .map((account) => (
-            <div
-              key={account.id}
-              className="rounded-[12px] bg-muted px-3 pt-2.5 pb-1"
-            >
-              <div className="flex min-h-[37px] items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <h3 className="text-[15px]/[19px] font-semibold">
-                    {account.name}
-                  </h3>
-                  <p className="mt-0.5 text-xs/4 text-muted-foreground">
-                    Cuenta ···· {account.lastFour}
-                  </p>
-                </div>
-                <div className="self-center text-right">
-                  <p className="text-[10px]/[13px] text-muted-foreground">
-                    {unavailable
-                      ? // [MOCK-DEMO-INACTIVO] antes: `Último saldo en ARS · ${demoSyncTime}`
-                        `Último saldo en ARS · ${syncedAt}`
-                      : "Saldo en ARS"}
-                  </p>
-                  <p className="mt-px text-[15px]/[19px] font-medium whitespace-nowrap tabular-nums">
-                    <AnimatedBalance
-                      // [MOCK-DEMO-INACTIVO] antes: walletAccountBalance(account.id, connection), que
-                      // además sumaba Ahorros a la cuenta principal de Junco cuando no se listaba.
-                      cents={balances[account.id] ?? 0}
-                    />
-                  </p>
-                </div>
-              </div>
-              <Link
-                href={`/movements?provider=${provider.id}&account=${account.lastFour}`}
-                aria-label={`Ver movimientos de ${provider.name} · ${account.name}`}
-                className="inline-flex h-11 items-center gap-[3px] rounded-full text-xs/4 font-semibold hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-              >
-                Ver movimientos{" "}
-                <ChevronRight
-                  aria-hidden="true"
-                  className="size-[13px] text-muted-foreground"
-                />
-              </Link>
-            </div>
-          ))
+        provider.accounts.map((account) => (
+          <WalletAccount
+            key={account.id}
+            provider={provider}
+            account={account}
+            balance={accountBalance(view, account.id)}
+            unavailable={unavailable}
+          />
+        ))
       )}
     </article>
+  );
+}
+
+function WalletAccount({
+  provider,
+  account,
+  balance,
+  unavailable,
+}: {
+  provider: ConsentProvider;
+  account: ConsentProvider["accounts"][number];
+  balance: ReturnType<typeof accountBalance>;
+  unavailable: boolean;
+}) {
+  const last4 = lastFour(account.maskedRef);
+  const name = `Cuenta en ${account.currency}`;
+  const known = !unavailable && balance?.cents != null;
+  const label = balance?.balanceType
+    ? `${balanceTypeLabels[balance.balanceType]} en ${account.currency}`
+    : `Saldo en ${account.currency}`;
+  return (
+    <div className="rounded-[12px] bg-muted px-3 pt-2.5 pb-1">
+      <div className="flex min-h-[37px] items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h3 className="text-[15px]/[19px] font-semibold">{name}</h3>
+          <p className="mt-0.5 text-xs/4 text-muted-foreground">
+            Cuenta ···· {last4}
+          </p>
+        </div>
+        <div className="self-center text-right">
+          <p className="text-[10px]/[13px] text-muted-foreground">
+            {/* [MOCK-DEMO-INACTIVO] antes: «Saldo en ARS» / «Último saldo en ARS · {demoSyncTime}» */}
+            {label}
+            {balance?.stale && known && " · Dato antiguo"}
+          </p>
+          {known ? (
+            <p
+              className="mt-px text-[15px]/[19px] font-medium whitespace-nowrap tabular-nums"
+              title={
+                balance?.updatedAt
+                  ? `Actualizado: ${formatInstant(balance.updatedAt)}`
+                  : undefined
+              }
+            >
+              <AnimatedBalance
+                // [MOCK-DEMO-INACTIVO] antes: walletAccountBalance(account.id, connection), que
+                // además sumaba Ahorros a la cuenta principal de Junco cuando no se listaba.
+                cents={balance?.cents ?? 0}
+                currency={account.currency}
+              />
+            </p>
+          ) : (
+            // Unknown amount (provider down or query without data): never shown as zero (RF-18).
+            <p className="mt-px text-[13px]/[19px] font-semibold text-muted-foreground">
+              Desconocido
+            </p>
+          )}
+        </div>
+      </div>
+      <Link
+        href={`/movements?provider=${encodeURIComponent(provider.id)}&account=${last4}`}
+        aria-label={`Ver movimientos de ${provider.name} · ${name}`}
+        className="inline-flex h-11 items-center gap-[3px] rounded-full text-xs/4 font-semibold hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        Ver movimientos{" "}
+        <ChevronRight
+          aria-hidden="true"
+          className="size-[13px] text-muted-foreground"
+        />
+      </Link>
+    </div>
   );
 }
 

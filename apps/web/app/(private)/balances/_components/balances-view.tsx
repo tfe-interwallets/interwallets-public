@@ -4,12 +4,14 @@ import { RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { getBalances } from "@/lib/balances/get-balances";
 import {
-  formatBalance,
+  recoveredProviders,
   summarizeBalances,
   type BalanceSnapshot,
-} from "@/lib/balances/demo-balances";
-import { getBalances } from "@/lib/balances/get-balances";
+  type ProviderBalances,
+} from "@/lib/balances/types";
+import { balanceTypeLabels, formatMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { PageHeading } from "../../_components/page-heading";
 import { BalanceSummary } from "./balance-summary";
@@ -17,14 +19,19 @@ import { WalletBalances } from "./wallet-balances";
 
 type BalanceState =
   | { status: "loading"; snapshot: null }
-  | { status: "ready"; snapshot: BalanceSnapshot; ceiboRecovered: boolean }
+  // Integración 3: `recovered` replaces `ceiboRecovered` (any provider, not only Ceibo).
+  | {
+      status: "ready";
+      snapshot: BalanceSnapshot;
+      recovered: ProviderBalances[];
+    }
   | { status: "refreshing"; snapshot: BalanceSnapshot }
   | { status: "failed"; snapshot: BalanceSnapshot | null };
 
 export function BalancesView({ example }: { example?: BalanceSnapshot }) {
   const [state, setState] = useState<BalanceState>(
     example
-      ? { status: "ready", snapshot: example, ceiboRecovered: true }
+      ? { status: "ready", snapshot: example, recovered: [] }
       : {
           status: "loading",
           snapshot: null,
@@ -47,8 +54,7 @@ export function BalancesView({ example }: { example?: BalanceSnapshot }) {
             setState({
               status: "ready",
               snapshot: next,
-              ceiboRecovered:
-                snapshot?.wallets.Ceibo === null && next.wallets.Ceibo !== null,
+              recovered: recoveredProviders(snapshot, next),
             });
         },
         () => {
@@ -88,13 +94,19 @@ export function BalancesView({ example }: { example?: BalanceSnapshot }) {
   const failed = state.status === "failed";
   const busy = loading || refreshing;
 
-  const { complete, total } = summarizeBalances(snapshot);
+  const { complete, totals } = summarizeBalances(snapshot);
+  const totalsText = totals
+    .map(
+      (total) =>
+        `${formatMoney(total.cents, total.currency)} ${balanceTypeLabels[total.balanceType].toLowerCase()}`,
+    )
+    .join(", ");
   const announcement = busy
     ? refreshing
       ? "Actualizando saldos."
       : "Consultando saldos."
     : state.status === "ready"
-      ? `Consulta ${complete ? "completa" : "parcial"}. Saldo consolidado: ${formatBalance(total)}.`
+      ? `Consulta ${complete ? "completa" : "parcial"}.${totalsText ? ` Totales: ${totalsText}.` : ""}`
       : "";
 
   return (
@@ -147,7 +159,7 @@ export function BalancesView({ example }: { example?: BalanceSnapshot }) {
           loading={loading}
           refreshing={refreshing}
           failed={failed}
-          ceiboRecovered={state.status === "ready" && state.ceiboRecovered}
+          recovered={state.status === "ready" ? state.recovered : []}
         />
         <WalletBalances snapshot={snapshot} loading={loading} />
       </div>

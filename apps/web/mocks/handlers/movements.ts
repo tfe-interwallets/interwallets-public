@@ -8,11 +8,12 @@ import {
   exampleMovements,
   movementAccount,
   type Movement,
+  type MovementAccountId,
   type MovementHistory,
   type MovementWalletId,
 } from "@/lib/movements/demo-movements";
 
-const scopedMovements: Movement[] = [
+const scopedMovements: Movement<MovementAccountId>[] = [
   {
     id: "IW-261130-0039",
     title: "Ingreso a Ahorros (Hard Front)",
@@ -37,7 +38,8 @@ export const movementsHandler = http.get(
     if (!retry && scenario === "error")
       unavailableWallets = ["sauce", "junco", "ceibo"];
 
-    const available = (movement: Movement) => {
+    // Integración 3: Movement ya no fija los ids al catálogo demo; acá todos los datos son del catálogo demo.
+    const available = (movement: Movement<MovementAccountId>) => {
       const wallet = movementAccount(movement.account)?.wallet.id;
       return wallet && !unavailableWallets.includes(wallet);
     };

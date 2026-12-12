@@ -3,15 +3,20 @@
 import { driver, type DriveStep } from "driver.js";
 import { useEffect, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
-import { exampleBalances } from "@/lib/balances/demo-balances";
-import { exampleMovements } from "@/lib/movements/demo-movements";
-import { emptyMovementFilters } from "@/lib/movements/movement-filters";
+// [MOCK-DEMO-INACTIVO] Integración 1 — legacy fixtures of Saldos, Movimientos and Billeteras (Sauce/Junco/Ceibo):
+// import { exampleBalances } from "@/lib/balances/demo-balances";
+// import { exampleMovements } from "@/lib/movements/demo-movements";
+// import { emptyMovementFilters } from "@/lib/movements/movement-filters";
+// import { demoSyncTime, walletProviders } from "@/lib/wallets/demo-wallets";
+import { exampleBalanceSnapshot } from "@/lib/balances/example-balances";
+import { movementWallets } from "@/lib/movements/demo-movements";
+import { exampleMovementView } from "@/lib/movements/example-movements";
 import { exampleTransferHistory } from "@/lib/transfers/demo-transfers";
+import { walletBalances } from "@/lib/wallets/demo-wallets";
 import {
-  demoSyncTime,
-  walletBalances,
-  walletProviders,
-} from "@/lib/wallets/demo-wallets";
+  exampleLinkProvider,
+  exampleWalletView,
+} from "@/lib/wallets/example-wallets";
 import { BalancesView } from "../../balances/_components/balances-view";
 import { MovementDetail } from "../../movements/_components/movement-detail";
 import { MovementsView } from "../../movements/_components/movements-view";
@@ -24,23 +29,17 @@ import "../../movements/movements-layout.css";
 import "../../transfers/transfers-layout.css";
 import "./quick-guide.css";
 
-// The quick guide is an illustrative tour: it keeps rendering static demo fixtures, never API data.
-const walletExample = {
-  connections: [],
-  unavailable: [],
-  syncedAt: demoSyncTime,
-  balances: {},
-};
-const movementExample = {
-  consultedAt: "2026-12-01T19:00:00-03:00",
-  movements: exampleMovements,
-};
+// The quick guide is an illustrative tour: it keeps rendering static fixtures, never API data. Saldos, Movimientos
+// and Billeteras use the contract v2 (Integración 3); Transferencias keeps its legacy demo data.
+// [MOCK-DEMO-INACTIVO] Integración 1 — former fixtures:
+// const walletExample = { connections: [], unavailable: [], syncedAt: demoSyncTime, balances: {} };
+// const movementExample = { consultedAt: "2026-12-01T19:00:00-03:00", movements: exampleMovements };
+// const junco = walletProviders.find(({ id }) => id === "junco")!;
 const transferExample = {
   balances: walletBalances,
   history: exampleTransferHistory,
 };
 const pendingTransfer = exampleTransferHistory[0];
-const junco = walletProviders.find(({ id }) => id === "junco")!;
 const noAction = () => {};
 const noFocus = () => null;
 
@@ -71,7 +70,7 @@ const steps = [
     target: '[data-guide-target="balances"]',
     title: "Consultá tus saldos",
     description:
-      "El saldo consolidado reúne los saldos disponibles. En el desglose podés ver cuánto aporta cada billetera.",
+      "Los totales se agrupan por moneda y tipo de saldo. En el desglose podés ver cuánto aporta cada cuenta.",
   },
   {
     path: "/movements",
@@ -255,21 +254,23 @@ export default function QuickGuide({ onClose }: { onClose: () => void }) {
       <div className="mx-auto flex min-h-svh w-[calc(100%-2rem)] max-w-296 flex-col py-4 md:w-[calc(100%-4rem)] md:pt-6 lg:w-7/8 min-[90rem]:pt-7">
         <PrivateHeader notificationRead={false} examplePath={path} />
         <div className="mt-5 mb-6 flex-1 md:mt-6 lg:mt-7.25 min-[90rem]:mt-8">
-          {path === "/balances" && <BalancesView example={exampleBalances} />}
+          {path === "/balances" && (
+            <BalancesView example={exampleBalanceSnapshot} />
+          )}
           {path === "/wallets" && (
             <WalletsView
               // [ESCENARIO-DESACTIVADO] Integración 1 — props removed from WalletsView:
               // scenario="empty"
               // expanded={false}
-              example={walletExample}
+              example={exampleWalletView}
             />
           )}
           {path === "/movements" && (
             <MovementsView
               // [ESCENARIO-DESACTIVADO] Integración 1 — prop removed from MovementsView:
               // scenario="complete"
-              initialFilters={emptyMovementFilters}
-              example={movementExample}
+              // [MOCK-DEMO-INACTIVO] antes: initialFilters={emptyMovementFilters}
+              example={exampleMovementView}
             />
           )}
           {path === "/transfers" && (
@@ -291,10 +292,14 @@ export default function QuickGuide({ onClose }: { onClose: () => void }) {
       {index === 2 && (
         <WalletDialog
           compact={false}
-          panel={{ kind: "link", provider: junco, fromChooser: true }}
+          panel={{
+            kind: "link",
+            provider: exampleLinkProvider,
+            fromChooser: true,
+          }}
           open
           busy={false}
-          snapshot={walletExample}
+          snapshot={exampleWalletView}
           preview
           onClose={noAction}
           onChange={noAction}
@@ -305,6 +310,7 @@ export default function QuickGuide({ onClose }: { onClose: () => void }) {
       {index === 6 && (
         <MovementDetail
           movement={pendingTransfer}
+          catalog={movementWallets}
           showAccount
           open
           onOpenChange={noAction}

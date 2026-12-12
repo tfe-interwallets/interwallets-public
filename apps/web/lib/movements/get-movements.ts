@@ -1,10 +1,16 @@
 import { bffFetch } from "@/lib/bff";
-import type { MovementHistory } from "./demo-movements";
+import {
+  toMovementView,
+  type MovementView,
+  type QueryMovementHistory,
+} from "./query-movements";
 // [MOCK-DEMO-INACTIVO] Integración 1 — imports used only by the former MSW call below.
 // import { demoMovementsEndpoint, type MovementScenario } from "./demo-movements";
 
 /**
- * Unified movement history: GET /api/bff/movements → query-service (⚠️ mock in memory, happy path).
+ * Unified movement history: GET /api/bff/movements → query-service, contract v2 (Integración 3). The response
+ * carries the accounts, so the screen builds its catalog from it instead of the fixed Sauce/Junco/Ceibo one.
+ * Partial results come from the real providers (`unavailableProviders`), reproducible with /sim-admin.
  *
  * [ESCENARIO-DESACTIVADO] Integración 1 — solo camino feliz.
  * `?scenario=partial|error|empty` → simulaba: Junco sin respuesta | todas las billeteras caídas |
@@ -12,10 +18,10 @@ import type { MovementHistory } from "./demo-movements";
  * UI afectada: MovementsNotice (historial parcial / interrumpido + Reintentar), estado vacío y el
  * sufijo "disponibles" del resumen. Reactivar en la iteración de pruebas de escenarios.
  */
-export async function getMovements(
-  signal: AbortSignal,
-): Promise<MovementHistory> {
-  return bffFetch<MovementHistory>("movements", { signal });
+export async function getMovements(signal: AbortSignal): Promise<MovementView> {
+  return toMovementView(
+    await bffFetch<QueryMovementHistory>("movements", { signal }),
+  );
 }
 
 // [MOCK-DEMO-INACTIVO] Integración 1 — former call to the MSW worker in the browser (/api/demo/movements).

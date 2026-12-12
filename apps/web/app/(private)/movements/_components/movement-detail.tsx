@@ -15,7 +15,12 @@ import {
   SheetDescription,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { movementAccount, type Movement } from "@/lib/movements/demo-movements";
+import type { Movement } from "@/lib/movements/demo-movements";
+import {
+  findAccount,
+  type AccountCatalog,
+} from "@/lib/providers/account-catalog";
+import { providerColor, providerInitial } from "@/lib/providers/provider-style";
 import { cn } from "@/lib/utils";
 import { formatBalance } from "@/lib/balances/demo-balances";
 import {
@@ -32,6 +37,7 @@ const overlay =
 
 export function MovementDetail({
   movement,
+  catalog,
   showAccount,
   open,
   onOpenChange,
@@ -40,6 +46,8 @@ export function MovementDetail({
   preview = false,
 }: {
   movement: Movement;
+  /** Providers and accounts used to name the origin and destination. */
+  catalog: AccountCatalog;
   showAccount: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -61,9 +69,9 @@ export function MovementDetail({
       : SheetDescription;
   const Close = compact ? DrawerClose : SheetClose;
   const time = new Date(movement.occurredAt);
-  const origin = movementAccount(movement.account);
+  const origin = findAccount(catalog, movement.account);
   const destination =
-    movement.destination && movementAccount(movement.destination);
+    movement.destination && findAccount(catalog, movement.destination);
   const transfer = Boolean(destination);
   const description =
     movement.kind === "transfer"
@@ -76,9 +84,11 @@ export function MovementDetail({
       ? "La billetera de destino todavía no confirmó la recepción."
       : movement.status === "rejected"
         ? "La billetera informó el rechazo sin indicar el motivo."
-        : movement.kind === "service"
+        : movement.kind === "service" || movement.kind === "debit"
           ? `El pago se registró en ${origin?.wallet.name}.`
-          : `El importe se acreditó en ${origin?.account.id === "junco-savings" ? origin.account.name : origin?.wallet.name}.`;
+          : // [MOCK-DEMO-INACTIVO] Integración 1 — antes: la cuenta «junco-savings» se nombraba por la cuenta.
+            // `El importe se acreditó en ${origin?.account.id === "junco-savings" ? origin.account.name : origin?.wallet.name}.`
+            `El importe se acreditó en ${origin?.wallet.name}.`;
   const content = (
     <div className="flex min-h-0 flex-col gap-3.5 overflow-y-auto overscroll-contain px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] md:gap-6 md:px-6.5">
       <header className="flex flex-col gap-1">
@@ -120,7 +130,7 @@ export function MovementDetail({
       </header>
       <div data-guide-target="status" className="flex flex-col gap-[7px]">
         <div className="flex min-h-6.5 flex-wrap items-center justify-between gap-2 text-[0.8125rem]/[17px] font-medium text-muted-foreground">
-          <span>Importe en ARS</span>
+          <span>Importe en {movement.currency ?? "ARS"}</span>
           <MovementStatus
             status={movement.status}
             label={
@@ -262,7 +272,7 @@ function MovementAccount({
   label,
   showAccount,
 }: {
-  account: NonNullable<ReturnType<typeof movementAccount>>;
+  account: NonNullable<ReturnType<typeof findAccount>>;
   label: string;
   showAccount: boolean;
 }) {
@@ -272,14 +282,10 @@ function MovementAccount({
         aria-hidden="true"
         className={cn(
           "grid size-9 shrink-0 place-items-center rounded-lg text-[17px]/[22px] font-semibold text-[#33312b]",
-          {
-            sauce: "bg-success",
-            junco: "bg-accent",
-            ceibo: "bg-destructive-surface",
-          }[account.wallet.id],
+          providerColor(account.wallet.id),
         )}
       >
-        {account.wallet.name.slice(0, 1)}
+        {providerInitial(account.wallet.name)}
       </span>
       <div className="min-w-0">
         <dt className="mr-[5px] inline text-[0.8125rem]/[17px] text-muted-foreground">

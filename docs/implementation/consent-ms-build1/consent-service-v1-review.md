@@ -106,7 +106,7 @@ Actualizado el 2026-12-11. Ejecutados con Docker 29.4.3 y PostgreSQL 17 en Testc
 
 Revisado de nuevo el 2026-12-11 después de los refactors de la [propuesta de arquitectura](consent-service-architecture-proposal.md) (subpaquetes, jerarquía de excepciones, repositorios en `domain`): no cambian comportamiento ni contrato, así que ninguna brecha cambió de estado. La mejora es de calidad de código y se sigue en la tabla de malas prácticas de esa propuesta.
 
-La unificación de la seguridad en el módulo `common-security` (A-15, P6 punto 18) va en un **PR separado**, porque cambia los seis servicios y no solo consent-service. No cambia el estado de ninguna brecha: B-11 sigue resuelta con las mismas reglas de validación. Ver [plan-a15-common-security](../plan-a15-common-security.md).
+La unificación de la seguridad en el módulo `common-security` (A-15, P6 punto 18) va en un **PR separado**, porque cambia los seis servicios y no solo consent-service. No cambia el estado de ninguna brecha: B-11 sigue resuelta con las mismas reglas de validación. Ver [plan-a15-common-security](plan-a15-common-security.md).
 
 **Resueltas**
 

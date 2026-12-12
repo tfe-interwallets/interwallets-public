@@ -137,3 +137,8 @@ export async function GET(request: Request, context: RouteContext) {
 export async function POST(request: Request, context: RouteContext) {
   return handle(request, (await context.params).path);
 }
+
+/** Integración 3: revoke a provider link (`DELETE providers/:id/link`). No body is forwarded. */
+export async function DELETE(request: Request, context: RouteContext) {
+  return handle(request, (await context.params).path);
+}

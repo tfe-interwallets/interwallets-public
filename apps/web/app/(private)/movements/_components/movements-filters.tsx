@@ -25,12 +25,7 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import {
-  movementStatuses,
-  movementWallets,
-  type MovementAccountId,
-  type MovementWallet,
-} from "@/lib/movements/demo-movements";
+import { movementStatuses } from "@/lib/movements/demo-movements";
 import {
   emptyMovementFilters,
   formatMovementRange,
@@ -38,6 +33,10 @@ import {
   type MovementDateFilter,
   type MovementFilters,
 } from "@/lib/movements/movement-filters";
+import type {
+  AccountCatalog,
+  CatalogWallet,
+} from "@/lib/providers/account-catalog";
 import { cn } from "@/lib/utils";
 import { MovementsDatePicker } from "./movements-date-picker";
 import { useCompactMovements } from "./use-compact-movements";
@@ -92,12 +91,15 @@ const filterIcons = { date: CalendarRange, wallet: Wallet, status: Activity };
 
 export function MovementsFilterChips({
   value,
+  catalog,
   onChange,
 }: {
   value: MovementFilters;
+  /** Providers and accounts the chips can name (Integración 3: no fixed catalog). */
+  catalog: AccountCatalog;
   onChange: (filters: MovementFilters) => void;
 }) {
-  const chips = getMovementFilterChips(value);
+  const chips = getMovementFilterChips(value, catalog);
   if (!chips.length) return null;
   return (
     <div
@@ -140,17 +142,20 @@ export function MovementsFilterChips({
 
 export function MovementsFilters({
   value,
+  catalog,
   onChange,
   showWallets = true,
 }: {
   value: MovementFilters;
+  /** Providers and accounts offered in the "Billeteras y cuentas" fieldset. */
+  catalog: AccountCatalog;
   onChange: (filters: MovementFilters) => void;
   showWallets?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [draft, setDraft] = useState(value);
-  const [expanded, setExpanded] = useState<MovementWallet["id"][]>([]);
+  const [expanded, setExpanded] = useState<string[]>([]);
   const compact = useCompactMovements();
   const filterBody = useRef<HTMLDivElement>(null);
   const active = Boolean(
@@ -162,7 +167,7 @@ export function MovementsFilters({
     if (next) {
       setDraft(value);
       setExpanded(
-        movementWallets
+        catalog
           .filter(
             (wallet) =>
               wallet.accounts.length > 1 &&
@@ -175,8 +180,8 @@ export function MovementsFilters({
     setOpen(next);
   }
 
-  function toggleWallet(wallet: MovementWallet) {
-    const ids = wallet.accounts.map<MovementAccountId>(({ id }) => id);
+  function toggleWallet(wallet: CatalogWallet) {
+    const ids = wallet.accounts.map(({ id }) => id);
     const checked = ids.every((id) => draft.accounts.includes(id));
     setDraft({
       ...draft,
@@ -303,7 +308,7 @@ export function MovementsFilters({
           <legend className="mb-[5px] text-[13px] leading-[17px] font-semibold">
             Billeteras y cuentas
           </legend>
-          {movementWallets.map((wallet) => {
+          {catalog.map((wallet) => {
             const selected = wallet.accounts.filter(({ id }) =>
               draft.accounts.includes(id),
             ).length;

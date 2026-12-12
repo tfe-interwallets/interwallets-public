@@ -1,5 +1,5 @@
 # Plan de implementación — Integración 3: lecturas reales desde los simuladores
-**Version 1.0.0** · InterWallets · 2026-12-10
+**Version 1.1.0** · InterWallets · 2026-12-10
 
 ---
 
@@ -8,6 +8,21 @@
 Leé los bloques `[SPEC]` y `[BUG]` como referencia. Leé `[NOTE]` si necesitás contexto. Tratá `[?]` como información pendiente de verificar.
 
 ---
+
+## 0. Estado
+
+**[NOTE]**
+Reemplazado por el [plan completo](integration-3-full-plan.md) (opción C) el 2026-12-12. Contraste con el código:
+- **Hecho de otra forma:**
+  - el endpoint de lectura es `/internal/integration/...`, no `/api/integration/...`, y el gateway no lo enruta;
+  - la correspondencia billetera → cuenta sale de consent-service, no de configuración en query-service (Fase 4);
+  - Sauce, Junco y Ceibo pasaron a «Simulador A» y «Simulador B».
+- **Hecho:** lecturas de saldo y movimientos de sim-a y sim-b, 404 como cuenta inexistente, cliente real en query-service.
+- **No hecho:**
+  - `accounts()` de los adaptadores, porque las cuentas salen de consent-service;
+  - sim-c, que queda para OE7;
+  - la autenticación de los simuladores (`auth_mode`).
+- **§10:** los valores de las semillas (A-0001 = 58400.00 ARS, B10001 en ARS) venían de la V3 de la rama `integration/balances`, que no está en `main`. Las semillas de `main` son A-0001 = 1250.75 ARS y B10001 en USD.
 
 ## 1. Objetivo
 
@@ -122,4 +137,5 @@ Cuando las tres estén conectadas, `MockQueryFixtures` queda completo como respa
 ## 11. Historial de cambios
 
 **[NOTE]**
+- 1.1.0 · Estado: reemplazado por el plan completo; contraste con el código y origen de los valores de §10.
 - 1.0.0 · Plan inicial: Fase 0 completada y fases 1 a 5 definidas.

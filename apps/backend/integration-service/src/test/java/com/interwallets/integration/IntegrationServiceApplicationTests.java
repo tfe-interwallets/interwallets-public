@@ -19,6 +19,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
+import io.github.resilience4j.retry.RetryRegistry;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -42,7 +45,12 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "eureka.client.enabled=false")
+        properties = {
+            "eureka.client.enabled=false",
+            // Nothing listens on port 1: the reads fail fast as «provider unavailable».
+            "app.providers.sim-a.base-url=http://127.0.0.1:1",
+            "app.providers.sim-b.base-url=http://127.0.0.1:1"
+        })
 @Import(IntegrationServiceApplicationTests.JwtTestConfig.class)
 @Testcontainers(disabledWithoutDocker = true)
 class IntegrationServiceApplicationTests {
@@ -57,6 +65,12 @@ class IntegrationServiceApplicationTests {
 
     @Value("${local.server.port}")
     private int port;
+
+    @Autowired
+    private CircuitBreakerRegistry circuitBreakers;
+
+    @Autowired
+    private RetryRegistry retries;
 
     @DynamicPropertySource
     static void datasourceProperties(DynamicPropertyRegistry registry) {
@@ -82,6 +96,38 @@ class IntegrationServiceApplicationTests {
         assertTrue(response.body().contains(USER_ID));
     }
 
+    @Test
+    void bindsTheResilienceInstancesOfEachProvider() {
+        // minimum-number-of-calls: 1000 and max-attempts: 1 come from application.yml (baseline profile).
+        assertEquals(1000, circuitBreakers.circuitBreaker("sim-a").getCircuitBreakerConfig().getMinimumNumberOfCalls());
+        assertEquals(1, retries.retry("sim-b").getRetryConfig().getMaxAttempts());
+    }
+
+    @Test
+    void answers404ForAnUnknownProvider() throws Exception {
+        HttpResponse<String> response = get("/internal/integration/providers/sim-x/accounts/X/balances", token());
+
+        assertEquals(404, response.statusCode());
+        assertTrue(response.body().contains("\"code\":\"provider_not_found\""));
+    }
+
+    @Test
+    void answers503WhenTheProviderDoesNotAnswer() throws Exception {
+        HttpResponse<String> response = get("/internal/integration/providers/sim-a/accounts/A-0001/balances", token());
+
+        assertEquals(503, response.statusCode());
+        assertTrue(response.body().contains("\"code\":\"provider_unavailable\""));
+        assertTrue(response.body().contains("\"retryable\":true"));
+    }
+
+    @Test
+    void requiresTheAccountsReadScope() throws Exception {
+        assertEquals(401, get("/internal/integration/providers/sim-a/accounts/A-0001/movements", null).statusCode());
+        assertEquals(403, get(
+                "/internal/integration/providers/sim-a/accounts/A-0001/movements",
+                token("transfers:write")).statusCode());
+    }
+
     private HttpResponse<String> get(String path, String token) throws Exception {
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).GET();
         if (token != null) {
@@ -91,6 +137,10 @@ class IntegrationServiceApplicationTests {
     }
 
     private static String token() {
+        return token("accounts:read transfers:write");
+    }
+
+    private static String token(String scope) {
         RSAKey rsaKey = new RSAKey.Builder((RSAPublicKey) KEY_PAIR.getPublic())
                 .privateKey((RSAPrivateKey) KEY_PAIR.getPrivate())
                 .keyID("test")
@@ -103,7 +153,7 @@ class IntegrationServiceApplicationTests {
                 .audience(List.of(AUDIENCE))
                 .issuedAt(now)
                 .expiresAt(now.plusSeconds(300))
-                .claim("scope", "accounts:read transfers:write")
+                .claim("scope", scope)
                 .claim("realm_access", Map.of("roles", List.of("wallet-user")))
                 .build();
         JwsHeader header = JwsHeader.with(SignatureAlgorithm.RS256).keyId("test").build();

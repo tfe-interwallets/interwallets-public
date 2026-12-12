@@ -1,5 +1,5 @@
 # Despliegue público
-**Version 1.4.0** · InterWallets · 2026-12-11
+**Version 1.6.0** · InterWallets · 2026-12-12
 
 ---
 
@@ -257,7 +257,12 @@ Sin `compose.local.yml`, después del login todas las llamadas al BFF devuelven 
 | Logs de un servicio | `docker compose logs -f --tail 100 api-gateway` |
 | Reiniciar un servicio | `docker compose restart consent-service` |
 | Copia de las bases | `docker compose exec postgres pg_dumpall -U postgres \| gzip > backup-$(date +%F).sql.gz` |
+| Reiniciar los datos de los simuladores (antes de una demo o una sesión) | `docker compose exec sim-a curl -fsS -X POST "http://localhost:9101/sim-admin?resetData=true" -H "Content-Type: application/json"`, y lo mismo con `sim-b` y el puerto `9102`. El plano `/sim-admin` no se publica fuera de la VM (RNF-43): solo se alcanza desde el contenedor |
+| Forzar un dato antiguo | Igual, con `staleData=true` (y `staleData=false` para volver) |
 | Abrir la consola de Keycloak | Agregá tu IP pública a `ADMIN_ALLOWED_CIDRS` (por ejemplo `181.0.0.10/32`) y ejecutá `docker compose up -d caddy`. Quitala al terminar. |
+
+**[NOTE]**
+Las semillas de los simuladores tienen fechas relativas a la carga (Integración 3, `V3__relative_seed_dates.sql`). En el primer deploy con esa migración, Flyway fecha los datos al arrancar. Después envejecen: pasadas 24 h, Saldos los marca como «Dato antiguo» hasta que se ejecute `resetData`. Los cambios de código llegan al servidor recién cuando el workflow `Deploy` publica las imágenes nuevas (push a `main`).
 
 **[BUG]**
 Keycloak importa el realm solo si todavía no existe. Si cambiás `realm-interwallets.json` o los dominios después del primer arranque, el cambio no se aplica: editá el cliente desde la consola o recreá Keycloak borrando su base (`DROP DATABASE interwallets_keycloak` y volver a crearla con el dueño `keycloak`).
@@ -288,6 +293,8 @@ Pendiente de decidir con el equipo:
 ## 12. Historial de cambios
 
 **[NOTE]**
+- 1.6.0 · `resetData` con `Content-Type: application/json`, que Actuator exige.
+- 1.5.0 · Operación: reiniciar los simuladores y forzar un dato antiguo en el servidor; nota sobre las semillas relativas.
 - 1.4.0 · Workflow `CI` con los tests del backend en cada PR a `main`. `Deploy` lo usa como compuerta antes de construir las imágenes.
 - 1.3.0 · Deploy con runner self-hosted (`DEPLOY_METHOD=runner`, por defecto). El deploy por SSH se conserva como alternativa para una VPS (`DEPLOY_METHOD=ssh`). `deploy.sh` acepta `DEPLOY_COMPOSE_FILES`, `DEPLOY_PROJECT_NAME` y `SMOKE_USE_CADDY_CA`, y el smoke test puede confiar en la CA local de Caddy (`SMOKE_CA_FILE`, con `--ssl-no-revoke` para el curl de Windows). Workflow `Runner check`. Los jobs del runner usan Git Bash explícitamente: en Windows, `bash` resolvía al lanzador de WSL.
 - 1.2.0 · Primeras ejecuciones del workflow: scripts marcados como ejecutables y `buildx bake` ejecutado desde `deploy/` con `--allow=fs.read=..`.

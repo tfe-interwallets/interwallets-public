@@ -19,10 +19,18 @@ describe("BFF routes", () => {
     expect(resolveBffRoute("POST", ["transfers", "IW-1", "check"])).toBe(
       "/api/transfers/IW-1/check",
     );
-    expect(resolveBffRoute("GET", ["wallets"])).toBe("/api/consents/wallets");
-    expect(resolveBffRoute("POST", ["wallets", "junco", "revoke"])).toBe(
-      "/api/consents/wallets/junco/revoke",
+    expect(resolveBffRoute("GET", ["providers"])).toBe(
+      "/api/consent/providers",
     );
+    expect(resolveBffRoute("POST", ["providers", "sim-a", "link"])).toBe(
+      "/api/consent/providers/sim-a/link",
+    );
+    expect(resolveBffRoute("DELETE", ["providers", "sim-a", "link"])).toBe(
+      "/api/consent/providers/sim-a/link",
+    );
+    expect(
+      resolveBffRoute("POST", ["providers", "sim-b", "link", "renew"]),
+    ).toBe("/api/consent/providers/sim-b/link/renew");
   });
 
   it("does not fall back to another route with the same method (former bug)", () => {
@@ -33,10 +41,12 @@ describe("BFF routes", () => {
     ).toBeUndefined();
   });
 
-  it("rejects unknown wallet operations and encodes path parameters", () => {
+  it("rejects invalid provider ids, the former mock routes, and encodes path parameters", () => {
     expect(
-      resolveBffRoute("POST", ["wallets", "junco", "delete"]),
+      resolveBffRoute("POST", ["providers", "../x", "link"]),
     ).toBeUndefined();
+    expect(resolveBffRoute("DELETE", ["providers", "sim-a"])).toBeUndefined();
+    expect(resolveBffRoute("GET", ["wallets"])).toBeUndefined();
     expect(resolveBffRoute("GET", ["accounts", "a/b", "balance"])).toBe(
       "/api/queries/accounts/a%2Fb/balance",
     );

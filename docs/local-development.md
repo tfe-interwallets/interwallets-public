@@ -1,5 +1,5 @@
 # Desarrollo local
-**Version 1.5.0** · InterWallets · 2026-12-09
+**Version 1.9.0** · InterWallets · 2026-12-12
 
 ---
 
@@ -122,10 +122,48 @@ Los simuladores `sim-a`, `sim-b` y `sim-c` son opcionales y están en el perfil 
 docker compose --profile sims up --build --wait
 ```
 
+**Lecturas reales (Integración 3).** Billeteras, Saldos y Movimientos leen datos reales: consent-service, query-service, integration-service y los simuladores `sim-a` y `sim-b`. Sin el perfil `sims`, la web carga, pero los proveedores vinculados aparecen como «Sin respuesta» y sus importes como «Desconocido». Los mocks en memoria quedan detrás de dos variables:
+
+| Variable | Valor por defecto | Con `true` |
+| --- | --- | --- |
+| `CONSENT_MOCK_ENABLED` | `false` | Vuelve a exponer el mock de `/api/consents/wallets` (Integración 1) |
+| `QUERY_MOCK_ENABLED` | `false` | query-service responde datos en memoria, sin consent-service ni integration-service |
+
+**Antes de una demo o una sesión, reiniciá los datos de los simuladores.** Las fechas de las semillas son relativas al momento de carga: los saldos quedan con 5 minutos de antigüedad y los movimientos, en los días anteriores. Pasadas 24 h sin reiniciar, Saldos los marca como «Dato antiguo».
+
+```text
+curl -X POST "http://localhost:9101/sim-admin?resetData=true" -H "Content-Type: application/json"
+curl -X POST "http://localhost:9102/sim-admin?resetData=true" -H "Content-Type: application/json"
+```
+
+**Las llamadas `POST` a `/sim-admin` llevan `-H "Content-Type: application/json"`.** Es un endpoint de Actuator: sin ese encabezado responde 415. Los parámetros pueden ir en la URL o en un cuerpo JSON (`-d '{"resetData":true}'`), y cada uno es opcional.
+
+Para mostrar un dato antiguo a propósito, usá `staleData=true` en el simulador que quieras (por ejemplo, `curl -X POST "http://localhost:9102/sim-admin?staleData=true" -H "Content-Type: application/json"`; se desactiva con `staleData=false`).
+
+**Los cambios de código no se ven hasta reconstruir la imagen.** Compose levanta las versiones compiladas: después de editar un servicio, volvé a construir su imagen con `--build`. Las migraciones Flyway nuevas se aplican solas al arrancar sobre la base que ya existe; no hace falta `down -v`. Excepción: si la base se migró desde otra rama con una versión que choca (por ejemplo, la V3 de `integration/balances` en sim-a y sim-b), el simulador no arranca con «Migration checksum mismatch for migration version 3». Como los datos son sintéticos, se borra esa fila del historial y se reinician los datos:
+
+```text
+docker exec interwallets-postgres psql -U postgres -d interwallets_sim_a -c "delete from flyway_schema_history where version='3'"
+docker exec interwallets-postgres psql -U postgres -d interwallets_sim_b -c "delete from flyway_schema_history where version='3'"
+docker compose --profile sims up --wait -d sim-a sim-b
+```
+
+Después, `resetData` en los dos simuladores (arriba). El último cambio de cada servicio de Integración 3:
+
+| Servicio | Último cambio | Qué se ve |
+| --- | --- | --- |
+| `web` | Día de Buenos Aires en el filtro por fecha y en la lista por días | Un movimiento de las 22:00 queda en su día |
+| `query-service` | Orden de movimientos por instante (`MovementOrder`) | Orden estable dentro del mismo segundo |
+| `sim-a`, `sim-b` | Semillas con fechas relativas (`V3__relative_seed_dates.sql`, `sim-reset.sql`) | Saldos frescos tras `resetData`; filtros de 7 y 30 días con datos |
+| `consent-service`, `integration-service` | Sin cambios después de la prueba de punta a punta | — |
+
+Con la base de un arranque anterior, V3 fecha las semillas una sola vez, al arrancar la imagen nueva. Si después pasan más de 24 h, ejecutá `resetData`.
+
 | Comando | Uso |
 | --- | --- |
 | `docker compose logs -f <servicio>` | Seguir los logs de un servicio, por ejemplo `api-gateway` o `web` |
 | `docker compose up --build --wait` | Reconstruir después de editar el código y esperar los chequeos de salud |
+| `docker compose --profile sims up --build --wait web query-service sim-a sim-b` | Reconstruir solo los servicios nombrados (y levantar sus dependencias) |
 | `docker compose down` | Detener y retirar los contenedores y la red de Compose |
 
 **[NOTE]**
@@ -165,6 +203,10 @@ Accedé a estas direcciones con los puertos predeterminados. Si los cambiaste en
 ## 6. Historial de cambios
 
 **[NOTE]**
+- 1.9.0 · `/sim-admin` con `Content-Type: application/json` (sin él, 415); parámetros opcionales desde 2026-12-12. Cómo recuperar una base de simulador migrada desde otra rama (V3 en conflicto).
+- 1.8.0 · Qué reconstruir después de editar un servicio y último cambio de cada servicio de Integración 3.
+- 1.7.0 · Reinicio de los simuladores antes de una demo: semillas con fechas relativas (`resetData`, `staleData`).
+- 1.6.0 · Lecturas reales de Integración 3: perfil `sims`, `CONSENT_MOCK_ENABLED` y `QUERY_MOCK_ENABLED` (por defecto `false`).
 - 1.5.0 · Las URLs públicas de Keycloak y la web se configuran con `KEYCLOAK_PUBLIC_URL` y `WEB_PUBLIC_URL`; el realm toma las URIs de redirección de `INTERWALLETS_WEB_URL`. Notas para el VPS.
 - 1.4.0 · Keycloak usa un único issuer, `http://keycloak:8180`, para navegador y contenedores; requiere la línea `127.0.0.1 keycloak` en el archivo hosts. Se elimina `AUTH_KEYCLOAK_PUBLIC_ISSUER`.
 - 1.3.0 · El compose raíz incluye la infraestructura, los servicios del backend y la web; los simuladores van en el perfil `sims`.

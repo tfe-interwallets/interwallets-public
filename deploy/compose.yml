@@ -270,6 +270,8 @@ services:
       CONSENT_DB_URL: jdbc:postgresql://postgres:5432/interwallets_consent
       CONSENT_DB_USER: consent
       CONSENT_DB_PASSWORD: ${CONSENT_DB_PASSWORD:?}
+      # Integración 3: el mock de /api/consents/wallets queda apagado (la web usa /api/consent/providers).
+      CONSENT_MOCK_ENABLED: ${CONSENT_MOCK_ENABLED:-false}
     healthcheck:
       test: ["CMD", "curl", "-fsS", "--max-time", "3", "-o", "/dev/null", "http://127.0.0.1:8082/actuator/health"]
       <<: *health-timing
@@ -328,6 +330,8 @@ services:
         SERVICE: query-service
     environment:
       <<: *spring-env
+      # Integración 3: lecturas reales (consent-service + integration-service). true = datos en memoria.
+      QUERY_MOCK_ENABLED: ${QUERY_MOCK_ENABLED:-false}
     healthcheck:
       test: ["CMD", "curl", "-fsS", "--max-time", "3", "-o", "/dev/null", "http://127.0.0.1:8085/actuator/health"]
       <<: *health-timing

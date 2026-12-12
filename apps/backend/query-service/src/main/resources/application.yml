@@ -41,6 +41,17 @@ management:
 app:
   security:
     audience: ${JWT_AUDIENCE:interwallets-api}
+  query:
+    # ⚠️ MOCK switch: true = in-memory data (MockQueryFixtures, contract v2); false = consent-service +
+    # integration-service (RemoteQueryReader). Default false since Integración 3, fase 6.
+    mock-enabled: ${QUERY_MOCK_ENABLED:false}
+    # RF-16: a balance whose provider instant is older than this is marked stale. [?] D-03, provisional.
+    stale-after: ${QUERY_STALE_AFTER:PT24H}
+    # Total time of one query (below the 5 s circuit breaker of the api-gateway). Provisional.
+    budget: ${QUERY_BUDGET:PT3.5S}
+    # Resolved through Eureka by the load-balanced RestClient.
+    consent-url: ${CONSENT_SERVICE_URL:http://consent-service}
+    integration-url: ${INTEGRATION_SERVICE_URL:http://integration-service}
 
 info:
   app:

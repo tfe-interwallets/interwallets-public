@@ -1,6 +1,7 @@
 package com.interwallets.query;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.nimbusds.jose.jwk.JWKSet;
@@ -37,7 +38,8 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = {"eureka.client.enabled=false"})
+        // ⚠️ MOCK — these tests assert the in-memory contract v2; the default is the real read model since fase 6.
+        properties = {"eureka.client.enabled=false", "app.query.mock-enabled=true"})
 @Import(QuerySecurityTests.JwtTestConfig.class)
 class QuerySecurityTests {
 
@@ -67,39 +69,45 @@ class QuerySecurityTests {
         assertEquals(200, get("/api/queries/accounts", token()).statusCode());
     }
 
-    // ⚠️ MOCK — INTEGRACIÓN 1: the endpoints below answer fixed in-memory data (MockQueryFixtures).
+    // ⚠️ MOCK — the endpoints below answer the in-memory contract v2 (MockQueryFixtures, app.query.mock-enabled=true).
 
     @Test
-    void mockBalancesRequireJwtAndReturnEveryWallet() throws Exception {
+    void mockBalancesKeepCurrencyAndBalanceTypeApart() throws Exception {
         assertEquals(401, get("/api/queries/balances", null).statusCode());
 
         HttpResponse<String> response = get("/api/queries/balances", token());
 
         assertEquals(200, response.statusCode());
-        assertTrue(response.body().contains("\"Sauce\":{\"cents\":5840000"));
-        assertTrue(response.body().contains("\"Junco\":{\"cents\":3440000"));
-        assertTrue(response.body().contains("\"Ceibo\":{\"cents\":3260000"));
+        String body = response.body();
+        assertTrue(body.contains("\"providerId\":\"sim-a\""));
+        assertTrue(body.contains("\"providerId\":\"sim-b\""));
+        assertTrue(body.contains("{\"currency\":\"ARS\",\"balanceType\":\"AVAILABLE\",\"cents\":125075,\"complete\":true}"));
+        assertTrue(body.contains("{\"currency\":\"USD\",\"balanceType\":\"AVAILABLE\",\"cents\":48000,\"complete\":true}"));
+        assertTrue(body.contains("{\"currency\":\"USD\",\"balanceType\":\"LEDGER\",\"cents\":987654,\"complete\":true}"),
+                "RF-10: LEDGER USD is not added to AVAILABLE USD");
+        assertFalse(body.contains("sim-c"), "[OE7-EXTENSION] sim-c stays out of the reference version");
     }
 
     @Test
-    void mockMovementsReturnHappyPathHistory() throws Exception {
+    void mockMovementsCarryCurrencyAndProvider() throws Exception {
         HttpResponse<String> response = get("/api/queries/movements", token());
 
         assertEquals(200, response.statusCode());
-        assertTrue(response.body().contains("\"unavailableWallets\":[]"));
-        assertTrue(response.body().contains("\"title\":\"Pago de internet (Hard Back)\""));
-        assertTrue(response.body().contains("\"account\":\"junco-savings\""));
+        assertTrue(response.body().contains("\"unavailableProviders\":[]"));
+        assertTrue(response.body().contains("\"id\":\"sim-a:A-MOV-0002\""));
+        assertTrue(response.body().contains("\"cents\":-12050,\"currency\":\"ARS\""));
     }
 
     @Test
     void mockPerAccountRoutesAnswerKnownAccountsAndRejectUnknownOnes() throws Exception {
-        HttpResponse<String> balance = get("/api/queries/accounts/sauce-main/balance", token());
+        String account = "00000000-0000-4000-8000-00000000a001";
+        HttpResponse<String> balance = get("/api/queries/accounts/" + account + "/balance", token());
         assertEquals(200, balance.statusCode());
-        assertTrue(balance.body().contains("\"cents\":5840000"));
+        assertTrue(balance.body().contains("\"cents\":125075"));
 
-        HttpResponse<String> movements = get("/api/queries/accounts/ceibo-main/movements", token());
+        HttpResponse<String> movements = get("/api/queries/accounts/" + account + "/movements", token());
         assertEquals(200, movements.statusCode());
-        assertTrue(movements.body().contains("\"title\":\"Ingreso a billetera (Hard Back)\""));
+        assertTrue(movements.body().contains("\"title\":\"Depósito\""));
 
         assertEquals(404, get("/api/queries/accounts/unknown/balance", token()).statusCode());
         assertEquals(404, get("/api/queries/accounts/unknown/movements", token()).statusCode());

@@ -1,7 +1,8 @@
 package com.interwallets.consent.application;
 
-import com.interwallets.common.model.Account;
 import com.interwallets.consent.application.exception.LinkNotFoundException;
+import com.interwallets.consent.application.model.ActiveAccount;
+import com.interwallets.consent.application.model.LinkResult;
 import com.interwallets.consent.application.model.LinkState;
 import com.interwallets.consent.application.model.ProviderInfo;
 import com.interwallets.consent.application.model.ProviderState;
@@ -121,8 +122,10 @@ public class ProviderLinkService {
      * <p>Idempotent: if the current consent is active and already covers {@code scope}, nothing changes. An
      * expired link, or an upgrade from READ to TRANSFER, gets a new consent. A revoked link is history: linking
      * again creates a new link.</p>
+     *
+     * <p>{@link LinkResult#created()} tells whether this call created the link, so the API can answer 201 or 200.</p>
      */
-    public ProviderState link(String userSub, String providerCode, ConsentScope scope) {
+    public LinkResult link(String userSub, String providerCode, ConsentScope scope) {
         ProviderInfo provider = directory.require(providerCode);
         try {
             return tx.execute(status -> doLink(userSub, provider, scope));
@@ -133,7 +136,7 @@ public class ProviderLinkService {
                     .orElseThrow(() -> race));
             // [AUDITORIA-PENDIENTE] RNF-08/T-06: vinculación concurrente resuelta con el vínculo existente.
             audit("link", userSub, providerCode, scope, "concurrent_existing");
-            return existing;
+            return new LinkResult(existing, false);
         }
     }
 
@@ -186,25 +189,36 @@ public class ProviderLinkService {
     /**
      * Accounts whose link has an active consent covering {@code scope} (RF-05). Used by query-service (READ) and
      * transfer-service (TRANSFER) through {@code /internal/consent/accounts}.
+     *
+     * <p>Links of a provider that is no longer in the catalog are left out (for example sim-c while it is
+     * commented out until the OE7 extension): their accounts cannot be read anyway.</p>
      */
-    public List<Account> activeAccounts(String userSub, ConsentScope scope) {
+    public List<ActiveAccount> activeAccounts(String userSub, ConsentScope scope) {
+        Map<String, ProviderInfo> catalog = directory.all().stream()
+                .collect(Collectors.toMap(ProviderInfo::code, provider -> provider));
         return tx.execute(status -> {
             Instant now = now();
-            List<Account> result = new ArrayList<>();
+            List<ActiveAccount> result = new ArrayList<>();
             for (ProviderLink link : links.findByUserSubAndStatus(userSub, ProviderLinkStatus.LINKED)) {
-                boolean covered = currentConsent(link)
+                ProviderInfo provider = catalog.get(link.getProviderCode());
+                boolean covered = provider != null && currentConsent(link)
                         .filter(consent -> consent.isActiveAt(now) && consent.getScopes().covers(scope))
                         .isPresent();
                 if (covered) {
-                    linkedAccounts.findByLinkId(link.getId())
-                            .forEach(account -> result.add(account.toAccount(link.getProviderCode())));
+                    linkedAccounts.findByLinkId(link.getId()).forEach(account -> result.add(new ActiveAccount(
+                            account.getId(),
+                            account.getExternalAccountId(),
+                            provider.code(),
+                            provider.name(),
+                            account.getCurrency(),
+                            account.getMaskedRef())));
                 }
             }
             return result;
         });
     }
 
-    private ProviderState doLink(String userSub, ProviderInfo provider, ConsentScope scope) {
+    private LinkResult doLink(String userSub, ProviderInfo provider, ConsentScope scope) {
         Instant now = now();
         Optional<ProviderLink> current = currentLink(userSub, provider.code());
         if (current.isPresent()) {
@@ -219,7 +233,7 @@ public class ProviderLinkService {
             // [AUDITORIA-PENDIENTE] RNF-08/T-06: nuevo consentimiento sobre un vínculo existente (vencido o
             // cambio de alcance) o vinculación repetida sin cambios.
             audit("link", userSub, provider.code(), scope, coveredAndActive ? "unchanged" : "consent_replaced");
-            return state(provider, link, now);
+            return new LinkResult(state(provider, link, now), false);
         }
 
         // saveAndFlush: a concurrent link fails HERE, on the partial unique index, and link() retries.
@@ -229,7 +243,7 @@ public class ProviderLinkService {
                 .forEach(account -> linkedAccounts.save(LinkedAccount.of(link.getId(), account)));
         // [AUDITORIA-PENDIENTE] RNF-08/T-06: vinculación nueva con su consentimiento (RF-04, RF-05).
         audit("link", userSub, provider.code(), scope, "created");
-        return state(provider, link, now);
+        return new LinkResult(state(provider, link, now), true);
     }
 
     /** The previous consent is superseded (revoked) and a new one starts now. */

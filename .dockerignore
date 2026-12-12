@@ -10,6 +10,10 @@
 **/.next
 **/build
 **/out
+# Las excepciones evitan que paquetes Java llamados build/out (p. ej. port/out en hexagonal)
+# queden fuera del contexto: los patrones de arriba son para artefactos, no para código fuente.
+!**/src/**/build
+!**/src/**/out
 **/dist
 **/coverage
 **/next-env.d.ts

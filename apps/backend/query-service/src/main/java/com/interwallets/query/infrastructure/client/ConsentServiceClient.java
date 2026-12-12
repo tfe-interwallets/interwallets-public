@@ -1,25 +1,42 @@
 package com.interwallets.query.infrastructure.client;
 
-import com.interwallets.common.model.Account;
+import com.interwallets.query.application.CallContext;
+import com.interwallets.query.application.ConsentAccounts;
+import com.interwallets.query.application.DownstreamUnavailableException;
+import com.interwallets.query.application.LinkedAccount;
 import java.util.List;
-import java.util.UUID;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Component;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 
 /**
- * Client stub for consent-service (linked accounts, consents).
+ * consent-service ({@code /internal/consent/accounts}) through the load-balanced {@code RestClient}: the accounts the
+ * user may read now. Relays the user's Bearer token and the correlation id.
  *
- * <p>TODO: call {@code lb://consent-service} through a load-balanced {@code RestClient},
- * propagating the incoming Bearer token and the correlation id.</p>
+ * <p>Integración 1 had a stub here ({@code linkedAccounts(UUID)} returning an empty list) that nothing called.</p>
  */
-@Component
-public class ConsentServiceClient {
+public class ConsentServiceClient implements ConsentAccounts {
 
-    private static final Logger log = LoggerFactory.getLogger(ConsentServiceClient.class);
+    private static final ParameterizedTypeReference<List<LinkedAccount>> ACCOUNTS = new ParameterizedTypeReference<>() {
+    };
 
-    public List<Account> linkedAccounts(UUID userId) {
-        log.trace("TODO: fetch linked accounts for user {} from consent-service", userId);
-        return List.of();
+    private final RestClient rest;
+
+    public ConsentServiceClient(RestClient rest) {
+        this.rest = rest;
+    }
+
+    @Override
+    public List<LinkedAccount> activeAccounts(CallContext context) {
+        try {
+            List<LinkedAccount> accounts = rest.get()
+                    .uri(builder -> builder.path("/internal/consent/accounts").queryParam("scope", "READ").build())
+                    .headers(headers -> DownstreamHeaders.relay(headers, context))
+                    .retrieve()
+                    .body(ACCOUNTS);
+            return accounts == null ? List.of() : accounts;
+        } catch (RestClientException ex) {
+            throw new DownstreamUnavailableException("consent-service did not list the accounts", ex);
+        }
     }
 }

@@ -2,29 +2,47 @@ package com.interwallets.query.infrastructure.client;
 
 import com.interwallets.common.model.Balance;
 import com.interwallets.common.model.Movement;
+import com.interwallets.query.application.CallContext;
+import com.interwallets.query.application.ProviderReads;
 import java.util.List;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Component;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.web.client.RestClient;
 
 /**
- * Client stub for integration-service (balances and movements).
- *
- * <p>TODO: call {@code lb://integration-service} through a load-balanced {@code RestClient},
- * propagating the incoming Bearer token and the correlation id.</p>
+ * integration-service ({@code /internal/integration/providers/{code}/accounts/{id}/...}) through the load-balanced
+ * {@code RestClient}. Any failure (404, 502, 503, timeout) propagates: the read model marks the provider unavailable.
  */
-@Component
-public class IntegrationServiceClient {
+public class IntegrationServiceClient implements ProviderReads {
 
-    private static final Logger log = LoggerFactory.getLogger(IntegrationServiceClient.class);
+    private static final String ACCOUNT = "/internal/integration/providers/{code}/accounts/{accountId}";
+    private static final ParameterizedTypeReference<List<Balance>> BALANCES = new ParameterizedTypeReference<>() {
+    };
+    private static final ParameterizedTypeReference<List<Movement>> MOVEMENTS = new ParameterizedTypeReference<>() {
+    };
 
-    public List<Balance> balances(String externalAccountId) {
-        log.trace("TODO: fetch balances for account {} from integration-service", externalAccountId);
-        return List.of();
+    private final RestClient rest;
+
+    public IntegrationServiceClient(RestClient rest) {
+        this.rest = rest;
     }
 
-    public List<Movement> movements(String externalAccountId) {
-        log.trace("TODO: fetch movements for account {} from integration-service", externalAccountId);
-        return List.of();
+    @Override
+    public List<Balance> balances(CallContext context, String providerCode, String externalAccountId) {
+        List<Balance> balances = rest.get()
+                .uri(ACCOUNT + "/balances", providerCode, externalAccountId)
+                .headers(headers -> DownstreamHeaders.relay(headers, context))
+                .retrieve()
+                .body(BALANCES);
+        return balances == null ? List.of() : balances;
+    }
+
+    @Override
+    public List<Movement> movements(CallContext context, String providerCode, String externalAccountId) {
+        List<Movement> movements = rest.get()
+                .uri(ACCOUNT + "/movements", providerCode, externalAccountId)
+                .headers(headers -> DownstreamHeaders.relay(headers, context))
+                .retrieve()
+                .body(MOVEMENTS);
+        return movements == null ? List.of() : movements;
     }
 }

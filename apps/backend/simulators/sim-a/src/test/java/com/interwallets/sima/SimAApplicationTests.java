@@ -1,6 +1,21 @@
 package com.interwallets.sima;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.sql.Timestamp;
+import java.time.Duration;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Instant;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -8,7 +23,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-@SpringBootTest(properties = "management.server.port=0")
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "management.server.port=0")
 @Testcontainers(disabledWithoutDocker = true)
 class SimAApplicationTests {
 
@@ -22,7 +37,65 @@ class SimAApplicationTests {
         registry.add("spring.datasource.password", POSTGRES::getPassword);
     }
 
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private DataSource dataSource;
+
+    @Value("${local.management.port}")
+    private int managementPort;
+
     @Test
     void contextLoads() {
+    }
+
+    @Test
+    void migrationDatesTheSeedRelativeToNow() {
+        assertFreshSeed();
+    }
+
+    @Test
+    void resetDatesTheSeedRelativeToTheReset() {
+        new ResourceDatabasePopulator(new ClassPathResource("db/sim-reset.sql")).execute(dataSource);
+
+        assertFreshSeed();
+    }
+
+    /** The documented control-plane call: a JSON body with only resetData (the other parameters are optional). */
+    @Test
+    void simAdminResetsWithOnlyResetData() throws Exception {
+        jdbc.update("UPDATE sim_a_balance SET available_amount = 1");
+        HttpRequest request = HttpRequest.newBuilder(
+                        URI.create("http://localhost:" + managementPort + "/sim-admin"))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("{\"resetData\":true}"))
+                .build();
+
+        HttpResponse<String> response;
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            response = client.send(request, HttpResponse.BodyHandlers.ofString());
+        }
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM sim_a_balance WHERE available_amount = 1", Integer.class)).isZero();
+        assertFreshSeed();
+    }
+
+    /** RF-16, D-03: balances about 5 minutes old; each movement keeps its original distance to the balance. */
+    private void assertFreshSeed() {
+        Instant balance = instant("SELECT updated_at FROM sim_a_balance WHERE account_id = 'A-0001'");
+        assertThat(Duration.between(balance, Instant.now())).isBetween(Duration.ofMinutes(4), Duration.ofMinutes(6));
+
+        // A-MOV-0003 was 2026-01-28T18:05Z with the balance at 2026-02-01T10:15Z: 3 days 16 h 10 min before.
+        Instant movement = instant("SELECT occurred_at FROM sim_a_movement WHERE id = 'A-MOV-0003'");
+        assertThat(Duration.between(movement, balance)).isEqualTo(Duration.ofDays(3).plusHours(16).plusMinutes(10));
+        // The oldest movement (A-MOV-0001) is still within the 30-day filter of Movimientos.
+        Instant oldest = instant("SELECT min(occurred_at) FROM sim_a_movement");
+        assertThat(oldest).isAfter(Instant.now().minus(Duration.ofDays(30)));
+    }
+
+    private Instant instant(String sql) {
+        return jdbc.queryForObject(sql, Timestamp.class).toInstant();
     }
 }

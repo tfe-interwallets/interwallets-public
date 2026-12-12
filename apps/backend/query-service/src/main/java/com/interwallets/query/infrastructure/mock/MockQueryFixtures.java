@@ -1,155 +1,146 @@
 package com.interwallets.query.infrastructure.mock;
 
+import com.interwallets.query.api.QueryResponses;
 import com.interwallets.query.api.QueryResponses.AccountBalance;
+import com.interwallets.query.api.QueryResponses.AccountRef;
 import com.interwallets.query.api.QueryResponses.BalanceSnapshot;
 import com.interwallets.query.api.QueryResponses.Movement;
 import com.interwallets.query.api.QueryResponses.MovementHistory;
-import com.interwallets.query.api.QueryResponses.WalletBalance;
+import com.interwallets.query.api.QueryResponses.ProviderBalances;
+import com.interwallets.query.application.BalanceTotals;
+import com.interwallets.query.application.CallContext;
+import com.interwallets.query.application.MovementOrder;
+import com.interwallets.query.application.QueryReader;
 import java.time.Clock;
-import java.time.LocalDate;
-import java.time.LocalTime;
-import java.time.OffsetDateTime;
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
-import java.time.format.DateTimeFormatter;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
-import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 /**
- * ⚠️ MOCK — INTEGRACIÓN 1. Datos de ejemplo EN MEMORIA, NO PERSISTENTES.
- * Este servicio no guarda estado: cada consulta arma la respuesta desde constantes fijas.
- * No usa base de datos ni proveedores reales (integration-service / simuladores). Reemplazar por la
- * implementación real que agregue los saldos y movimientos de los proveedores vinculados.
- * SOLO CAMINO FELIZ: no simula respuestas parciales, caídas de proveedor ni fallas forzadas.
+ * ⚠️ MOCK — INTEGRACIÓN 3 (contrato v2). Datos de ejemplo EN MEMORIA, NO PERSISTENTES.
+ * Activo solo con {@code app.query.mock-enabled=true} ({@code QUERY_MOCK_ENABLED}); la implementación real compone
+ * consent-service + integration-service. Se mantiene para demos y para trabajar el front sin simuladores.
  *
- * <p>Los valores replican los fixtures que el front usaba con MSW
- * ({@code exampleBalances}, {@code exampleMovements}, {@code walletBalances}) para que la UI se vea igual.
- * Las fechas son relativas al día actual: lo que en el front era 2026-12-01 ahora es "hoy".</p>
+ * <p>Los valores copian las semillas de sim-a y sim-b (cuentas, monedas, tipo de saldo e importes), con ids de
+ * cuenta sintéticos y fechas relativas a "ahora". Todos los usuarios ven los mismos datos. sim-c queda fuera hasta
+ * la extensión de OE7 ([OE7-EXTENSION]).</p>
  *
- * <p>[ESCENARIO-DESACTIVADO] Escenarios del mock del front que este mock NO implementa:</p>
- * <ul>
- *   <li>Saldos {@code ?query=initial}: la primera consulta venía sin Ceibo ({@code null}) y
- *       {@code ?query=refresh} la completaba. Acá siempre vienen las tres billeteras.</li>
- *   <li>Movimientos {@code ?scenario=partial|error|empty} y {@code ?retry=1}: Junco sin respuesta,
- *       todas caídas o historial vacío. Acá {@code unavailableWallets} siempre es vacío.</li>
- * </ul>
- *
- * <p>Limitación aceptada: estos saldos NO reflejan las transferencias nuevas, que viven en el mock
- * en memoria de transfer-service.</p>
+ * <p>SOLO CAMINO FELIZ: todos los proveedores responden. [ESCENARIO-DESACTIVADO] Los escenarios del mock de
+ * Integración 1 ({@code ?query=initial|refresh}, {@code ?scenario=partial|error|empty}, {@code ?retry=1}) no se
+ * implementan; con la implementación real se reproducen con {@code /sim-admin} de cada simulador.</p>
  */
 @Component
-public class MockQueryFixtures {
+@ConditionalOnProperty(name = "app.query.mock-enabled", havingValue = "true")
+public class MockQueryFixtures implements QueryReader {
 
     private static final Logger log = LoggerFactory.getLogger(MockQueryFixtures.class);
-    private static final ZoneId ZONE = ZoneId.of("America/Argentina/Buenos_Aires");
-    private static final DateTimeFormatter HOUR = DateTimeFormatter.ofPattern("HH:mm");
-    private static final DateTimeFormatter ID_DAY = DateTimeFormatter.ofPattern("yyMMdd");
 
-    /** Saldo por cuenta, en centavos (front: {@code walletBalances}). */
-    private static final Map<String, Long> ACCOUNT_BALANCES = new LinkedHashMap<>();
-
-    /** Billetera (nombre visible) y sus cuentas, en el orden del catálogo del front. */
-    private static final Map<String, List<String>> WALLET_ACCOUNTS = new LinkedHashMap<>();
+    private static final String SIM_A = "sim-a";
+    private static final String SIM_B = "sim-b";
+    private static final Map<String, String> PROVIDER_NAMES = new LinkedHashMap<>();
 
     static {
-        ACCOUNT_BALANCES.put("sauce-main", 5_840_000L);
-        ACCOUNT_BALANCES.put("junco-main", 2_440_000L);
-        ACCOUNT_BALANCES.put("junco-savings", 1_000_000L);
-        ACCOUNT_BALANCES.put("ceibo-main", 3_260_000L);
-        WALLET_ACCOUNTS.put("Sauce", List.of("sauce-main"));
-        WALLET_ACCOUNTS.put("Junco", List.of("junco-main", "junco-savings"));
-        WALLET_ACCOUNTS.put("Ceibo", List.of("ceibo-main"));
+        PROVIDER_NAMES.put(SIM_A, "Simulador A");
+        PROVIDER_NAMES.put(SIM_B, "Simulador B");
     }
 
-    /** Movimientos del historial principal (front: {@code exampleMovements}). */
+    private static final List<AccountRef> ACCOUNTS = List.of(
+            new AccountRef("00000000-0000-4000-8000-00000000a001", SIM_A, "Simulador A", "****0001", "ARS"),
+            new AccountRef("00000000-0000-4000-8000-00000000a002", SIM_A, "Simulador A", "****0002", "USD"),
+            new AccountRef("00000000-0000-4000-8000-00000000b001", SIM_B, "Simulador B", "****0001", "USD"),
+            new AccountRef("00000000-0000-4000-8000-00000000b002", SIM_B, "Simulador B", "****0002", "EUR"));
+
+    /** accountId → (balance type, cents). sim-a informa saldo disponible y sim-b saldo contable. */
+    private static final Map<String, Object[]> BALANCES = Map.of(
+            ACCOUNTS.get(0).accountId(), new Object[] {"AVAILABLE", 125_075L},
+            ACCOUNTS.get(1).accountId(), new Object[] {"AVAILABLE", 48_000L},
+            ACCOUNTS.get(2).accountId(), new Object[] {"LEDGER", 987_654L},
+            ACCOUNTS.get(3).accountId(), new Object[] {"LEDGER", 125_000L});
+
     private static final List<Seed> MOVEMENTS = List.of(
-            new Seed(0, "18:42", 44, "Transferencia recibida (Hard Back)", "received", "sauce-main", null, "completed", 2_850_000),
-            new Seed(0, "16:20", 43, "Pago de internet (Hard Back)", "service", "junco-main", null, "completed", -1_485_000),
-            new Seed(0, "12:08", 42, "Envío a Junco (Hard Back)", "transfer", "sauce-main", "junco-main", "pending", -1_250_000),
-            new Seed(-1, "20:14", 41, "Envío a Sauce (Hard Back)", "transfer", "ceibo-main", "sauce-main", "rejected", -800_000),
-            new Seed(-1, "10:35", 40, "Ingreso a billetera (Hard Back)", "credit", "ceibo-main", null, "completed", 3_420_000));
+            new Seed("sim-a:A-MOV-0001", 0, "Depósito", "credit", 50_000L),
+            new Seed("sim-a:A-MOV-0002", 0, "Compra", "debit", -12_050L),
+            new Seed("sim-a:A-MOV-0003", 0, "Transferencia recibida", "credit", 30_000L),
+            new Seed("sim-a:A-MOV-0004", 1, "Suscripción", "debit", -8_000L),
+            new Seed("sim-a:A-MOV-0005", 1, "Reembolso", "credit", 20_000L),
+            new Seed("sim-b:B-TXN-0001", 2, "payroll", "credit", 250_000L),
+            new Seed("sim-b:B-TXN-0002", 2, "groceries", "debit", -52_000L),
+            new Seed("sim-b:B-TXN-0003", 3, "refund", "credit", 100_000L));
 
-    /** Movimientos de cuentas fuera de la vista por defecto (front: {@code scopedMovements}). */
-    private static final List<Seed> SCOPED_MOVEMENTS = List.of(
-            new Seed(-1, "10:35", 39, "Ingreso a Ahorros (Hard Back)", "credit", "junco-savings", null, "completed", 1_000_000));
-
-    private final Clock clock = Clock.system(ZONE);
+    private final Clock clock = Clock.systemUTC();
 
     @EventListener(ApplicationReadyEvent.class)
     void warnMockActive() {
-        log.warn("MOCK activo: query-service responde datos en memoria no persistentes (Integración 1)");
+        log.warn("MOCK activo: query-service responde datos en memoria no persistentes (app.query.mock-enabled=true)");
     }
 
-    public BalanceSnapshot balances() {
-        String time = now().format(HOUR);
-        Map<String, WalletBalance> wallets = new LinkedHashMap<>();
-        WALLET_ACCOUNTS.forEach((wallet, accounts) -> wallets.put(
-                wallet,
-                new WalletBalance(accounts.stream().mapToLong(ACCOUNT_BALANCES::get).sum(), time)));
-        return new BalanceSnapshot(time, wallets);
+    @Override
+    public List<AccountRef> accounts(CallContext context) {
+        return ACCOUNTS;
     }
 
-    public MovementHistory movements() {
-        return new MovementHistory(
-                now().toOffsetDateTime().withSecond(0).withNano(0).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME),
-                MOVEMENTS.stream().map(this::toMovement).toList(),
-                SCOPED_MOVEMENTS.stream().map(this::toMovement).toList(),
-                List.of());
+    @Override
+    public BalanceSnapshot balances(CallContext context) {
+        Instant now = now();
+        String updatedAt = now.minus(Duration.ofMinutes(5)).toString();
+        List<ProviderBalances> providers = PROVIDER_NAMES.entrySet().stream()
+                .map(provider -> new ProviderBalances(
+                        provider.getKey(),
+                        provider.getValue(),
+                        QueryResponses.PROVIDER_OK,
+                        ACCOUNTS.stream()
+                                .filter(account -> account.providerId().equals(provider.getKey()))
+                                .map(account -> {
+                                    Object[] balance = BALANCES.get(account.accountId());
+                                    return new AccountBalance(account.accountId(), account.maskedRef(),
+                                            account.currency(), (String) balance[0], (Long) balance[1], updatedAt,
+                                            false);
+                                })
+                                .toList()))
+                .toList();
+        return new BalanceSnapshot(now.toString(), providers, BalanceTotals.of(providers));
     }
 
-    public Optional<AccountBalance> accountBalance(String accountId) {
-        Long cents = ACCOUNT_BALANCES.get(accountId);
-        return cents == null
-                ? Optional.empty()
-                : Optional.of(new AccountBalance(accountId, cents, now().format(HOUR)));
+    @Override
+    public MovementHistory movements(CallContext context) {
+        Instant now = now();
+        List<Movement> movements = MOVEMENTS.stream()
+                .map(seed -> {
+                    AccountRef account = accountOf(seed);
+                    return new Movement(seed.id(), account.accountId(), seed.title(), seed.kind(), "completed",
+                            now.minus(Duration.ofHours(3L + seed.daysAgo() * 24L + MOVEMENTS.indexOf(seed)))
+                                    .toString(),
+                            seed.cents(), account.currency());
+                })
+                .sorted(MovementOrder.NEWEST_FIRST)
+                .toList();
+        return new MovementHistory(now.toString(), ACCOUNTS, movements, List.of());
     }
 
-    public Optional<List<Movement>> accountMovements(String accountId) {
-        if (!ACCOUNT_BALANCES.containsKey(accountId)) {
-            return Optional.empty();
-        }
-        return Optional.of(Stream.concat(MOVEMENTS.stream(), SCOPED_MOVEMENTS.stream())
-                .filter(seed -> seed.account().equals(accountId))
-                .map(this::toMovement)
-                .toList());
+    /** A-MOV-0001..0003 → A-0001 (ARS); A-MOV-0004..0005 → A-0002 (USD); B-TXN-0001..0002 → B10001; 0003 → B10002. */
+    private static AccountRef accountOf(Seed seed) {
+        int index = switch (seed.id()) {
+            case "sim-a:A-MOV-0001", "sim-a:A-MOV-0002", "sim-a:A-MOV-0003" -> 0;
+            case "sim-a:A-MOV-0004", "sim-a:A-MOV-0005" -> 1;
+            case "sim-b:B-TXN-0001", "sim-b:B-TXN-0002" -> 2;
+            default -> 3;
+        };
+        return ACCOUNTS.get(index);
     }
 
-    private Movement toMovement(Seed seed) {
-        LocalDate day = now().toLocalDate().plusDays(seed.dayOffset());
-        OffsetDateTime occurredAt = ZonedDateTime.of(day, LocalTime.parse(seed.time()), ZONE).toOffsetDateTime();
-        return new Movement(
-                "IW-%s-%04d".formatted(day.format(ID_DAY), seed.sequence()),
-                seed.title(),
-                seed.kind(),
-                seed.account(),
-                seed.destination(),
-                occurredAt.format(DateTimeFormatter.ISO_OFFSET_DATE_TIME),
-                seed.status(),
-                seed.cents());
+    private Instant now() {
+        return clock.instant().truncatedTo(ChronoUnit.SECONDS);
     }
 
-    private ZonedDateTime now() {
-        return ZonedDateTime.now(clock).withZoneSameInstant(ZONE);
-    }
-
-    /** Movimiento semilla: {@code dayOffset} relativo a hoy (0 = hoy, -1 = ayer). */
-    private record Seed(
-            int dayOffset,
-            String time,
-            int sequence,
-            String title,
-            String kind,
-            String account,
-            String destination,
-            String status,
-            long cents) {
+    private record Seed(String id, int daysAgo, String title, String kind, long cents) {
     }
 }

@@ -4,8 +4,11 @@ import com.interwallets.consent.api.provider.dto.LinkRequest;
 import com.interwallets.consent.api.provider.dto.ProviderView;
 import com.interwallets.consent.api.provider.dto.ProvidersResponse;
 import com.interwallets.consent.application.ProviderLinkService;
+import com.interwallets.consent.application.model.LinkResult;
 import com.interwallets.consent.domain.consent.ConsentScope;
 import java.util.List;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -24,10 +27,9 @@ import org.springframework.web.bind.annotation.RestController;
  * role {@code wallet-user}, and a TRANSFER consent also needs scope {@code transfers:write} (RF-49), checked by
  * {@link ConsentAuthorization}.</p>
  */
-// TODO API (P5): change the contract before the web migrates from the mock (B-14, B-15), not after:
-//  - revoke on DELETE /{providerId}/link, the same resource that link creates (today DELETE /{providerId});
-//  - renew on POST /{providerId}/link/renew;
-//  - link answers 201 when it creates the link and 200 when it already existed (today always 200).
+// API P5 (Integración 3, before the web migrated from the mock): revoke on DELETE /{providerId}/link, renew on
+// POST /{providerId}/link/renew, and link answers 201 when it creates the link and 200 when it already existed.
+// Former paths, removed: DELETE /{providerId} and POST /{providerId}/renew (no consumer used them).
 @RestController
 @RequestMapping("/api/consent/providers")
 public class ConsentProviderController {
@@ -46,25 +48,30 @@ public class ConsentProviderController {
         return new ProvidersResponse(providers, List.of());
     }
 
-    /** Links the provider (RF-04). Body optional: {@code {"scope": "READ" | "TRANSFER"}}, default READ. */
+    /**
+     * Links the provider (RF-04). Body optional: {@code {"scope": "READ" | "TRANSFER"}}, default READ.
+     * 201 when the link is created, 200 when it already existed (repeated call, renewal or scope upgrade).
+     */
     @PostMapping("/{providerId}/link")
     @PreAuthorize("hasRole('wallet-user') and @consentAuthz.canGrant(authentication, #body)")
-    public ProviderView link(
+    public ResponseEntity<ProviderView> link(
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable String providerId,
             @RequestBody(required = false) LinkRequest body) {
-        return ProviderView.of(service.link(jwt.getSubject(), providerId, scope(body)));
+        LinkResult result = service.link(jwt.getSubject(), providerId, scope(body));
+        return ResponseEntity.status(result.created() ? HttpStatus.CREATED : HttpStatus.OK)
+                .body(ProviderView.of(result.state()));
     }
 
     /** Revokes the link and its consent (RF-06). Idempotent. */
-    @DeleteMapping("/{providerId}")
+    @DeleteMapping("/{providerId}/link")
     @PreAuthorize("hasRole('wallet-user')")
     public ProviderView revoke(@AuthenticationPrincipal Jwt jwt, @PathVariable String providerId) {
         return ProviderView.of(service.revoke(jwt.getSubject(), providerId));
     }
 
     /** Renews the consent with the same scope, without unlinking (RF-48). */
-    @PostMapping("/{providerId}/renew")
+    @PostMapping("/{providerId}/link/renew")
     @PreAuthorize("hasRole('wallet-user')")
     public ProviderView renew(@AuthenticationPrincipal Jwt jwt, @PathVariable String providerId) {
         return ProviderView.of(service.renew(jwt.getSubject(), providerId));

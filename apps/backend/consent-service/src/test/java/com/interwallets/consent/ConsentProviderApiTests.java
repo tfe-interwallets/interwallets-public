@@ -130,8 +130,9 @@ class ConsentProviderApiTests {
 
         assertEquals(200, response.statusCode());
         JsonNode body = JSON.readTree(response.body());
-        assertEquals(3, body.get("providers").size());
-        for (String code : List.of("sim-a", "sim-b", "sim-c")) {
+        // [OE7-EXTENSION] two providers in the reference version; sim-c comes with the OE7 extension.
+        assertEquals(2, body.get("providers").size());
+        for (String code : List.of("sim-a", "sim-b")) {
             assertEquals("not_linked", provider(body, code).get("status").asString());
         }
         assertEquals(0, body.get("unavailable").size());
@@ -142,7 +143,7 @@ class ConsentProviderApiTests {
         String sub = newSub();
 
         HttpResponse<String> first = send("POST", PROVIDERS + "/sim-a/link", TestJwt.user(sub), null);
-        assertEquals(200, first.statusCode());
+        assertEquals(201, first.statusCode(), "creating the link answers 201");
         JsonNode linked = JSON.readTree(first.body());
         assertEquals("linked", linked.get("status").asString());
         assertEquals("READ", linked.get("scope").asString());
@@ -152,7 +153,8 @@ class ConsentProviderApiTests {
         assertEquals("****0001", linked.get("accounts").get(0).get("maskedRef").asString());
         assertFalse(first.body().contains("A-0001"), "the public API never exposes the account number");
 
-        assertEquals(200, send("POST", PROVIDERS + "/sim-a/link", TestJwt.user(sub), null).statusCode());
+        assertEquals(200, send("POST", PROVIDERS + "/sim-a/link", TestJwt.user(sub), null).statusCode(),
+                "linking again answers 200: the link already existed");
 
         List<ProviderLink> rows = links.findByUserSubOrderByLinkedAtDesc(sub);
         assertEquals(1, rows.size(), "linking twice does not duplicate the link");
@@ -171,7 +173,7 @@ class ConsentProviderApiTests {
         send("POST", PROVIDERS + "/sim-b/link", token, null);
         assertTrue(send("GET", INTERNAL_ACCOUNTS, token, null).body().contains("B10001"));
 
-        HttpResponse<String> revoked = send("DELETE", PROVIDERS + "/sim-b", token, null);
+        HttpResponse<String> revoked = send("DELETE", PROVIDERS + "/sim-b/link", token, null);
         assertEquals(200, revoked.statusCode());
         JsonNode revokedBody = JSON.readTree(revoked.body());
         assertEquals("revoked", revokedBody.get("status").asString());
@@ -180,15 +182,15 @@ class ConsentProviderApiTests {
                 "RF-06: after revoking, query and transfer no longer get the provider's accounts");
         assertEquals("[]", send("GET", INTERNAL_ACCOUNTS + "?scope=TRANSFER", token, null).body());
 
-        HttpResponse<String> again = send("DELETE", PROVIDERS + "/sim-b", token, null);
+        HttpResponse<String> again = send("DELETE", PROVIDERS + "/sim-b/link", token, null);
         assertEquals(200, again.statusCode());
         assertEquals("revoked", JSON.readTree(again.body()).get("status").asString());
 
-        assertEquals(409, send("POST", PROVIDERS + "/sim-b/renew", token, null).statusCode(),
+        assertEquals(409, send("POST", PROVIDERS + "/sim-b/link/renew", token, null).statusCode(),
                 "a revoked link is not renewed: it is linked again");
 
         HttpResponse<String> relinked = send("POST", PROVIDERS + "/sim-b/link", token, null);
-        assertEquals(200, relinked.statusCode());
+        assertEquals(201, relinked.statusCode(), "a revoked link is history: linking again creates a new one");
         assertEquals("linked", JSON.readTree(relinked.body()).get("status").asString());
 
         List<ProviderLink> rows = links.findByUserSubOrderByLinkedAtDesc(sub);
@@ -202,10 +204,10 @@ class ConsentProviderApiTests {
         String token = TestJwt.user(newSub());
 
         assertEquals(404, send("POST", PROVIDERS + "/sim-x/link", token, null).statusCode());
-        assertEquals(404, send("DELETE", PROVIDERS + "/sim-x", token, null).statusCode());
-        assertEquals(404, send("DELETE", PROVIDERS + "/sim-c", token, null).statusCode());
+        assertEquals(404, send("DELETE", PROVIDERS + "/sim-x/link", token, null).statusCode());
+        assertEquals(404, send("DELETE", PROVIDERS + "/sim-b/link", token, null).statusCode());
 
-        HttpResponse<String> renew = send("POST", PROVIDERS + "/sim-c/renew", token, null);
+        HttpResponse<String> renew = send("POST", PROVIDERS + "/sim-b/link/renew", token, null);
         assertEquals(404, renew.statusCode());
         assertEquals("link_not_found", JSON.readTree(renew.body()).get("title").asString());
     }
@@ -218,8 +220,8 @@ class ConsentProviderApiTests {
 
         JsonNode brunoList = JSON.readTree(send("GET", PROVIDERS, bruno, null).body());
         assertEquals("not_linked", provider(brunoList, "sim-a").get("status").asString());
-        assertEquals(404, send("DELETE", PROVIDERS + "/sim-a", bruno, null).statusCode());
-        assertEquals(404, send("POST", PROVIDERS + "/sim-a/renew", bruno, null).statusCode());
+        assertEquals(404, send("DELETE", PROVIDERS + "/sim-a/link", bruno, null).statusCode());
+        assertEquals(404, send("POST", PROVIDERS + "/sim-a/link/renew", bruno, null).statusCode());
         assertEquals("[]", send("GET", INTERNAL_ACCOUNTS, bruno, null).body());
 
         JsonNode anaList = JSON.readTree(send("GET", PROVIDERS, ana, null).body());
@@ -233,7 +235,7 @@ class ConsentProviderApiTests {
 
         assertEquals(403, send("POST", PROVIDERS + "/sim-a/link", readOnly, "{\"scope\":\"TRANSFER\"}").statusCode());
         assertEquals(400, send("POST", PROVIDERS + "/sim-a/link", readOnly, "{\"scope\":\"ADMIN\"}").statusCode());
-        assertEquals(200, send("POST", PROVIDERS + "/sim-a/link", readOnly, "{\"scope\":\"READ\"}").statusCode());
+        assertEquals(201, send("POST", PROVIDERS + "/sim-a/link", readOnly, "{\"scope\":\"READ\"}").statusCode());
 
         assertEquals("[]", send("GET", INTERNAL_ACCOUNTS + "?scope=TRANSFER", TestJwt.user(sub), null).body());
 
@@ -244,6 +246,11 @@ class ConsentProviderApiTests {
 
         assertTrue(send("GET", INTERNAL_ACCOUNTS + "?scope=TRANSFER", TestJwt.user(sub), null).body().contains("A-0001"));
         assertTrue(send("GET", INTERNAL_ACCOUNTS + "?scope=READ", TestJwt.user(sub), null).body().contains("A-0001"));
+
+        JsonNode internal = JSON.readTree(send("GET", INTERNAL_ACCOUNTS, TestJwt.user(sub), null).body());
+        assertEquals("Simulador A", internal.get(0).get("providerName").asString());
+        assertEquals("sim-a", internal.get(0).get("providerCode").asString());
+        UUID.fromString(internal.get(0).get("id").asString());
 
         // Linking again with the default READ does not downgrade a TRANSFER consent.
         HttpResponse<String> relinked = send("POST", PROVIDERS + "/sim-a/link", TestJwt.user(sub), null);
@@ -256,7 +263,7 @@ class ConsentProviderApiTests {
 
         assertEquals(200, send("GET", PROVIDERS, viewer, null).statusCode());
         assertEquals(403, send("POST", PROVIDERS + "/sim-a/link", viewer, null).statusCode());
-        assertEquals(403, send("DELETE", PROVIDERS + "/sim-a", viewer, null).statusCode());
+        assertEquals(403, send("DELETE", PROVIDERS + "/sim-a/link", viewer, null).statusCode());
     }
 
     @Test
@@ -274,7 +281,7 @@ class ConsentProviderApiTests {
         assertEquals("expired", provider(list, "sim-b").get("status").asString());
         assertEquals(ProviderLinkStatus.EXPIRED, links.findByUserSubOrderByLinkedAtDesc(sub).getFirst().getStatus());
 
-        HttpResponse<String> renewed = send("POST", PROVIDERS + "/sim-b/renew", token, null);
+        HttpResponse<String> renewed = send("POST", PROVIDERS + "/sim-b/link/renew", token, null);
         assertEquals(200, renewed.statusCode());
         JsonNode renewedBody = JSON.readTree(renewed.body());
         assertEquals("linked", renewedBody.get("status").asString());
@@ -290,7 +297,7 @@ class ConsentProviderApiTests {
         CountDownLatch start = new CountDownLatch(1);
         Callable<Integer> linkCall = () -> {
             start.await();
-            return send("POST", PROVIDERS + "/sim-c/link", token, null).statusCode();
+            return send("POST", PROVIDERS + "/sim-a/link", token, null).statusCode();
         };
 
         List<Future<Integer>> results = new ArrayList<>();
@@ -299,9 +306,12 @@ class ConsentProviderApiTests {
                 results.add(executor.submit(linkCall));
             }
             start.countDown();
+            List<Integer> statuses = new ArrayList<>();
             for (Future<Integer> result : results) {
-                assertEquals(200, result.get());
+                statuses.add(result.get());
             }
+            assertEquals(1, statuses.stream().filter(status -> status == 201).count(), "only one call creates it");
+            assertTrue(statuses.stream().allMatch(status -> status == 200 || status == 201));
         }
 
         List<ProviderLink> rows = links.findByUserSubOrderByLinkedAtDesc(sub);

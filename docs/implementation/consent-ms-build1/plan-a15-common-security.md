@@ -5,7 +5,7 @@
 
 ## AI READING INSTRUCTION
 
-Leé los bloques `[SPEC]` como el diseño a implementar. Leé `[BUG]` como el problema que resuelve. Leé `[NOTE]` si necesitás contexto. Origen: [consent-service-architecture-proposal](consent-ms-build1/consent-service-architecture-proposal.md), A-15 / P6 punto 18.
+Leé los bloques `[SPEC]` como el diseño a implementar. Leé `[BUG]` como el problema que resuelve. Leé `[NOTE]` si necesitás contexto. Origen: [consent-service-architecture-proposal](consent-service-architecture-proposal.md), A-15 / P6 punto 18.
 
 ---
 

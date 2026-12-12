@@ -11,12 +11,14 @@
  * sobre el JWT de Keycloak. Referencia de lo que exige cada ruta:
  *   - lecturas (GET)                → scope `accounts:read`
  *   - POST transfers / check        → scope `transfers:write`
- *   - POST wallets/:provider/:op    → rol `wallet-user` (Keycloak no tiene scope de consents todavía)
+ *   - POST/DELETE providers/:id/link, POST providers/:id/link/renew → rol `wallet-user`
+ *     (vincular con alcance TRANSFER exige además `transfers:write`)
  *
- * ⚠️ MOCK — Integración 1: del otro lado, los servicios responden datos en memoria, no persistentes.
+ * Integración 3: Billeteras usa la API persistente de consent-service (`/api/consent/providers`) y Saldos /
+ * Movimientos el contrato v2 de query-service. Transferencias sigue contra el mock en memoria de transfer-service.
  */
 
-type Method = "GET" | "POST";
+type Method = "GET" | "POST" | "DELETE";
 type Params = Record<string, string>;
 
 export type BffRoute = {
@@ -28,8 +30,12 @@ export type BffRoute = {
   gatewayPath: (params: Params) => string;
 };
 
-const walletOperations = new Set(["link", "revoke", "reactivate"]);
+// [MOCK-DEMO-INACTIVO] Integración 1 — operaciones del mock de billeteras de consent-service (/api/consents/wallets).
+// const walletOperations = new Set(["link", "revoke", "reactivate"]);
 const segment = encodeURIComponent;
+/** Provider codes of consent-service (`sim-a`, `sim-b`…). */
+const providerId = /^[a-z0-9-]{1,32}$/;
+const validProvider = ({ id }: Params) => providerId.test(id ?? "");
 
 export const bffRoutes: BffRoute[] = [
   {
@@ -76,16 +82,40 @@ export const bffRoutes: BffRoute[] = [
   },
   {
     method: "GET",
-    pattern: ["wallets"],
-    gatewayPath: () => "/api/consents/wallets",
+    pattern: ["providers"],
+    gatewayPath: () => "/api/consent/providers",
   },
   {
     method: "POST",
-    pattern: ["wallets", ":provider", ":operation"],
-    validate: ({ operation }) => walletOperations.has(operation),
-    gatewayPath: ({ provider, operation }) =>
-      `/api/consents/wallets/${segment(provider)}/${operation}`,
+    pattern: ["providers", ":id", "link"],
+    validate: validProvider,
+    gatewayPath: ({ id }) => `/api/consent/providers/${segment(id)}/link`,
   },
+  {
+    method: "DELETE",
+    pattern: ["providers", ":id", "link"],
+    validate: validProvider,
+    gatewayPath: ({ id }) => `/api/consent/providers/${segment(id)}/link`,
+  },
+  {
+    method: "POST",
+    pattern: ["providers", ":id", "link", "renew"],
+    validate: validProvider,
+    gatewayPath: ({ id }) => `/api/consent/providers/${segment(id)}/link/renew`,
+  },
+  // [MOCK-DEMO-INACTIVO] Integración 1 — mock de billeteras de consent-service (CONSENT_MOCK_ENABLED).
+  // {
+  //   method: "GET",
+  //   pattern: ["wallets"],
+  //   gatewayPath: () => "/api/consents/wallets",
+  // },
+  // {
+  //   method: "POST",
+  //   pattern: ["wallets", ":provider", ":operation"],
+  //   validate: ({ operation }) => walletOperations.has(operation),
+  //   gatewayPath: ({ provider, operation }) =>
+  //     `/api/consents/wallets/${segment(provider)}/${operation}`,
+  // },
 ];
 
 function match(pattern: string[], path: string[]): Params | undefined {

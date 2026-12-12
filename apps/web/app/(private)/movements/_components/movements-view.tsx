@@ -13,17 +13,18 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type {
   Movement,
-  MovementHistory,
   // [ESCENARIO-DESACTIVADO] Integración 1 — solo lo usaba la prop `scenario`.
   // MovementScenario,
 } from "@/lib/movements/demo-movements";
 import { getMovements } from "@/lib/movements/get-movements";
 import {
   emptyMovementFilters,
+  getMovementScope,
   matchMovements,
   movementCoverage,
   type MovementFilters,
 } from "@/lib/movements/movement-filters";
+import type { MovementView } from "@/lib/movements/query-movements";
 import { cn } from "@/lib/utils";
 import { PageHeading } from "../../_components/page-heading";
 import { MovementDetail } from "./movement-detail";
@@ -55,24 +56,37 @@ function historySummary(
       ? " disponible"
       : " disponibles"
     : "";
-  return `${count}${available} · ${total === 1 ? "Importe" : "Importes"} en ARS`;
+  // Integración 3: cada importe muestra su moneda (RF-11). Antes el resumen terminaba en « · Importes en ARS».
+  return `${count}${available}`;
 }
 
+/** Account and provider of the query string (`?provider=&account=`), resolved once the catalog is known. */
+export type MovementScope = { provider?: string; account?: string };
+
 export function MovementsView({
-  initialFilters,
+  scope = {},
   // [ESCENARIO-DESACTIVADO] Integración 1 — prop `scenario: MovementScenario` (complete|partial|error|empty).
   // scenario,
   example,
 }: {
-  initialFilters: MovementFilters;
+  // Integración 3: antes `initialFilters`, calculados en el servidor con el catálogo fijo. Ahora el catálogo llega
+  // con la respuesta de query-service, así que el alcance se resuelve al recibirla.
+  scope?: MovementScope;
   // scenario: MovementScenario;
-  example?: MovementHistory;
+  example?: MovementView;
 }) {
-  const [history, setHistory] = useState(example);
+  const [view, setView] = useState(example);
+  const history = view?.history;
+  const catalog = view?.catalog ?? [];
   const [failed, setFailed] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [filters, setFilters] = useState(initialFilters);
+  const [filters, setFilters] = useState<MovementFilters>(() =>
+    example
+      ? getMovementScope(example.catalog, scope.provider, scope.account)
+      : emptyMovementFilters,
+  );
+  const scopeApplied = useRef(Boolean(example));
   const [query, setQuery] = useState("");
   const [searchExpanded, setSearchExpanded] = useState(false);
   const [page, setPage] = useState(1);
@@ -94,7 +108,13 @@ export function MovementsView({
     getMovements(controller.signal).then(
       (snapshot) => {
         if (controller.signal.aborted) return;
-        setHistory(snapshot);
+        setView(snapshot);
+        if (!scopeApplied.current) {
+          scopeApplied.current = true;
+          setFilters(
+            getMovementScope(snapshot.catalog, scope.provider, scope.account),
+          );
+        }
         setFailed(false);
         setRetrying(false);
       },
@@ -105,7 +125,7 @@ export function MovementsView({
       },
     );
     return () => controller.abort();
-  }, [attempt, example]);
+  }, [attempt, example, scope.provider, scope.account]);
 
   const loading = !history && !failed;
   const searching = Boolean(query.trim());
@@ -113,7 +133,7 @@ export function MovementsView({
     filters.date || filters.accounts.length || filters.statuses.length,
   );
   const narrowed = searching || hasFilters;
-  const coverage = history && movementCoverage(history, filters);
+  const coverage = history && movementCoverage(history, filters, catalog);
   const interrupted = coverage ? coverage.available.length === 0 : failed;
   const partial = Boolean(!interrupted && coverage?.missing.length);
   const matches = history ? matchMovements(history, filters, query) : [];
@@ -219,12 +239,20 @@ export function MovementsView({
                 onQuery={updateQuery}
                 onExpand={setSearchExpanded}
               />
-              <MovementsFilters value={filters} onChange={changeFilters} />
+              <MovementsFilters
+                value={filters}
+                catalog={catalog}
+                onChange={changeFilters}
+              />
             </div>
           )}
         </div>
         {hasFilters && (
-          <MovementsFilterChips value={filters} onChange={changeFilters} />
+          <MovementsFilterChips
+            value={filters}
+            catalog={catalog}
+            onChange={changeFilters}
+          />
         )}
         {loading && <MovementsSkeleton />}
         {(interrupted || partial) && (
@@ -291,7 +319,11 @@ export function MovementsView({
           </div>
         )}
         {visible.length > 0 && (
-          <MovementsList movements={visible} onDetail={showDetail} />
+          <MovementsList
+            movements={visible}
+            catalog={catalog}
+            onDetail={showDetail}
+          />
         )}
         {matches.length > movementPageSizes[0] && (
           <MovementsPagination
@@ -309,6 +341,7 @@ export function MovementsView({
       {selection && (
         <MovementDetail
           movement={selection}
+          catalog={catalog}
           showAccount={filters.accounts.length === 1 && !filters.wallets.length}
           open={detailOpen}
           onOpenChange={setDetailOpen}

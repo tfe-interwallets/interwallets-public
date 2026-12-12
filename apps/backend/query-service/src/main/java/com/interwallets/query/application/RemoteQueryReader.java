@@ -1,0 +1,210 @@
+package com.interwallets.query.application;
+
+import com.interwallets.common.model.Balance;
+import com.interwallets.common.model.MovementDirection;
+import com.interwallets.query.api.QueryResponses;
+import com.interwallets.query.api.QueryResponses.AccountBalance;
+import com.interwallets.query.api.QueryResponses.AccountRef;
+import com.interwallets.query.api.QueryResponses.BalanceSnapshot;
+import com.interwallets.query.api.QueryResponses.Movement;
+import com.interwallets.query.api.QueryResponses.MovementHistory;
+import com.interwallets.query.api.QueryResponses.ProviderBalances;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Currency;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.function.Function;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Real read model (Integración 3): the accounts come from consent-service and each one is read from
+ * integration-service, all in parallel on virtual threads within {@code app.query.budget}.
+ *
+ * <ul>
+ *   <li>A read that fails or does not arrive in time leaves its amount unknown ({@code null}, never 0) and marks the
+ *       provider unavailable (RF-18). The query still answers with what arrived.</li>
+ *   <li>Totals follow {@link BalanceTotals} (same currency and balance type, RF-10).</li>
+ *   <li>The web sees the id of the linked account in consent-service, never the provider account (RNF-41).</li>
+ * </ul>
+ */
+public class RemoteQueryReader implements QueryReader {
+
+    private static final Logger log = LoggerFactory.getLogger(RemoteQueryReader.class);
+
+    private final ConsentAccounts consent;
+    private final ProviderReads providers;
+    private final QueryProperties properties;
+    private final Clock clock;
+
+    public RemoteQueryReader(
+            ConsentAccounts consent, ProviderReads providers, QueryProperties properties, Clock clock) {
+        this.consent = consent;
+        this.providers = providers;
+        this.properties = properties;
+        this.clock = clock;
+    }
+
+    @Override
+    public List<AccountRef> accounts(CallContext context) {
+        return consent.activeAccounts(context).stream().map(RemoteQueryReader::ref).toList();
+    }
+
+    @Override
+    public BalanceSnapshot balances(CallContext context) {
+        List<LinkedAccount> accounts = consent.activeAccounts(context);
+        List<Optional<List<Balance>>> reads = fanOut(accounts,
+                account -> providers.balances(context, account.providerCode(), account.externalAccountId()));
+        Instant now = now();
+        Instant staleBefore = now.minus(properties.staleAfter());
+
+        Map<String, ProviderBalances> byProvider = new LinkedHashMap<>();
+        for (int index = 0; index < accounts.size(); index++) {
+            LinkedAccount account = accounts.get(index);
+            Optional<List<Balance>> read = reads.get(index);
+            AccountBalance balance = read
+                    .flatMap(list -> list.stream().findFirst())
+                    .map(found -> known(account, found, staleBefore))
+                    .orElseGet(() -> unknown(account));
+            ProviderBalances current = byProvider.computeIfAbsent(account.providerCode(), code -> new ProviderBalances(
+                    code, account.providerName(), QueryResponses.PROVIDER_OK, new ArrayList<>()));
+            current.accounts().add(balance);
+            if (read.isEmpty() && QueryResponses.PROVIDER_OK.equals(current.status())) {
+                byProvider.put(account.providerCode(), new ProviderBalances(
+                        current.providerId(), current.name(), QueryResponses.PROVIDER_UNAVAILABLE, current.accounts()));
+            }
+        }
+        List<ProviderBalances> result = byProvider.values().stream()
+                .map(provider -> new ProviderBalances(
+                        provider.providerId(), provider.name(), provider.status(), List.copyOf(provider.accounts())))
+                .toList();
+        return new BalanceSnapshot(now.toString(), result, BalanceTotals.of(result));
+    }
+
+    @Override
+    public MovementHistory movements(CallContext context) {
+        List<LinkedAccount> accounts = consent.activeAccounts(context);
+        List<Optional<List<com.interwallets.common.model.Movement>>> reads = fanOut(accounts,
+                account -> providers.movements(context, account.providerCode(), account.externalAccountId()));
+
+        List<Movement> movements = new ArrayList<>();
+        Set<String> unavailable = new LinkedHashSet<>();
+        for (int index = 0; index < accounts.size(); index++) {
+            LinkedAccount account = accounts.get(index);
+            Optional<List<com.interwallets.common.model.Movement>> read = reads.get(index);
+            if (read.isEmpty()) {
+                unavailable.add(account.providerCode());
+                continue;
+            }
+            for (com.interwallets.common.model.Movement movement : read.get()) {
+                movements.add(movement(account, movement));
+            }
+        }
+        // [?] D-02 (provisional): newest first, then by account and id (MovementOrder).
+        movements.sort(MovementOrder.NEWEST_FIRST);
+        return new MovementHistory(
+                now().toString(),
+                accounts.stream().map(RemoteQueryReader::ref).toList(),
+                List.copyOf(movements),
+                List.copyOf(unavailable));
+    }
+
+    /**
+     * One read per account in parallel. The result keeps the order of {@code accounts}; an empty slot is a read that
+     * failed or did not finish within the budget (it is cancelled).
+     */
+    private <T> List<Optional<T>> fanOut(List<LinkedAccount> accounts, Function<LinkedAccount, T> read) {
+        ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+        try {
+            List<Future<T>> futures = accounts.stream()
+                    .map(account -> executor.submit(() -> read.apply(account)))
+                    .toList();
+            long deadline = System.nanoTime() + properties.budget().toNanos();
+            List<Optional<T>> results = new ArrayList<>(futures.size());
+            for (int index = 0; index < futures.size(); index++) {
+                results.add(await(futures.get(index), deadline, accounts.get(index)));
+            }
+            return results;
+        } finally {
+            // Never wait for the stragglers: the answer goes out with what arrived.
+            executor.shutdownNow();
+        }
+    }
+
+    private static <T> Optional<T> await(Future<T> future, long deadline, LinkedAccount account) {
+        try {
+            long remaining = Math.max(0, deadline - System.nanoTime());
+            return Optional.ofNullable(future.get(remaining, TimeUnit.NANOSECONDS));
+        } catch (TimeoutException ex) {
+            future.cancel(true);
+            log.warn("Read of {} account {} did not finish within the budget", account.providerCode(), account.id());
+        } catch (ExecutionException ex) {
+            log.warn("Read of {} account {} failed: {}", account.providerCode(), account.id(),
+                    ex.getCause() == null ? ex.toString() : ex.getCause().toString());
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+        }
+        return Optional.empty();
+    }
+
+    private static AccountRef ref(LinkedAccount account) {
+        return new AccountRef(
+                account.id(), account.providerCode(), account.providerName(), account.maskedRef(), account.currency());
+    }
+
+    private static AccountBalance known(LinkedAccount account, Balance balance, Instant staleBefore) {
+        Instant updatedAt = balance.updatedAt();
+        return new AccountBalance(
+                account.id(),
+                account.maskedRef(),
+                balance.currency(),
+                balance.type() == null ? null : balance.type().name(),
+                cents(balance.amount(), balance.currency()),
+                updatedAt == null ? null : updatedAt.toString(),
+                updatedAt != null && updatedAt.isBefore(staleBefore));
+    }
+
+    private static AccountBalance unknown(LinkedAccount account) {
+        return new AccountBalance(account.id(), account.maskedRef(), account.currency(), null, null, null, false);
+    }
+
+    private static Movement movement(LinkedAccount account, com.interwallets.common.model.Movement movement) {
+        boolean debit = movement.direction() == MovementDirection.DEBIT;
+        long cents = cents(movement.amount(), movement.currency());
+        String description = movement.description();
+        return new Movement(
+                account.providerCode() + ":" + movement.externalMovementId(),
+                account.id(),
+                description == null || description.isBlank() ? (debit ? "Débito" : "Crédito") : description,
+                debit ? "debit" : "credit",
+                "completed",
+                movement.occurredAt().toString(),
+                debit ? -cents : cents,
+                movement.currency());
+    }
+
+    /** Amount in the minor unit of its currency (2 decimals for ARS, USD and EUR). */
+    static long cents(BigDecimal amount, String currency) {
+        int digits = Math.max(Currency.getInstance(currency).getDefaultFractionDigits(), 0);
+        return amount.movePointRight(digits).setScale(0, RoundingMode.HALF_EVEN).longValueExact();
+    }
+
+    private Instant now() {
+        return clock.instant().truncatedTo(ChronoUnit.SECONDS);
+    }
+}

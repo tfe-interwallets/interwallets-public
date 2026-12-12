@@ -80,6 +80,8 @@ services:
     environment:
       <<: *backend-env
       CONSENT_DB_URL: jdbc:postgresql://postgres:5432/interwallets_consent
+      # Integración 3: Billeteras usa /api/consent/providers; el mock de /api/consents/wallets queda apagado.
+      CONSENT_MOCK_ENABLED: ${CONSENT_MOCK_ENABLED:-false}
     depends_on:
       eureka-server:
         condition: service_healthy
@@ -156,6 +158,10 @@ services:
       dockerfile: apps/backend/Dockerfile
       args:
         SERVICE: query-service
+    environment:
+      <<: *backend-env
+      # Integración 3: lecturas reales (consent-service + integration-service). true = datos en memoria.
+      QUERY_MOCK_ENABLED: ${QUERY_MOCK_ENABLED:-false}
     ports:
       - "127.0.0.1:${QUERY_PORT:-8085}:8085"
     healthcheck:

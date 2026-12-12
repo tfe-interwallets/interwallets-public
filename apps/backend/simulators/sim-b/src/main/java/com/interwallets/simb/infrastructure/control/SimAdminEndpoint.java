@@ -3,6 +3,7 @@ package com.interwallets.simb.infrastructure.control;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import javax.sql.DataSource;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.actuate.endpoint.annotation.Endpoint;
@@ -37,13 +38,15 @@ public class SimAdminEndpoint {
         return body;
     }
 
+    // Spring Boot 4: an actuator parameter is mandatory unless it is @Nullable. Without it,
+    // POST /sim-admin?resetData=true answered 400/415 when any other parameter was missing.
     @WriteOperation
     public Map<String, Object> configure(
-            Long latencyMs,
-            Double failureRate,
-            Boolean down,
-            Boolean staleData,
-            Boolean resetData) {
+            @Nullable Long latencyMs,
+            @Nullable Double failureRate,
+            @Nullable Boolean down,
+            @Nullable Boolean staleData,
+            @Nullable Boolean resetData) {
         if (latencyMs != null) {
             state.setLatencyMs(latencyMs);
         }

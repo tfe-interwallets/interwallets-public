@@ -31,7 +31,9 @@ public class ProviderCatalog implements ProviderDirectory {
     static {
         add("sim-a", "Simulador A", new CatalogAccount("A-0001", "ARS"), new CatalogAccount("A-0002", "USD"));
         add("sim-b", "Simulador B", new CatalogAccount("B10001", "USD"), new CatalogAccount("B10002", "EUR"));
-        add("sim-c", "Simulador C", new CatalogAccount("10001", "EUR"), new CatalogAccount("10002", "ARS"));
+        // [OE7-EXTENSION] sim-c stays out of the reference version (two providers, B-22). Uncomment it in the
+        // extension step of OE7 and record the change.
+        // add("sim-c", "Simulador C", new CatalogAccount("10001", "EUR"), new CatalogAccount("10002", "ARS"));
     }
 
     private static void add(String code, String name, CatalogAccount... accounts) {

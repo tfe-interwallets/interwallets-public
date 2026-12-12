@@ -405,21 +405,21 @@ Cada uno tiene base propia, datos sintéticos con semilla y un contrato distinto
 | Saldo | disponible | contable (LEDGER) | disponible (centavos) |
 | Rutas | `/accounts` | `/v1/wallets` | `/api/cuentas` |
 
-Control en el puerto de gestión, bajo `/sim-admin`:
+Control en el puerto de gestión, bajo `/sim-admin`. Es un endpoint de Actuator: los `POST` llevan `Content-Type: application/json` (sin él, 415) y cada parámetro es opcional; también pueden ir en un cuerpo JSON (`-d '{"resetData":true}'`).
 
 ```bash
 # estado actual
 curl http://localhost:9101/sim-admin
 
 # latencia de 500 ms y 30 % de fallos
-curl -X POST "http://localhost:9101/sim-admin?latencyMs=500&failureRate=0.3"
+curl -X POST "http://localhost:9101/sim-admin?latencyMs=500&failureRate=0.3" -H "Content-Type: application/json"
 
 # caída total / datos desactualizados
-curl -X POST "http://localhost:9101/sim-admin?down=true"
-curl -X POST "http://localhost:9101/sim-admin?staleData=true"
+curl -X POST "http://localhost:9101/sim-admin?down=true" -H "Content-Type: application/json"
+curl -X POST "http://localhost:9101/sim-admin?staleData=true" -H "Content-Type: application/json"
 
 # reiniciar estado y datos sintéticos
-curl -X POST "http://localhost:9101/sim-admin?resetData=true"
+curl -X POST "http://localhost:9101/sim-admin?resetData=true" -H "Content-Type: application/json"
 ```
 
 Salud del simulador (management port): `http://localhost:9101/health`.

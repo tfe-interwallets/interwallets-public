@@ -1,5 +1,4 @@
 import { ViewTransition } from "react";
-import { getMovementScope } from "@/lib/movements/movement-filters";
 import "./movements-layout.css";
 import { MovementsView } from "./_components/movements-view";
 
@@ -28,7 +27,9 @@ export default async function MovementsPage({
       <MovementsView
         // [ESCENARIO-DESACTIVADO] antes: key={JSON.stringify([provider, account, scenario])}
         key={JSON.stringify([provider, account])}
-        initialFilters={getMovementScope(provider, account)}
+        // Integración 3: el alcance se resuelve en el cliente con las cuentas que devuelve query-service.
+        // Antes: initialFilters={getMovementScope(provider, account)} con el catálogo fijo.
+        scope={{ provider, account }}
         // [ESCENARIO-DESACTIVADO] scenario={scenario}
       />
     </ViewTransition>

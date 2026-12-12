@@ -1,26 +1,27 @@
 import { addDays, format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
+import { findAccount, type AccountCatalog } from "../providers/account-catalog";
 import {
   // [MOCK-DEMO-INACTIVO] Integración 1 — "hoy" era la fecha fija 2026-12-01; ahora es la fecha real.
   // demoMovementsDay,
-  movementAccount,
   movementStatuses,
-  movementWallets,
   type Movement,
-  type MovementAccountId,
   type MovementHistory,
   type MovementStatus,
-  type MovementWalletId,
 } from "./demo-movements";
 
 type DateRange = { from: string; to: string };
 export type MovementDateFilter =
   { kind: "week" | "month" } | ({ kind: "custom" } & DateRange);
 
+/**
+ * Integración 3: `accounts` and `wallets` are plain ids of the catalog in use (query-service accounts in
+ * Movimientos, the legacy demo catalog in Transferencias). `wallets` only records "the whole wallet was selected".
+ */
 export type MovementFilters = {
   date: MovementDateFilter | null;
-  accounts: MovementAccountId[];
-  wallets: MovementWalletId[];
+  accounts: string[];
+  wallets: string[];
   statuses: MovementStatus[];
 };
 
@@ -31,11 +32,13 @@ export const emptyMovementFilters: MovementFilters = {
   statuses: [],
 };
 
+/** Initial filters from `?provider=&account=` (account id or its last four characters). */
 export function getMovementScope(
+  catalog: AccountCatalog,
   provider: string | undefined,
   account: string | undefined,
 ): MovementFilters {
-  const wallets = movementWallets.filter(
+  const wallets = catalog.filter(
     (wallet) => !provider || wallet.id === provider,
   );
   if (account) {
@@ -57,12 +60,28 @@ export function getMovementScope(
     : emptyMovementFilters;
 }
 
+const argentinaDayFormat = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/Argentina/Buenos_Aires",
+});
+
 /**
- * Today's date (`yyyy-MM-dd`, local time). Integración 1: replaces the fixed `demoMovementsDay`;
- * the backend mock seeds its data relative to the current day, so the 7/30-day filters keep showing data.
+ * Calendar day (`yyyy-MM-dd`) of an instant in Buenos Aires. Integración 3: query-service sends instants in UTC
+ * (`…Z`), so the day can no longer be read from the string: 2026-12-02T01:00:00Z is still 1 Dec in Argentina.
  */
-export function today() {
-  return format(new Date(), "yyyy-MM-dd");
+export function argentinaDay(instant: string | Date) {
+  return argentinaDayFormat.format(
+    typeof instant === "string" ? new Date(instant) : instant,
+  );
+}
+
+/**
+ * Today's date (`yyyy-MM-dd`) in Buenos Aires. Integración 1: replaces the fixed `demoMovementsDay`;
+ * the backend mock seeds its data relative to the current day, so the 7/30-day filters keep showing data.
+ * Integración 3: Buenos Aires instead of the browser's time zone, the same day as `argentinaDay`.
+ */
+export function today(now = new Date()) {
+  // [MOCK-DEMO-INACTIVO] Integración 1 — antes: format(new Date(), "yyyy-MM-dd") (zona horaria del navegador).
+  return argentinaDay(now);
 }
 
 export function getMovementDateRange(date: MovementDateFilter): DateRange {
@@ -110,7 +129,9 @@ export function matchMovements(
         !filters.statuses.includes(movement.status)
       )
         return false;
-      const day = movement.occurredAt.slice(0, 10);
+      // [MOCK-DEMO-INACTIVO] Integración 1 — antes: movement.occurredAt.slice(0, 10). Servía con los datos
+      // demo (offset -03:00) pero toma el día UTC con los instantes `…Z` de query-service.
+      const day = argentinaDay(movement.occurredAt);
       if (dates && (day < dates.from || day > dates.to)) return false;
       return (
         normalizeSearch(movement.title).includes(term) ||
@@ -131,8 +152,9 @@ function compareMovements(first: Movement, second: Movement) {
 export function movementCoverage(
   history: MovementHistory,
   filters: MovementFilters,
+  catalog: AccountCatalog,
 ) {
-  const selected = movementWallets.filter(
+  const selected = catalog.filter(
     (wallet) =>
       !filters.accounts.length ||
       wallet.accounts.some(({ id }) => filters.accounts.includes(id)),
@@ -167,7 +189,10 @@ export function formatMovementRange(
   return `${start} – ${end}`;
 }
 
-export function getMovementFilterChips(filters: MovementFilters) {
+export function getMovementFilterChips(
+  filters: MovementFilters,
+  catalog: AccountCatalog,
+) {
   const chips: {
     kind: "date" | "wallet" | "status";
     label: string;
@@ -182,7 +207,7 @@ export function getMovementFilterChips(filters: MovementFilters) {
           : "Últimos 30 días";
     chips.push({ kind: "date", label, remove: { ...filters, date: null } });
   }
-  for (const wallet of movementWallets) {
+  for (const wallet of catalog) {
     const accounts = wallet.accounts.filter(({ id }) =>
       filters.accounts.includes(id),
     );
@@ -197,7 +222,7 @@ export function getMovementFilterChips(filters: MovementFilters) {
           ...filters,
           wallets: filters.wallets.filter((id) => id !== wallet.id),
           accounts: filters.accounts.filter(
-            (id) => movementAccount(id)?.wallet.id !== wallet.id,
+            (id) => findAccount(catalog, id)?.wallet.id !== wallet.id,
           ),
         },
       });

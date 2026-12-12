@@ -3,8 +3,23 @@
 import { animate } from "motion";
 import { useEffect, useRef } from "react";
 import { formatBalance } from "@/lib/balances/demo-balances";
+import { formatMoney } from "@/lib/money";
 
-export function AnimatedBalance({ cents }: { cents: number }) {
+function formatAmount(cents: number, currency: string | undefined) {
+  return currency ? formatMoney(cents, currency) : formatBalance(cents);
+}
+
+/**
+ * Integración 3: `currency` formats the amount with its ISO code (US$, EUR…). Without it, the legacy ARS format is
+ * kept (Transferencias still shows demo data in pesos).
+ */
+export function AnimatedBalance({
+  cents,
+  currency,
+}: {
+  cents: number;
+  currency?: string;
+}) {
   const text = useRef<HTMLSpanElement>(null);
   const current = useRef(0);
 
@@ -16,7 +31,7 @@ export function AnimatedBalance({ cents }: { cents: number }) {
 
     const display = (value: number) => {
       current.current = Math.round(value);
-      node.textContent = formatBalance(current.current);
+      node.textContent = formatAmount(current.current, currency);
     };
 
     if (preference.matches || current.current === cents) {
@@ -42,19 +57,19 @@ export function AnimatedBalance({ cents }: { cents: number }) {
       preference.removeEventListener("change", handlePreferenceChange);
       animation.stop();
     };
-  }, [cents]);
+  }, [cents, currency]);
 
   return (
     <span className="inline-grid whitespace-nowrap">
       <span className="col-start-1 row-start-1 opacity-0 select-none motion-reduce:opacity-100 motion-reduce:select-text">
-        {formatBalance(cents)}
+        {formatAmount(cents, currency)}
       </span>
       <span
         ref={text}
         aria-hidden="true"
         className="col-start-1 row-start-1 motion-reduce:hidden"
       >
-        {formatBalance(0)}
+        {formatAmount(0, currency)}
       </span>
     </span>
   );

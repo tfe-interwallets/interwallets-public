@@ -18,6 +18,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { formatBalance } from "@/lib/balances/demo-balances";
 import {
   movementAccount,
+  movementWallets,
   type MovementAccountId,
 } from "@/lib/movements/demo-movements";
 import {
@@ -401,6 +402,7 @@ export function TransfersView({
       {active && (
         <MovementDetail
           movement={active}
+          catalog={movementWallets}
           showAccount
           open={detailOpen}
           onOpenChange={setDetailOpen}

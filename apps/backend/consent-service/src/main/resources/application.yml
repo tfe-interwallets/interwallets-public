@@ -80,8 +80,8 @@ app:
     # Vigencia de cada consentimiento (ISO-8601). 90 días es un valor provisional (RF-05).
     ttl: ${CONSENT_TTL:P90D}
     # [MOCK-DESACTIVADO cuando es false] Mock en memoria de /api/consents/wallets (Integración 1).
-    # Queda en true hasta que el front use /api/consent/providers; después pasa a false.
-    mock-enabled: ${CONSENT_MOCK_ENABLED:true}
+    # Integración 3: el front ya usa /api/consent/providers, así que el valor por defecto pasa a false.
+    mock-enabled: ${CONSENT_MOCK_ENABLED:false}
 
 info:
   app:

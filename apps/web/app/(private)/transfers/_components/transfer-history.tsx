@@ -2,6 +2,8 @@ import { ArrowUpRight, FunnelX, SearchX } from "lucide-react";
 import Image from "next/image";
 import { useRef, useState, type RefObject } from "react";
 import { Button } from "@/components/ui/button";
+// [MOCK-DEMO-INACTIVO] Transferencias sigue con el catálogo demo Sauce/Junco/Ceibo hasta que transfer-service sea real.
+import { movementWallets } from "@/lib/movements/demo-movements";
 import { emptyMovementFilters } from "@/lib/movements/movement-filters";
 import {
   matchTransfers,
@@ -141,17 +143,23 @@ export function TransferHistory({
           />
           <MovementsFilters
             showWallets={false}
+            catalog={movementWallets}
             value={filters}
             onChange={changeFilters}
           />
         </div>
       </div>
       {hasFilters && (
-        <MovementsFilterChips value={filters} onChange={changeFilters} />
+        <MovementsFilterChips
+          value={filters}
+          catalog={movementWallets}
+          onChange={changeFilters}
+        />
       )}
       {matches.length ? (
         <MovementsList
           ownTransfers
+          catalog={movementWallets}
           movements={matches.slice(offset, offset + pageSize)}
           onDetail={onDetail}
         />

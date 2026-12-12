@@ -1,8 +1,9 @@
 /**
  * Browser-side client for the Next BFF (`app/api/bff/[...path]/route.ts`).
  *
- * Integración 1: every data call of the private screens goes UI → `/api/bff/*` → api-gateway → service.
- * The services answer in-memory, non-persistent mock data (happy path only).
+ * Every data call of the private screens goes UI → `/api/bff/*` → api-gateway → service.
+ * Integración 3: Billeteras (consent-service) and Saldos/Movimientos (query-service) are real; Transferencias
+ * still answers the in-memory mock of transfer-service.
  */
 export class BffError extends Error {
   constructor(
@@ -15,7 +16,7 @@ export class BffError extends Error {
 }
 
 type BffRequest = {
-  method?: "GET" | "POST";
+  method?: "GET" | "POST" | "DELETE";
   body?: unknown;
   headers?: Record<string, string>;
   signal?: AbortSignal;

@@ -7,6 +7,7 @@ import {
   Clock3,
   X,
 } from "lucide-react";
+import { formatMoney } from "@/lib/money";
 import {
   movementStatuses,
   type Movement,
@@ -14,11 +15,9 @@ import {
 import { cn } from "@/lib/utils";
 
 const argentina = "America/Argentina/Buenos_Aires";
-const amount = new Intl.NumberFormat("es-AR", {
-  style: "currency",
-  currency: "ARS",
-  minimumFractionDigits: 2,
-});
+// Integración 3: each amount is formatted with its own currency (RF-11); see formatMoney in lib/money.ts.
+// [MOCK-DEMO-INACTIVO] Integración 1 — antes todo se formateaba en ARS:
+// const amount = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", minimumFractionDigits: 2 });
 
 export const movementTime = new Intl.DateTimeFormat("es-AR", {
   timeZone: argentina,
@@ -57,6 +56,7 @@ export const movementFullDate = new Intl.DateTimeFormat("es-AR", {
 export const movementKindLabel = {
   received: "Ingreso",
   credit: "Acreditación",
+  debit: "Débito",
   service: "Pago de servicio",
   transfer: "Entre billeteras",
 } satisfies Record<Movement["kind"], string>;
@@ -97,7 +97,7 @@ export function MovementAmount({
       )}
     >
       {sign}
-      {amount.format(Math.abs(movement.cents) / 100)}
+      {formatMoney(Math.abs(movement.cents), movement.currency)}
     </span>
   );
 }

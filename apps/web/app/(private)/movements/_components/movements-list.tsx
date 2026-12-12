@@ -9,7 +9,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { movementAccount, type Movement } from "@/lib/movements/demo-movements";
+import type { Movement } from "@/lib/movements/demo-movements";
+import { argentinaDay } from "@/lib/movements/movement-filters";
+import {
+  findAccount,
+  type AccountCatalog,
+} from "@/lib/providers/account-catalog";
 import {
   MovementAmount,
   MovementIcon,
@@ -22,10 +27,13 @@ import {
 
 export function MovementsList<T extends Movement>({
   movements,
+  catalog,
   onDetail,
   ownTransfers = false,
 }: {
   movements: T[];
+  /** Providers and accounts used to name the wallet of each movement. */
+  catalog: AccountCatalog;
   onDetail: (movement: T, trigger: HTMLButtonElement) => void;
   ownTransfers?: boolean;
 }) {
@@ -68,7 +76,8 @@ export function MovementsList<T extends Movement>({
                 data-amount
                 className="text-right text-xs lg:pr-px"
               >
-                Importe (ARS)
+                {/* Integración 3: cada importe lleva su moneda; antes «Importe (ARS)». */}
+                Importe
               </TableHead>
               <TableHead scope="col" className="rounded-r-lg">
                 <span className="sr-only">Acciones</span>
@@ -81,7 +90,8 @@ export function MovementsList<T extends Movement>({
             </tr>
             {movements.map((movement) => {
               const date = new Date(movement.occurredAt);
-              const wallet = movementAccount(movement.account)?.wallet.name;
+              const wallet = findAccount(catalog, movement.account)?.wallet
+                .name;
               return (
                 <TableRow
                   key={movement.id}
@@ -154,13 +164,13 @@ export function MovementsList<T extends Movement>({
       <ol role="list" className="@min-[38rem]:hidden">
         {movements.map((movement, index) => {
           const date = new Date(movement.occurredAt);
-          const wallet = movementAccount(movement.account)?.wallet.name;
+          const wallet = findAccount(catalog, movement.account)?.wallet.name;
           const day = movementDay.format(date);
           const previous = movements[index - 1];
+          // Integración 3: day in Buenos Aires, not the first 10 characters (query-service sends UTC `…Z`).
+          const dateTime = argentinaDay(movement.occurredAt);
           const startsDay =
-            !previous ||
-            previous.occurredAt.slice(0, 10) !==
-              movement.occurredAt.slice(0, 10);
+            !previous || argentinaDay(previous.occurredAt) !== dateTime;
           return (
             <li
               key={movement.id}
@@ -168,7 +178,7 @@ export function MovementsList<T extends Movement>({
             >
               {startsDay && (
                 <time
-                  dateTime={movement.occurredAt.slice(0, 10)}
+                  dateTime={dateTime}
                   className="flex min-h-[27px] items-center rounded-[6px] bg-muted px-1 text-xs/4 font-medium text-muted-foreground"
                 >
                   {day}
