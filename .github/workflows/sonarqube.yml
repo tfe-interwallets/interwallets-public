@@ -1,0 +1,66 @@
+name: SonarQube
+
+# Analyzes the backend (Java) and web (TypeScript) code with SonarQube and
+# fails the job when the Quality Gate is not passed.
+#
+# Required setup (repository settings):
+#   Secrets:   SONAR_TOKEN      token generated in SonarQube/SonarCloud
+#              SONAR_HOST_URL   e.g. https://sonarcloud.io or http://your-sonarqube:9000
+#   Variables: SONAR_PROJECT_KEY   project key created in SonarQube
+#              SONAR_ORGANIZATION  organization key (SonarCloud only; leave empty for SonarQube)
+#
+# Runs on pull requests to main, on demand (workflow_dispatch), and as a reusable
+# workflow: deploy.yml calls it on every push to main and blocks the image build
+# when the Quality Gate fails. There is no push trigger here, so a push to main
+# is not analyzed twice.
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  sonarqube:
+    name: Analyze with SonarQube
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v5
+        with:
+          # Full history lets SonarQube compute "new code" correctly.
+          fetch-depth: 0
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          # Matches the Java toolchain declared in build.gradle.kts.
+          java-version: 25
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Compile backend (for Java analysis)
+        run: ./gradlew --no-daemon classes
+
+      - name: Run SonarQube scan
+        uses: SonarSource/sonarqube-scan-action@v5
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+        with:
+          args: >
+            -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
+            -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
+
+      - name: Check Quality Gate
+        uses: SonarSource/sonarqube-quality-gate-action@v1
+        timeout-minutes: 10
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
