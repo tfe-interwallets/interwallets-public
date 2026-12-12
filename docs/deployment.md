@@ -1,5 +1,5 @@
 # Despliegue público
-**Version 1.3.0** · InterWallets · 2026-12-10
+**Version 1.4.0** · InterWallets · 2026-12-11
 
 ---
 
@@ -183,11 +183,12 @@ Si el repositorio es público, en Settings → Actions → General exigí aproba
 | Workflow | Disparador | Qué hace |
 | --- | --- | --- |
 | `Gitleaks` (`.github/workflows/secrets-scan.yml`, en `main`) | Según su propia configuración | Busca secretos en el repositorio. |
-| `Deploy` (`.github/workflows/deploy.yml`) | Push a `main` o ejecución manual | Construye las once imágenes que declara `deploy/compose.yml` con un solo `docker buildx bake` y las publica en `ghcr.io/<owner>/interwallets-<app>` con las etiquetas `sha-<commit>` y `main`. Después despliega según `DEPLOY_METHOD`. Con `runner`, el job `deploy` corre en el runner self-hosted: copia `deploy/` a `DEPLOY_DIR`, inicia sesión en GHCR con el token del job y ejecuta `deploy.sh` (pull, `up --wait` y smoke test). Con `ssh`, el job `deploy-ssh` sube `deploy/` al servidor por SSH, ejecuta ahí `deploy.sh` y repite el smoke test desde fuera. |
+| `CI` (`.github/workflows/ci.yml`) | PR a `main`, ejecución manual o llamado desde `Deploy` | Corre los tests del backend con `./gradlew test` (Java 25, Testcontainers sobre el Docker del runner). Si fallan, sube los reportes de Gradle como artifact. |
+| `Deploy` (`.github/workflows/deploy.yml`) | Push a `main` o ejecución manual | Primero corre `CI` (job `tests`). Solo si los tests pasan construye las once imágenes que declara `deploy/compose.yml` con un solo `docker buildx bake` y las publica en `ghcr.io/<owner>/interwallets-<app>` con las etiquetas `sha-<commit>` y `main`. Después despliega según `DEPLOY_METHOD`. Con `runner`, el job `deploy` corre en el runner self-hosted: copia `deploy/` a `DEPLOY_DIR`, inicia sesión en GHCR con el token del job y ejecuta `deploy.sh` (pull, `up --wait` y smoke test). Con `ssh`, el job `deploy-ssh` sube `deploy/` al servidor por SSH, ejecuta ahí `deploy.sh` y repite el smoke test desde fuera. |
 | `Runner check` (`.github/workflows/runner-check.yml`) | Ejecución manual | Verifica que el runner self-hosted recibe trabajos y tiene `bash`, Docker, Compose, `curl` y `tar`, y si los puertos 80 y 443 están libres. |
 
 **[?]**
-Falta el análisis estático con Sonar. No hay un workflow de CI que corra lint y tests en cada PR. La rama `chore/deployment-setup` tiene un `ci.yml` de referencia que también valida la configuración de despliegue (ShellCheck, `compose config` y `caddy validate`).
+Falta el análisis estático con Sonar. `CI` corre los tests del backend pero todavía no el lint, el typecheck ni los tests del frontend. La rama `chore/deployment-setup` tiene un `ci.yml` de referencia que también valida la configuración de despliegue (ShellCheck, `compose config` y `caddy validate`).
 
 Para volver a una versión anterior, ejecutá en el servidor:
 
@@ -287,6 +288,7 @@ Pendiente de decidir con el equipo:
 ## 12. Historial de cambios
 
 **[NOTE]**
+- 1.4.0 · Workflow `CI` con los tests del backend en cada PR a `main`. `Deploy` lo usa como compuerta antes de construir las imágenes.
 - 1.3.0 · Deploy con runner self-hosted (`DEPLOY_METHOD=runner`, por defecto). El deploy por SSH se conserva como alternativa para una VPS (`DEPLOY_METHOD=ssh`). `deploy.sh` acepta `DEPLOY_COMPOSE_FILES`, `DEPLOY_PROJECT_NAME` y `SMOKE_USE_CADDY_CA`, y el smoke test puede confiar en la CA local de Caddy (`SMOKE_CA_FILE`, con `--ssl-no-revoke` para el curl de Windows). Workflow `Runner check`. Los jobs del runner usan Git Bash explícitamente: en Windows, `bash` resolvía al lanzador de WSL.
 - 1.2.0 · Primeras ejecuciones del workflow: scripts marcados como ejecutables y `buildx bake` ejecutado desde `deploy/` con `--allow=fs.read=..`.
 - 1.1.0 · Adaptado a `feat/deploy-initial-setup`: puertos nativos de cada servicio, `SERVICE=sim-a` en lugar de `simulators/sim-a`, `JAVA_TOOL_OPTIONS` en el compose y build único con `buildx bake`. El `ci.yml` de referencia no se incorporó. `compose.local.yml` permite el login en la prueba local con `*.localhost`.

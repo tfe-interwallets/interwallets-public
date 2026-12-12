@@ -1,6 +1,7 @@
 name: Deploy
 
-# On every push to main: builds the images declared in deploy/compose.yml,
+# On every push to main: runs the backend tests (ci.yml) and, only if they pass,
+# builds the images declared in deploy/compose.yml,
 # publishes them to GHCR and, once the target machine is configured (repository
 # variable DEPLOY_ENABLED=true), pulls them there and restarts the stack, either
 # through a self-hosted runner (DEPLOY_METHOD=runner, default) or over SSH
@@ -18,8 +19,17 @@ permissions:
   contents: read
 
 jobs:
+  # Gate: the Dockerfile only runs bootJar (no tests), so the test suite runs
+  # here first. If it fails, no image is published and nothing is deployed.
+  tests:
+    name: Backend tests
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
   images:
     name: Build and publish images
+    needs: tests
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
