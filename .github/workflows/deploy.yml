@@ -103,6 +103,80 @@ jobs:
               "$REGISTRY/interwallets-$name:$TAG"
           done
 
+  # Quick health check of the target machine before deploying: it must be
+  # reachable and its Docker daemon must answer.
+  #
+  # runner: this job runs on the self-hosted runner itself. If the runner is
+  # offline the job would stay queued for up to 24 h, so runner-watchdog below
+  # gives it a few minutes and then cancels the run.
+  preflight-runner:
+    name: Check deploy target (runner)
+    needs: images
+    if: vars.DEPLOY_ENABLED == 'true' && (vars.DEPLOY_METHOD || 'runner') == 'runner'
+    runs-on: ${{ fromJSON(vars.DEPLOY_RUNS_ON || '["self-hosted", "Windows", "X64"]') }}
+    timeout-minutes: 3
+    steps:
+      # "docker version" fails when the daemon does not answer (Docker Desktop closed).
+      - name: Docker daemon
+        run: docker version
+      - name: Docker Compose
+        run: docker compose version
+
+  # Runs on a GitHub-hosted runner, next to preflight-runner. It only needs the
+  # job token: no personal token to read the runner list.
+  runner-watchdog:
+    name: Wait for the self-hosted runner
+    needs: images
+    if: vars.DEPLOY_ENABLED == 'true' && (vars.DEPLOY_METHOD || 'runner') == 'runner'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: write # read this run's jobs and cancel it
+    steps:
+      - name: Cancel the run if the runner does not pick up the check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOB_NAME: Check deploy target (runner) # must match preflight-runner's name
+          WAIT_SECONDS: 180
+        run: |
+          deadline=$((SECONDS + WAIT_SECONDS))
+          while ((SECONDS < deadline)); do
+            status=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" \
+              --jq ".jobs[] | select(.name == \"$JOB_NAME\") | .status") || status=""
+            if [[ "$status" == in_progress || "$status" == completed ]]; then
+              echo "The runner picked up the check."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::No self-hosted runner picked up the check in ${WAIT_SECONDS}s (offline or busy). Cancelling the run."
+          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/cancel"
+          exit 1
+
+  # ssh: a GitHub-hosted runner connects to the server and asks Docker.
+  preflight-ssh:
+    name: Check deploy target (SSH)
+    needs: images
+    if: vars.DEPLOY_ENABLED == 'true' && vars.DEPLOY_METHOD == 'ssh'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: staging # DEPLOY_HOST, DEPLOY_USER and the SSH secrets live there
+    env:
+      TARGET: ${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}
+    steps:
+      - name: Configure SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" >~/.ssh/id_deploy
+          printf '%s\n' "$SSH_KNOWN_HOSTS" >~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_deploy ~/.ssh/known_hosts
+          printf 'Host *\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n' >~/.ssh/config
+      - name: Server reachable and Docker healthy
+        run: ssh -o BatchMode=yes -o ConnectTimeout=15 "$TARGET" 'docker version && docker compose version'
+
   # Two ways to reach the target machine; the repository variable DEPLOY_METHOD
   # picks one (default "runner"). Both run the same deploy/scripts/deploy.sh.
   #
@@ -111,7 +185,7 @@ jobs:
   # the images and restarts the stack on the same machine.
   deploy:
     name: Deploy to staging (self-hosted runner)
-    needs: images
+    needs: [images, preflight-runner]
     if: vars.DEPLOY_ENABLED == 'true' && (vars.DEPLOY_METHOD || 'runner') == 'runner'
     # Labels of the target runner. Override with the repository variable
     # DEPLOY_RUNS_ON, as a JSON list, if the runner changes.
@@ -173,7 +247,7 @@ jobs:
   # DEPLOY_KNOWN_HOSTS secrets (docs/deployment.md, sections 4 and 5).
   deploy-ssh:
     name: Deploy to staging (SSH)
-    needs: images
+    needs: [images, preflight-ssh]
     if: vars.DEPLOY_ENABLED == 'true' && vars.DEPLOY_METHOD == 'ssh'
     runs-on: ubuntu-24.04
     timeout-minutes: 20

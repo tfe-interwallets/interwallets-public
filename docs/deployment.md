@@ -1,5 +1,5 @@
 # Despliegue público
-**Version 1.6.0** · InterWallets · 2026-12-12
+**Version 1.7.0** · InterWallets · 2026-12-12
 
 ---
 
@@ -184,8 +184,19 @@ Si el repositorio es público, en Settings → Actions → General exigí aproba
 | --- | --- | --- |
 | `Gitleaks` (`.github/workflows/secrets-scan.yml`, en `main`) | Según su propia configuración | Busca secretos en el repositorio. |
 | `CI` (`.github/workflows/ci.yml`) | PR a `main`, ejecución manual o llamado desde `Deploy` | Corre los tests del backend con `./gradlew test` (Java 25, Testcontainers sobre el Docker del runner). Si fallan, sube los reportes de Gradle como artifact. |
-| `Deploy` (`.github/workflows/deploy.yml`) | Push a `main` o ejecución manual | Primero corre `CI` (job `tests`). Solo si los tests pasan construye las once imágenes que declara `deploy/compose.yml` con un solo `docker buildx bake` y las publica en `ghcr.io/<owner>/interwallets-<app>` con las etiquetas `sha-<commit>` y `main`. Después despliega según `DEPLOY_METHOD`. Con `runner`, el job `deploy` corre en el runner self-hosted: copia `deploy/` a `DEPLOY_DIR`, inicia sesión en GHCR con el token del job y ejecuta `deploy.sh` (pull, `up --wait` y smoke test). Con `ssh`, el job `deploy-ssh` sube `deploy/` al servidor por SSH, ejecuta ahí `deploy.sh` y repite el smoke test desde fuera. |
+| `Deploy` (`.github/workflows/deploy.yml`) | Push a `main` o ejecución manual | Primero corre `CI` (job `tests`). Solo si los tests pasan construye las once imágenes que declara `deploy/compose.yml` con un solo `docker buildx bake` y las publica en `ghcr.io/<owner>/interwallets-<app>` con las etiquetas `sha-<commit>` y `main`. Después, antes de desplegar, comprueba la máquina destino (ver abajo) y despliega según `DEPLOY_METHOD`. Con `runner`, el job `deploy` corre en el runner self-hosted: copia `deploy/` a `DEPLOY_DIR`, inicia sesión en GHCR con el token del job y ejecuta `deploy.sh` (pull, `up --wait` y smoke test). Con `ssh`, el job `deploy-ssh` sube `deploy/` al servidor por SSH, ejecuta ahí `deploy.sh` y repite el smoke test desde fuera. |
 | `Runner check` (`.github/workflows/runner-check.yml`) | Ejecución manual | Verifica que el runner self-hosted recibe trabajos y tiene `bash`, Docker, Compose, `curl` y `tar`, y si los puertos 80 y 443 están libres. |
+
+**[SPEC]**
+Antes de desplegar, `Deploy` comprueba que la máquina destino responda y que Docker y Compose funcionen. Si falla, no despliega (las imágenes ya quedan publicadas).
+
+| Método | Jobs | Si la máquina no responde |
+| --- | --- | --- |
+| `runner` | `preflight-runner` corre en el runner; `runner-watchdog` corre en GitHub y lo vigila | Si el runner no toma el chequeo en 180 s, el vigilante cancela la ejecución y deja el error en el resumen. La ejecución queda como *cancelled*. |
+| `ssh` | `preflight-ssh` se conecta por SSH | El job falla. |
+
+**[NOTE]**
+El vigilante evita que el job quede en cola hasta 24 h con el runner apagado. Solo usa el token del job (`actions: write`), sin token personal. Un runner ocupado con otro trabajo durante más de 180 s se trata igual que uno apagado.
 
 **[?]**
 Falta el análisis estático con Sonar. `CI` corre los tests del backend pero todavía no el lint, el typecheck ni los tests del frontend. La rama `chore/deployment-setup` tiene un `ci.yml` de referencia que también valida la configuración de despliegue (ShellCheck, `compose config` y `caddy validate`).
@@ -293,6 +304,7 @@ Pendiente de decidir con el equipo:
 ## 12. Historial de cambios
 
 **[NOTE]**
+- 1.7.0 · `Deploy` comprueba la máquina destino antes de desplegar (`preflight-runner` con `runner-watchdog`, o `preflight-ssh`).
 - 1.6.0 · `resetData` con `Content-Type: application/json`, que Actuator exige.
 - 1.5.0 · Operación: reiniciar los simuladores y forzar un dato antiguo en el servidor; nota sobre las semillas relativas.
 - 1.4.0 · Workflow `CI` con los tests del backend en cada PR a `main`. `Deploy` lo usa como compuerta antes de construir las imágenes.
