@@ -43,6 +43,15 @@ check "HSTS header present" 1 "$hsts"
 check "BFF rejects anonymous requests" 401 "$(status "$app_url/api/bff/accounts")"
 check "unknown BFF routes return 404" 404 "$(status "$app_url/api/bff/internal")"
 
+# Keycloak can answer 503 for a short while after its health check turns UP
+# (seen right after "compose up --wait"), so give it time before judging.
+# SMOKE_KEYCLOAK_WAIT: seconds to wait (default 120).
+keycloak_deadline=$((SECONDS + ${SMOKE_KEYCLOAK_WAIT:-120}))
+until [[ "$(status "$realm_url/protocol/openid-connect/certs")" == 200 ]] ||
+  ((SECONDS >= keycloak_deadline)); do
+  sleep 5
+done
+
 discovery="$(curl "${curl_opts[@]}" "$realm_url/.well-known/openid-configuration")"
 issuer_ok=no
 [[ "$discovery" == *"\"issuer\":\"$realm_url\""* ]] && issuer_ok=yes
