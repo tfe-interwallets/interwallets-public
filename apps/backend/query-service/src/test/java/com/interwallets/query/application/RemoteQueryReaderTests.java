@@ -20,8 +20,12 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.converter.HttpMessageConversionException;
+import org.springframework.web.server.ResponseStatusException;
 
 class RemoteQueryReaderTests {
 
@@ -65,7 +69,7 @@ class RemoteQueryReaderTests {
             @Override
             public List<Balance> balances(CallContext context, String providerCode, String externalAccountId) {
                 if (providerCode.equals("sim-b")) {
-                    throw new IllegalStateException("503");
+                    throw new ProviderReadException("integration-service returned 503 for sim-b");
                 }
                 return super.balances(context, providerCode, externalAccountId);
             }
@@ -140,7 +144,7 @@ class RemoteQueryReaderTests {
             @Override
             public List<Movement> movements(CallContext context, String providerCode, String externalAccountId) {
                 if (providerCode.equals("sim-a")) {
-                    throw new IllegalStateException("timeout");
+                    throw new ProviderReadException("integration-service unreachable for sim-a");
                 }
                 return super.movements(context, providerCode, externalAccountId);
             }
@@ -150,6 +154,79 @@ class RemoteQueryReaderTests {
 
         assertThat(history.unavailableProviders()).containsExactly("sim-a");
         assertThat(history.movements()).hasSize(1);
+    }
+
+    @Test
+    void consentDelayCountsAgainstTheGlobalBudget() {
+        ConsentAccounts slowConsent = context -> {
+            sleep(Duration.ofMillis(200));
+            return List.of(A_ARS, B_USD);
+        };
+        ProviderReads reads = new StubReads() {
+            @Override
+            public List<Balance> balances(CallContext context, String providerCode, String externalAccountId) {
+                if (providerCode.equals("sim-a")) {
+                    sleep(Duration.ofSeconds(2));
+                }
+                return super.balances(context, providerCode, externalAccountId);
+            }
+        };
+        RemoteQueryReader reader = new RemoteQueryReader(slowConsent, reads, properties(Duration.ofMillis(350)), clock());
+        long start = System.nanoTime();
+
+        BalanceSnapshot snapshot = reader.balances(CONTEXT);
+
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(1));
+        assertThat(snapshot.providers()).extracting(ProviderBalances::status).containsExactly("unavailable", "ok");
+    }
+
+    @Test
+    void exhaustedBudgetInConsentSkipsProviderReads() {
+        ConsentAccounts slowConsent = context -> {
+            sleep(Duration.ofMillis(120));
+            return List.of(A_ARS, B_USD);
+        };
+        AtomicInteger calls = new AtomicInteger();
+        ProviderReads reads = new StubReads() {
+            @Override
+            public List<Balance> balances(CallContext context, String providerCode, String externalAccountId) {
+                calls.incrementAndGet();
+                return super.balances(context, providerCode, externalAccountId);
+            }
+        };
+        RemoteQueryReader reader = new RemoteQueryReader(slowConsent, reads, properties(Duration.ofMillis(60)), clock());
+
+        BalanceSnapshot snapshot = reader.balances(CONTEXT);
+
+        assertThat(calls.get()).isZero();
+        assertThat(snapshot.providers()).extracting(ProviderBalances::status)
+                .containsExactly("unavailable", "unavailable");
+    }
+
+    @Test
+    void unexpectedAndAuthFailuresAreNotHiddenAsProviderUnavailable() {
+        ProviderReads deserializationBug = new StubReads() {
+            @Override
+            public List<Balance> balances(CallContext context, String providerCode, String externalAccountId) {
+                if (providerCode.equals("sim-a")) {
+                    throw new HttpMessageConversionException("bad json");
+                }
+                return super.balances(context, providerCode, externalAccountId);
+            }
+        };
+        ProviderReads authRejected = new StubReads() {
+            @Override
+            public List<Movement> movements(CallContext context, String providerCode, String externalAccountId) {
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "expired");
+            }
+        };
+
+        assertThatThrownBy(() -> reader(List.of(A_ARS, B_USD), deserializationBug).balances(CONTEXT))
+                .isInstanceOf(HttpMessageConversionException.class);
+        assertThatThrownBy(() -> reader(List.of(A_ARS), authRejected).movements(CONTEXT))
+                .isInstanceOf(ResponseStatusException.class)
+                .extracting(ex -> ((ResponseStatusException) ex).getStatusCode().value())
+                .isEqualTo(401);
     }
 
     @Test

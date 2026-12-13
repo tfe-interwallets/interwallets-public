@@ -1,6 +1,7 @@
 package com.interwallets.integration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.nimbusds.jose.jwk.JWKSet;
@@ -118,6 +119,8 @@ class IntegrationServiceApplicationTests {
         assertEquals(503, response.statusCode());
         assertTrue(response.body().contains("\"code\":\"provider_unavailable\""));
         assertTrue(response.body().contains("\"retryable\":true"));
+        // RNF-41: the error body never carries the provider's external account id.
+        assertFalse(response.body().contains("A-0001"));
     }
 
     @Test

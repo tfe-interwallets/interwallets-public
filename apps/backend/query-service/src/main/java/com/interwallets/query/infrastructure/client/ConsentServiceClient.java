@@ -6,8 +6,13 @@ import com.interwallets.query.application.DownstreamUnavailableException;
 import com.interwallets.query.application.LinkedAccount;
 import java.util.List;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
-import org.springframework.web.client.RestClientException;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * consent-service ({@code /internal/consent/accounts}) through the load-balanced {@code RestClient}: the accounts the
@@ -35,7 +40,18 @@ public class ConsentServiceClient implements ConsentAccounts {
                     .retrieve()
                     .body(ACCOUNTS);
             return accounts == null ? List.of() : accounts;
-        } catch (RestClientException ex) {
+        } catch (HttpClientErrorException ex) {
+            HttpStatusCode status = ex.getStatusCode();
+            if (status.value() == HttpStatus.UNAUTHORIZED.value() || status.value() == HttpStatus.FORBIDDEN.value()) {
+                throw new ResponseStatusException(status, "consent-service rejected authorization", ex);
+            }
+            if (status.value() == HttpStatus.REQUEST_TIMEOUT.value()
+                    || status.value() == HttpStatus.TOO_MANY_REQUESTS.value()) {
+                throw new DownstreamUnavailableException("consent-service did not list the accounts", ex);
+            }
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_GATEWAY, "consent-service returned unexpected status " + status.value(), ex);
+        } catch (HttpServerErrorException | ResourceAccessException ex) {
             throw new DownstreamUnavailableException("consent-service did not list the accounts", ex);
         }
     }

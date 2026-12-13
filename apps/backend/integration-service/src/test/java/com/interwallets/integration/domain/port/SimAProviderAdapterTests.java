@@ -114,10 +114,24 @@ class SimAProviderAdapterTests {
         server.expect(requestTo(BASE + "/accounts/A-9999/balance")).andRespond(withResourceNotFound());
         server.expect(requestTo(BASE + "/accounts/A-0001/balance")).andRespond(withServiceUnavailable());
 
-        assertThatThrownBy(() -> adapter.balances("A-9999")).isInstanceOf(UnknownProviderAccountException.class);
+        assertThatThrownBy(() -> adapter.balances("A-9999"))
+                .isInstanceOf(UnknownProviderAccountException.class)
+                .satisfies(ex -> assertThat(ex.getMessage()).doesNotContain("A-9999"));
         assertThatThrownBy(() -> adapter.balances("A-0001"))
                 .isInstanceOf(ProviderUnavailableException.class)
                 .extracting("code").isEqualTo("provider_error");
+    }
+
+    @Test
+    void rejectsMismatchedAccountWithoutLeakingAccountNumbers() {
+        server.expect(requestTo(BASE + "/accounts/A-0001/balance")).andRespond(json("""
+                {"accountId":"A-9999","currency":"ARS","available":"1.0000","updatedAt":"2026-02-01T10:15:00Z"}
+                """));
+
+        assertThatThrownBy(() -> adapter.balances("A-0001"))
+                .isInstanceOf(MalformedProviderResponse.class)
+                .hasMessageContaining("account mismatch")
+                .satisfies(ex -> assertThat(ex.getMessage()).doesNotContain("A-0001").doesNotContain("A-9999"));
     }
 
     private static String page(int start, int count) {

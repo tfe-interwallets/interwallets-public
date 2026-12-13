@@ -53,7 +53,7 @@ public class SimBProviderAdapter implements ProviderAdapter {
 
     @Override
     public List<Balance> balances(String externalAccountId) {
-        BalanceBody body = reads.call(externalAccountId, () -> rest.get()
+        BalanceBody body = reads.call(() -> rest.get()
                 .uri("/v1/wallets/{acct}/balance", externalAccountId)
                 .retrieve()
                 .body(BalanceBody.class));
@@ -78,7 +78,7 @@ public class SimBProviderAdapter implements ProviderAdapter {
         String cursor = null;
         for (int page = 0; page < MAX_PAGES; page++) {
             String current = cursor;
-            MovementsBody body = reads.call(externalAccountId, () -> rest.get()
+            MovementsBody body = reads.call(() -> rest.get()
                     .uri(builder -> builder.path("/v1/wallets/{acct}/movements")
                             .queryParam("limit", PAGE_SIZE)
                             .queryParamIfPresent("cursor", Optional.ofNullable(current))

@@ -25,8 +25,11 @@ final class ProviderReads {
         this.providerCode = providerCode;
     }
 
-    /** Runs one HTTP read and normalises its failures. */
-    <T> T call(String accountId, Supplier<T> request) {
+    /**
+     * Runs one HTTP read and normalises its failures. Messages never include the provider's external account id
+     * (RNF-41): they reach the logs and the {@code ProviderError} body.
+     */
+    <T> T call(Supplier<T> request) {
         try {
             T body = request.get();
             if (body == null) {
@@ -35,7 +38,7 @@ final class ProviderReads {
             return body;
         } catch (RestClientResponseException ex) {
             if (ex.getStatusCode().value() == HttpStatus.NOT_FOUND.value()) {
-                throw new UnknownProviderAccountException(providerCode, accountId);
+                throw new UnknownProviderAccountException(providerCode);
             }
             if (ex.getStatusCode().is5xxServerError()) {
                 throw new ProviderUnavailableException(
@@ -123,7 +126,7 @@ final class ProviderReads {
 
     void sameAccount(String expected, String actual) {
         if (actual != null && !actual.equals(expected)) {
-            throw malformed("answered account " + actual + " for " + expected);
+            throw malformed("account mismatch");
         }
     }
 

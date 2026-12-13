@@ -96,6 +96,18 @@ class SimBProviderAdapterTests {
                 .hasMessageContaining("invalid kind");
     }
 
+    @Test
+    void rejectsMismatchedAccountWithoutLeakingAccountNumbers() {
+        server.expect(requestTo(BASE + "/v1/wallets/B10001/balance")).andRespond(json("""
+                {"acct":"B99999","ledger_minor":100,"ccy":"USD","as_of":1767225600000,"balance_type":"LEDGER"}
+                """));
+
+        assertThatThrownBy(() -> adapter.balances("B10001"))
+                .isInstanceOf(MalformedProviderResponse.class)
+                .hasMessageContaining("account mismatch")
+                .satisfies(ex -> assertThat(ex.getMessage()).doesNotContain("B10001").doesNotContain("B99999"));
+    }
+
     private static ResponseCreator json(String body) {
         return withSuccess(body, MediaType.APPLICATION_JSON);
     }

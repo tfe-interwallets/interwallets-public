@@ -52,7 +52,7 @@ public class SimAProviderAdapter implements ProviderAdapter {
 
     @Override
     public List<Balance> balances(String externalAccountId) {
-        BalanceBody body = reads.call(externalAccountId, () -> rest.get()
+        BalanceBody body = reads.call(() -> rest.get()
                 .uri("/accounts/{id}/balance", externalAccountId)
                 .retrieve()
                 .body(BalanceBody.class));
@@ -72,7 +72,7 @@ public class SimAProviderAdapter implements ProviderAdapter {
         List<Movement> movements = new ArrayList<>();
         for (int page = 0; page < MAX_PAGES; page++) {
             int offset = page * PAGE_SIZE;
-            MovementsBody body = reads.call(externalAccountId, () -> rest.get()
+            MovementsBody body = reads.call(() -> rest.get()
                     .uri(builder -> builder.path("/accounts/{id}/movements")
                             .queryParam("offset", offset)
                             .queryParam("limit", PAGE_SIZE)

@@ -1,5 +1,5 @@
 # Integración 3: lo construido frente a los requisitos 01–09
-**Version 1.5.0** · InterWallets · 2026-12-12
+**Version 1.6.0** · InterWallets · 2026-12-13
 
 ---
 
@@ -14,7 +14,7 @@ Leé los bloques `[SPEC]` como el estado verificado de cada requisito después d
 **[NOTE]**
 - **Alcance:** Billeteras, Saldos y Movimientos de punta a punta (web → BFF → api-gateway → consent-service, query-service, integration-service → sim-a, sim-b). Transferencias, eventos y auditoría quedaron fuera de este build.
 - **Evidencia:**
-  - lectura del código y tests (web 25, consent-service 30, integration-service 18, query-service 20, sim-a 3, sim-b 3);
+  - lectura del código y tests (web 25, consent-service 30, integration-service 20, query-service 33, sim-a 3, sim-b 3);
   - prueba de punta a punta con los simuladores, hecha por el equipo después del build.
 - **Línea base:** la columna «Estado declarado» de [04-use-cases-traceability §3](../../specification/04-use-cases-traceability.md#3-matriz-requisito--caso-de-uso-componente-amenaza-y-estado-declarado). Para RF-09 a RF-13, RF-16, RF-18 y RF-33, esa columna quedó desactualizada.
 
@@ -51,7 +51,7 @@ Leé los bloques `[SPEC]` como el estado verificado de cada requisito después d
 | RF-19 | Hay reintento manual y se actualiza la hora de consulta. El mecanismo y la frecuencia siguen abiertos (D-04). |
 | RF-46 | query-service reenvía el `X-Correlation-Id`. integration-service no lo propaga a los simuladores ni lo agrega a los logs. |
 | Escenario «consentimiento vencido» (02 §6) | Solo Billeteras pide renovar. En Saldos y Movimientos el proveedor vencido desaparece sin aviso. |
-| RNF-29 | Los clientes HTTP de query-service no tienen tests: ni la lectura del JSON de `Balance` y `Movement` con Jackson 3, ni la resolución por Eureka. |
+| RNF-29 | ~~Los clientes HTTP de query-service no tienen tests~~. Corregido el 2026-12-13 (§8.5): `ConsentServiceClientTests` e `IntegrationServiceClientTests` cubren la lectura del JSON con Jackson 3, los códigos de error y el reenvío de cabeceras. La resolución por Eureka sigue sin test. |
 
 ## 4. Requisitos no cumplidos
 
@@ -89,7 +89,7 @@ Se trasladan al informe desde [report-updates](../../specification/report-update
 2. **OE8, RF-43:** Billeteras, Saldos y Movimientos muestran «Simulador A/B» con varias monedas, mientras Transferencias sigue con Sauce, Junco y Ceibo en ARS.
 3. **RF-16:** ~~«Dato antiguo» siempre activo con las semillas actuales~~. Corregido el 2026-12-12 (§7.3).
 4. **RF-12:** ~~query-service ordenaba el instante como texto~~. Corregido el 2026-12-12 (`MovementOrder`, §7.2), junto con el filtro y la agrupación por día en la web, que ahora usan el día de Buenos Aires.
-5. **RNF-41, RNF-42:** los mensajes de `MalformedProviderResponse` incluyen el número de cuenta del proveedor (logs de integration-service y cuerpo `ProviderError`), y la ruta interna también lo lleva en la URL.
+5. **RNF-41, RNF-42:** ~~los mensajes de `MalformedProviderResponse` incluyen el número de cuenta del proveedor~~. Corregido el 2026-12-13 (§8.5): mensajes, cuerpo `ProviderError` y logs ya no llevan el número de cuenta. Queda la ruta interna `/internal/integration/**`, que aún lo lleva en la URL (OE4).
 6. **OE7, B-22:** falta etiquetar la versión de referencia antes de integrar sim-c.
 
 ## 7. Cierre del incremento 1
@@ -229,15 +229,31 @@ Revisión del backend de Integración 3 (2026-12-12) con las skills del proyecto
 **[NOTE]**
 La revisión también encontró, ya anotados:
 - autorización solo por scope en el endpoint interno de integration-service, sin control por objeto (§4, T-03);
-- números de cuenta del proveedor en mensajes, logs y URL (§6, riesgo 5; RNF-41);
+- números de cuenta del proveedor en mensajes, logs y URL (§6, riesgo 5; RNF-41). Mensajes y logs corregidos en §8.5; la URL queda para OE4;
 - sin bulkhead ni límite de concurrencia en las lecturas en paralelo (§4, RNF-21);
 - el contrato v2 reemplazó al v1 en la misma URL sin versión. Aceptable mientras el único consumidor sea el BFF, que se despliega junto (U-13).
+
+### 8.5 Correcciones aplicadas (etapa 2, 2026-12-13)
+
+**[SPEC]**
+Rama `fix/query-integration-reliability`. Cierra BP-01 a BP-03 y la parte de mensajes y logs de RNF-41 (riesgo 5 de §6). No cambia contratos: el JSON que consume la web y los códigos de estado previstos se mantienen.
+
+| # | Cambio | Dónde | Evidencia |
+| --- | --- | --- | --- |
+| BP-01 | El plazo de `app.query.budget` se calcula antes de pedir las cuentas a consent-service, así que esa llamada se descuenta del total. Si el presupuesto se agota antes de leer a los proveedores, no se lanzan lecturas y todas las cuentas quedan «Desconocido»; la consulta no supera el plazo ni dispara el circuit breaker de 5 s del gateway. | `RemoteQueryReader` (`deadline()` antes de `consent.activeAccounts`) | `consentDelayCountsAgainstTheGlobalBudget`, `exhaustedBudgetInConsentSkipsProviderReads` |
+| BP-02 | Un 401/403 de consent-service se propaga como 401/403 (`ResponseStatusException`) y el BFF pide iniciar sesión. Un 408/429/5xx o un timeout sigue siendo 503; otro 4xx se informa como 502. | `ConsentServiceClient` | `ConsentServiceClientTests.propagates401And403InsteadOfTurningThemInto503`, `RemoteQueryHttpTests.propagates401And403FromConsentServiceOverHttp` |
+| BP-03 | Un fallo HTTP o de transporte de un proveedor marca solo a ese proveedor como no disponible (consulta parcial 200). Una excepción de deserialización o de programación falla la consulta completa con 500 en lugar de ocultarse para siempre como «proveedor caído». | `RemoteQueryReader.await`/`isProviderFailure`, `IntegrationServiceClient` (`ProviderReadException`) | `unexpectedAndAuthFailuresAreNotHiddenAsProviderUnavailable`, `RemoteQueryHttpTests.doesNotMaskDeserializationErrorFromIntegrationAsPartial200`, `ConsentServiceClientTests`, `IntegrationServiceClientTests` |
+| RNF-41 | `MalformedProviderResponse`, `UnknownProviderAccountException`, el cuerpo `ProviderError` y los logs dejan de incluir el número de cuenta del proveedor. La ruta interna `/internal/integration/**` conserva el id en la URL: queda para la autorización por objeto de OE4 (§4). | `ProviderReads`, `UnknownProviderAccountException`, `IntegrationServiceClient` | `rejectsMismatchedAccountWithoutLeakingAccountNumbers` (sim-a y sim-b), `answers503WhenTheProviderDoesNotAnswer` |
+
+**Tests:** 33 en query-service (antes 20) y 20 en integration-service (antes 18), en verde el 2026-12-13. `RemoteQueryHttpTests` arranca el contexto completo y cubre 401/403 de consent, 503 de consent y la consulta parcial con un proveedor caído.
+
+**Verificación local:** ver §7.4 para el arranque con Compose y `resetData`. Para esta etapa alcanza con los tests (`./gradlew :backend:query-service:test :backend:integration-service:test`); no hace falta reconstruir imágenes porque no cambió ningún contrato.
 
 ## 9. Siguientes pasos
 
 **[SPEC]**
 - **Cierre del incremento 1:** hecho (§7); falta repetir la prueba de punta a punta y etiquetar la versión.
-- **Buenas prácticas (§8):** primero BP-01 a BP-03, cambios chicos en query-service que afectan lo que ve el usuario; después BP-04 a BP-07.
+- **Buenas prácticas (§8):** BP-01 a BP-03 y RNF-41 aplicados en la etapa 2 (§8.5); siguen BP-04 a BP-07 (medios) y BP-08 a BP-13 (menores).
 - **Incremento 2 (resiliencia):**
   - alinear tiempo de espera, reintentos y plazo de query-service;
   - bulkhead;
@@ -247,11 +263,12 @@ La revisión también encontró, ya anotados:
 - **Seguridad (OE4):**
   - correspondencia usuario ↔ titular;
   - autorización por objeto en el endpoint interno de integration-service;
-  - quitar los números de cuenta de mensajes y logs.
+  - quitar el número de cuenta de la ruta interna (mensajes y logs ya corregidos en §8.5).
 
 ## 10. Historial de cambios
 
 **[NOTE]**
+- 1.6.0 · §8.5: etapa 2 aplicada (BP-01 a BP-03 y RNF-41) con sus tests; «Siguientes pasos» actualizado.
 - 1.5.0 · §8: revisión de buenas prácticas de API y Java (BP-01 a BP-13); «Siguientes pasos» e «Historial» pasan a §9 y §10.
 - 1.4.1 · Enlaces ajustados a la carpeta `query-and-integration-ms-build1/` y al plan completo.
 - 1.4.0 · §7.4: `/sim-admin` con `Content-Type` y parámetros opcionales; conflicto de V3 con `integration/balances` en la base local.

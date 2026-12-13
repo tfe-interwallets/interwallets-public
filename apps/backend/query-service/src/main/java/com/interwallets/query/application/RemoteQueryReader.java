@@ -15,6 +15,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Currency;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -31,6 +32,8 @@ import java.util.concurrent.TimeoutException;
 import java.util.function.Function;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestClientResponseException;
 
 /**
  * Real read model (Integración 3): the accounts come from consent-service and each one is read from
@@ -67,9 +70,11 @@ public class RemoteQueryReader implements QueryReader {
 
     @Override
     public BalanceSnapshot balances(CallContext context) {
+        long deadline = deadline();
         List<LinkedAccount> accounts = consent.activeAccounts(context);
         List<Optional<List<Balance>>> reads = fanOut(accounts,
-                account -> providers.balances(context, account.providerCode(), account.externalAccountId()));
+                account -> providers.balances(context, account.providerCode(), account.externalAccountId()),
+                deadline);
         Instant now = now();
         Instant staleBefore = now.minus(properties.staleAfter());
 
@@ -98,9 +103,11 @@ public class RemoteQueryReader implements QueryReader {
 
     @Override
     public MovementHistory movements(CallContext context) {
+        long deadline = deadline();
         List<LinkedAccount> accounts = consent.activeAccounts(context);
         List<Optional<List<com.interwallets.common.model.Movement>>> reads = fanOut(accounts,
-                account -> providers.movements(context, account.providerCode(), account.externalAccountId()));
+                account -> providers.movements(context, account.providerCode(), account.externalAccountId()),
+                deadline);
 
         List<Movement> movements = new ArrayList<>();
         Set<String> unavailable = new LinkedHashSet<>();
@@ -125,16 +132,24 @@ public class RemoteQueryReader implements QueryReader {
     }
 
     /**
-     * One read per account in parallel. The result keeps the order of {@code accounts}; an empty slot is a read that
-     * failed or did not finish within the budget (it is cancelled).
+     * One read per account in parallel within the remaining query budget. The result keeps the order of
+     * {@code accounts}; an empty slot is a read that failed as unavailable or did not finish before {@code deadline}
+     * (it is cancelled).
      */
-    private <T> List<Optional<T>> fanOut(List<LinkedAccount> accounts, Function<LinkedAccount, T> read) {
+    private <T> List<Optional<T>> fanOut(
+            List<LinkedAccount> accounts, Function<LinkedAccount, T> read, long deadline) {
+        if (accounts.isEmpty()) {
+            return List.of();
+        }
+        if (deadline - System.nanoTime() <= 0) {
+            log.warn("Query budget exhausted before reading {} provider account(s)", accounts.size());
+            return Collections.nCopies(accounts.size(), Optional.empty());
+        }
         ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
         try {
             List<Future<T>> futures = accounts.stream()
                     .map(account -> executor.submit(() -> read.apply(account)))
                     .toList();
-            long deadline = System.nanoTime() + properties.budget().toNanos();
             List<Optional<T>> results = new ArrayList<>(futures.size());
             for (int index = 0; index < futures.size(); index++) {
                 results.add(await(futures.get(index), deadline, accounts.get(index)));
@@ -146,6 +161,10 @@ public class RemoteQueryReader implements QueryReader {
         }
     }
 
+    private long deadline() {
+        return System.nanoTime() + properties.budget().toNanos();
+    }
+
     private static <T> Optional<T> await(Future<T> future, long deadline, LinkedAccount account) {
         try {
             long remaining = Math.max(0, deadline - System.nanoTime());
@@ -154,12 +173,38 @@ public class RemoteQueryReader implements QueryReader {
             future.cancel(true);
             log.warn("Read of {} account {} did not finish within the budget", account.providerCode(), account.id());
         } catch (ExecutionException ex) {
-            log.warn("Read of {} account {} failed: {}", account.providerCode(), account.id(),
-                    ex.getCause() == null ? ex.toString() : ex.getCause().toString());
+            Throwable cause = ex.getCause();
+            if (isProviderFailure(cause)) {
+                log.warn("Read of {} account {} failed: {}", account.providerCode(), account.id(), cause.getMessage());
+            } else {
+                log.error("Unexpected failure reading {} account {}", account.providerCode(), account.id(), cause);
+                rethrow(cause == null ? ex : cause);
+            }
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
         }
         return Optional.empty();
+    }
+
+    private static boolean isProviderFailure(Throwable cause) {
+        if (cause instanceof ProviderReadException || cause instanceof ResourceAccessException) {
+            return true;
+        }
+        if (cause instanceof RestClientResponseException responseEx) {
+            int status = responseEx.getStatusCode().value();
+            return status != 401 && status != 403;
+        }
+        return false;
+    }
+
+    private static void rethrow(Throwable cause) {
+        if (cause instanceof RuntimeException runtimeEx) {
+            throw runtimeEx;
+        }
+        if (cause instanceof Error error) {
+            throw error;
+        }
+        throw new IllegalStateException("Unexpected failure during provider read", cause);
     }
 
     private static AccountRef ref(LinkedAccount account) {
