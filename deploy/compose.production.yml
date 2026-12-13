@@ -1,0 +1,48 @@
+# Public access through a Cloudflare Tunnel, for a machine without a public IP
+# or behind CGNAT (for example the self-hosted runner PC). No inbound port is
+# opened: cloudflared keeps an outbound connection to Cloudflare and the public
+# hostnames of the tunnel send app.<domain> and auth.<domain> to http://caddy:80.
+#
+#   DEPLOY_COMPOSE_FILES=compose.yml,compose.production.yml   (in deploy/.env)
+#
+# Needs in deploy/.env: APP_DOMAIN, AUTH_DOMAIN (a domain active in Cloudflare)
+# and CLOUDFLARE_TUNNEL_TOKEN. Never combine with compose.local.yml.
+# Without this file, compose.yml keeps the original setup: Caddy on 80/443 with
+# Let's Encrypt certificates (VPS or router port forwarding).
+
+services:
+  caddy:
+    # Nothing is published on the host: the tunnel is the only entry point.
+    ports: !reset []
+    volumes:
+      - ./Caddyfile.tunnel:/etc/caddy/Caddyfile:ro
+    networks:
+      default:
+        # compose.yml points AUTH_DOMAIN at Caddy inside the network, which needs
+        # a certificate on Caddy. Here Caddy serves plain HTTP, so the web and
+        # the services resolve AUTH_DOMAIN through public DNS and reach Keycloak
+        # through Cloudflare, with Cloudflare's public certificate.
+        aliases: !reset []
+
+  cloudflared:
+    # Set CLOUDFLARED_IMAGE_TAG in deploy/.env to pin a release (for example 2025.11.1).
+    image: cloudflare/cloudflared:${CLOUDFLARED_IMAGE_TAG:-latest}
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?set CLOUDFLARE_TUNNEL_TOKEN in deploy/.env}
+    init: true
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 128m
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+    depends_on:
+      caddy:
+        condition: service_started

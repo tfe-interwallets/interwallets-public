@@ -1,11 +1,24 @@
-import { LogIn } from "lucide-react";
+import { LogIn, TriangleAlert } from "lucide-react";
 
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { signInWithKeycloak } from "@/lib/access/sign-in";
 
 export function AccessForm() {
   return (
     <div className="LoginLayout-form">
+      {/* Aviso visible: prototipo académico. Se mantiene también para evitar
+          que el dominio sea marcado como phishing por error. */}
+      <Alert
+        role="note"
+        className="mb-6 border-warning/40 bg-accent text-accent-foreground"
+      >
+        <TriangleAlert aria-hidden />
+        <AlertTitle>Prototipo académico</AlertTitle>
+        <AlertDescription className="text-accent-foreground/90">
+          Datos ficticios. No ingreses credenciales reales.
+        </AlertDescription>
+      </Alert>
       <form
         action={signInWithKeycloak}
         aria-labelledby="access-title"

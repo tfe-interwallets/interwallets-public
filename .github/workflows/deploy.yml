@@ -183,8 +183,14 @@ jobs:
   # runner: a self-hosted runner on the target machine (for example a PC behind
   # NAT). No SSH and no inbound port: the runner polls GitHub for jobs, then pulls
   # the images and restarts the stack on the same machine.
+  #
+  # The repository variable DEPLOY_ENVIRONMENT picks the GitHub environment, and
+  # with it the APP_DOMAIN/AUTH_DOMAIN shown as the deployment URL:
+  #   Production-cloudflare (default)  real domain behind the Cloudflare Tunnel
+  #   staging                          *.localhost on the runner PC (compose.local.yml)
+  # It must match the runner's deploy/.env, which is what deploy.sh really uses.
   deploy:
-    name: Deploy to staging (self-hosted runner)
+    name: Deploy to ${{ vars.DEPLOY_ENVIRONMENT || 'Production-cloudflare' }} (self-hosted runner)
     needs: [images, preflight-runner]
     if: vars.DEPLOY_ENABLED == 'true' && (vars.DEPLOY_METHOD || 'runner') == 'runner'
     # Labels of the target runner. Override with the repository variable
@@ -195,7 +201,7 @@ jobs:
       contents: read
       packages: read
     environment:
-      name: staging
+      name: ${{ vars.DEPLOY_ENVIRONMENT || 'Production-cloudflare' }}
       url: https://${{ vars.APP_DOMAIN }}
     defaults:
       run:

@@ -5,7 +5,9 @@
 # Optional settings in deploy/.env (defaults keep the VPS behaviour):
 #   DEPLOY_COMPOSE_FILES  comma-separated Compose files, relative to deploy/.
 #                         Default "compose.yml". A local machine with *.localhost
-#                         domains uses "compose.yml,compose.local.yml". Commas, not
+#                         domains uses "compose.yml,compose.local.yml"; a machine
+#                         behind a Cloudflare Tunnel uses
+#                         "compose.yml,compose.production.yml". Commas, not
 #                         spaces: .env is sourced, and an unquoted space breaks it.
 #   DEPLOY_PROJECT_NAME   Compose project name. Default: "name:" in compose.yml
 #                         ("interwallets"). Use another one on a machine that also

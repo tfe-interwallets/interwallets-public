@@ -1,0 +1,66 @@
+# Edge for InterWallets behind a Cloudflare Tunnel (compose.production.yml).
+# Cloudflare terminates the public HTTPS and cloudflared forwards each request
+# to http://caddy:80 with the original Host. Caddy publishes no ports and asks
+# for no certificates: the only way in is the tunnel.
+# Domains come from deploy/.env through the Compose environment.
+
+{
+	auto_https off
+	servers {
+		# Only cloudflared and the stack's own containers reach Caddy, all on
+		# the internal Docker network. Cloudflare sets Cf-Connecting-IP to the
+		# visitor's address, so client_ip below is the real public IP.
+		trusted_proxies static private_ranges
+		client_ip_headers Cf-Connecting-IP X-Forwarded-For
+	}
+}
+
+(common) {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+	log {
+		output stdout
+		format console
+	}
+}
+
+# Visitors that reached Cloudflare over plain HTTP go to HTTPS, as with the
+# Caddyfile used without the tunnel (smoke-test.sh expects the 308).
+# Cf-Visitor carries the visitor's scheme: {"scheme":"http"} or {"scheme":"https"}.
+(https_only) {
+	@plain_http header_regexp Cf-Visitor `"scheme":"http"`
+	redir @plain_http https://{host}{uri} 308
+}
+
+# Web app and BFF. The API gateway is never published (see Caddyfile).
+http://{$APP_DOMAIN} {
+	import common
+	import https_only
+	header X-Frame-Options "DENY"
+	reverse_proxy web:3000 {
+		header_up X-Forwarded-Proto https
+	}
+}
+
+# Keycloak. The admin console is only reachable from ADMIN_ALLOWED_CIDRS
+# (default: nobody from outside). Behind the tunnel every connection comes from
+# cloudflared, so the check uses client_ip (the visitor), not remote_ip.
+http://{$AUTH_DOMAIN} {
+	import common
+	import https_only
+
+	@admin {
+		path /admin /admin/*
+		not client_ip {$ADMIN_ALLOWED_CIDRS:127.0.0.1/32}
+	}
+	respond @admin 404
+
+	reverse_proxy keycloak:8080 {
+		header_up X-Forwarded-Proto https
+	}
+}

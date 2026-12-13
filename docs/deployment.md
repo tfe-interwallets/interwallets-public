@@ -1,5 +1,5 @@
 # Despliegue público
-**Version 1.7.0** · InterWallets · 2026-12-12
+**Version 1.9.0** · InterWallets · 2026-12-12
 
 ---
 
@@ -54,6 +54,7 @@ Como el navegador no llama nunca al gateway, no hace falta configurar CORS: toda
 | Imágenes en GHCR | Compilar en el servidor | El servidor solo descarga imágenes probadas; el despliegue es repetible y se puede volver a una versión anterior por etiqueta `sha-<commit>`. |
 | Secretos generados en el servidor | Secretos en GitHub | Los secretos de la aplicación nunca salen de la máquina destino. Con el runner, GitHub no guarda ningún secreto de despliegue; con SSH, solo la clave de despliegue. |
 | Dos métodos de despliegue, elegidos con `DEPLOY_METHOD` | Un único método | `runner` (por defecto): runner self-hosted en la máquina destino, sin puertos de entrada ni claves; funciona en una PC detrás de NAT/CGNAT. `ssh`: un runner de GitHub entra por SSH a una VPS pública. Los dos ejecutan el mismo `deploy.sh`. |
+| Cloudflare Tunnel en la PC del runner (`compose.production.yml`) | Abrir 80/443 en el router de casa | No abre puertos de entrada, funciona detrás de CGNAT y no expone la IP de la casa. El DNS apunta al túnel y no a una IP, así que mudar el stack a una VPS no cambia el dominio. Abrir puertos sigue disponible: es `compose.yml` solo. |
 | Una sola imagen genérica para los servicios Spring | Un Dockerfile por servicio | `apps/backend/Dockerfile` recibe `SERVICE` y evita duplicar diez archivos. Compila todos los módulos en una etapa compartida, por eso el pipeline construye todas las imágenes en una sola ejecución de `docker buildx bake` y Gradle corre una vez. |
 | Desplegar el backend real desde ya | Servidor de mocks (Prism, WireMock) | El esqueleto del backend arranca, responde a `/actuator/health` y valida JWT. Cada avance del backend se publica sin cambiar la infraestructura. |
 
@@ -139,6 +140,38 @@ Editá `~/interwallets/deploy/.env`:
 | `DEPLOY_PROJECT_NAME` | `interwallets` | `interwallets-deploy` (el stack de desarrollo ya se llama `interwallets`) |
 | `SMOKE_USE_CADDY_CA` | `false` | `true` (el smoke test confía en la CA local de Caddy) |
 
+### 4.D Acceso público con Cloudflare Tunnel
+
+**[SPEC]**
+Para publicar el stack desde una máquina sin IP pública (la PC del runner) sin abrir puertos en el router. `cloudflared` mantiene una conexión saliente con Cloudflare. Cloudflare termina el HTTPS público y manda cada pedido a `http://caddy:80`.
+
+1. **Dominio en Cloudflare.** El dominio tiene que figurar como *Active* en la cuenta. En SSL/TLS → Overview, modo **Full (strict)**. Dejá **apagado** *Always Use HTTPS*: la redirección a HTTPS la hace Caddy con 308, como espera el smoke test.
+2. **Túnel.** Zero Trust → Networks → Tunnels → *Create a tunnel* → Cloudflared. Copiá solo el token (lo que sigue a `--token`). No ejecutes el comando que muestra: el contenedor lo levanta Compose.
+3. **Public hostnames del túnel.** Dos entradas, las dos con *Service* `HTTP` y URL `caddy:80`: `app.<dominio>` y `auth.<dominio>`. Cloudflare crea los registros DNS.
+4. **`.env` de la máquina destino:**
+
+| Variable | Valor |
+| --- | --- |
+| `APP_DOMAIN` / `AUTH_DOMAIN` | `app.<dominio>` / `auth.<dominio>` |
+| `DEPLOY_COMPOSE_FILES` | `compose.yml,compose.production.yml` |
+| `SMOKE_USE_CADDY_CA` | `false` |
+| `CLOUDFLARE_TUNNEL_TOKEN` | El token del paso 2 (descomentá la línea) |
+
+5. Si la máquina venía usando `compose.local.yml`, ejecutá una vez `docker compose down` (sin `-v`) para recrear la red sin la subred fija. Actualizá las redirect URIs del cliente de Keycloak (ver la sección 9) y desplegá.
+
+**[SPEC]**
+Qué cambia `compose.production.yml` sobre `compose.yml`:
+- Caddy no publica puertos en el host y usa `Caddyfile.tunnel`, que sirve HTTP plano sin certificados.
+- Se quita el alias de red `AUTH_DOMAIN` de Caddy. La web y los servicios resuelven `AUTH_DOMAIN` por DNS público y llegan a Keycloak a través de Cloudflare, con su certificado público.
+- La consola `/admin` se filtra por `client_ip` (la IP del visitante que informa `Cf-Connecting-IP`), porque todas las conexiones llegan desde `cloudflared`.
+- Agrega el servicio `cloudflared`, sin puertos y con el mismo endurecimiento que el resto.
+
+**[NOTE]**
+Para mudar el stack a una VPS se lleva el mismo `.env` (dominios y token). No hay que tocar el DNS. Apagá antes el stack de la PC: si dos máquinas corren `cloudflared` con el mismo token, Cloudflare reparte las visitas entre las dos.
+
+**[BUG]**
+Si el login falla con `fetch failed` o los servicios no consiguen el JWKS, revisá que *Bot Fight Mode* esté apagado en Cloudflare (Security → Bots). Detrás del túnel, la web y los servicios llaman a `https://AUTH_DOMAIN` desde la propia máquina, y un desafío de bots corta esas llamadas.
+
 **[NOTE]**
 Una VPS también puede usar el método A: después de `bootstrap-vm.sh`, instalá el runner con las etiquetas que correspondan (por ejemplo `Linux`) y definí `DEPLOY_RUNS_ON` (sección 5). Así no hace falta abrir el puerto 22 a GitHub.
 
@@ -148,7 +181,7 @@ Una VPS también puede usar el método A: después de `bootstrap-vm.sh`, instal�
 ## 5. Configurar GitHub
 
 **[SPEC]**
-En **Settings → Environments** creá el entorno `staging` y cargá estos valores.
+En **Settings → Environments** creá el entorno `staging` y cargá estos valores. Para el acceso con Cloudflare Tunnel (sección 4.D), creá además el entorno `Production-cloudflare` con `APP_DOMAIN` y `AUTH_DOMAIN` del dominio real.
 
 | Tipo | Nombre | Método | Valor |
 | --- | --- | --- | --- |
@@ -165,6 +198,7 @@ En **Settings → Secrets and variables → Actions → Variables** del reposito
 | --- | --- | --- |
 | `DEPLOY_ENABLED` | Sí | `true` cuando la máquina destino esté lista. |
 | `DEPLOY_METHOD` | No | `runner` (por defecto) o `ssh`. |
+| `DEPLOY_ENVIRONMENT` | No | Runner: entorno de GitHub del deploy. `Production-cloudflare` (por defecto, dominio real con el túnel) o `staging` (`*.localhost`). Tiene que coincidir con el `deploy/.env` del runner, que es el que usa `deploy.sh`. |
 | `DEPLOY_DIR` | No | Runner: carpeta de despliegue. Por defecto, `$HOME/interwallets`. |
 | `DEPLOY_RUNS_ON` | No | Runner: etiquetas como lista JSON. Por defecto, `["self-hosted", "Windows", "X64"]`. |
 | `IMAGE_PLATFORMS` | No | `linux/amd64,linux/arm64` si la máquina destino es ARM. |
@@ -270,7 +304,7 @@ Sin `compose.local.yml`, después del login todas las llamadas al BFF devuelven 
 | Copia de las bases | `docker compose exec postgres pg_dumpall -U postgres \| gzip > backup-$(date +%F).sql.gz` |
 | Reiniciar los datos de los simuladores (antes de una demo o una sesión) | `docker compose exec sim-a curl -fsS -X POST "http://localhost:9101/sim-admin?resetData=true" -H "Content-Type: application/json"`, y lo mismo con `sim-b` y el puerto `9102`. El plano `/sim-admin` no se publica fuera de la VM (RNF-43): solo se alcanza desde el contenedor |
 | Forzar un dato antiguo | Igual, con `staleData=true` (y `staleData=false` para volver) |
-| Abrir la consola de Keycloak | Agregá tu IP pública a `ADMIN_ALLOWED_CIDRS` (por ejemplo `181.0.0.10/32`) y ejecutá `docker compose up -d caddy`. Quitala al terminar. |
+| Abrir la consola de Keycloak | Agregá tu IP pública a `ADMIN_ALLOWED_CIDRS` (por ejemplo `181.0.0.10/32`) y ejecutá `docker compose up -d caddy`. Quitala al terminar. Con el túnel funciona igual: el filtro usa la IP del visitante. |
 
 **[NOTE]**
 Las semillas de los simuladores tienen fechas relativas a la carga (Integración 3, `V3__relative_seed_dates.sql`). En el primer deploy con esa migración, Flyway fecha los datos al arrancar. Después envejecen: pasadas 24 h, Saldos los marca como «Dato antiguo» hasta que se ejecute `resetData`. Los cambios de código llegan al servidor recién cuando el workflow `Deploy` publica las imágenes nuevas (push a `main`).
@@ -304,6 +338,8 @@ Pendiente de decidir con el equipo:
 ## 12. Historial de cambios
 
 **[NOTE]**
+- 1.9.0 · El job del runner toma el entorno de GitHub de `DEPLOY_ENVIRONMENT` (`Production-cloudflare` por defecto o `staging`), con sus propios `APP_DOMAIN` y `AUTH_DOMAIN`.
+- 1.8.0 · Acceso público con Cloudflare Tunnel (`compose.production.yml`, `Caddyfile.tunnel`, sección 4.D), sin abrir puertos en la PC del runner. `compose.yml` solo sigue publicando 80/443 con Let's Encrypt.
 - 1.7.0 · `Deploy` comprueba la máquina destino antes de desplegar (`preflight-runner` con `runner-watchdog`, o `preflight-ssh`).
 - 1.6.0 · `resetData` con `Content-Type: application/json`, que Actuator exige.
 - 1.5.0 · Operación: reiniciar los simuladores y forzar un dato antiguo en el servidor; nota sobre las semillas relativas.
