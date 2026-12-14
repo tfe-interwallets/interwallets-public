@@ -25,6 +25,19 @@ allprojects {
 
 subprojects {
     apply(plugin = "java")
+    apply(plugin = "jacoco")
+
+    // 0.8.14 is the first JaCoCo release that supports Java 25 class files.
+    extensions.configure<JacocoPluginExtension> {
+        toolVersion = "0.8.14"
+    }
+
+    // SonarQube reads coverage from the XML report (see sonar-project.properties).
+    tasks.withType<JacocoReport>().configureEach {
+        reports {
+            xml.required.set(true)
+        }
+    }
 
     // Backend modules share the platform group and version.
     if (path.startsWith(":backend:")) {
@@ -45,6 +58,7 @@ subprojects {
 
     tasks.withType<Test>().configureEach {
         useJUnitPlatform()
+        finalizedBy("jacocoTestReport")
         testLogging {
             events("failed", "skipped")
         }

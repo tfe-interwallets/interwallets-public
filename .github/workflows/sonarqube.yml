@@ -27,7 +27,7 @@ jobs:
   sonarqube:
     name: Analyze with SonarQube
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Check out code
         uses: actions/checkout@v5
@@ -45,8 +45,21 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Compile backend (for Java analysis)
-        run: ./gradlew --no-daemon classes
+      # Also compiles the classes needed by the Java analysis and writes the JaCoCo reports.
+      - name: Run backend tests with coverage
+        run: ./gradlew --no-daemon test
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Run web tests with coverage
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm test:web:coverage
 
       - name: Run SonarQube scan
         uses: SonarSource/sonarqube-scan-action@v5
