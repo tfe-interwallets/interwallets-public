@@ -13,4 +13,9 @@ dependencies {
     compileOnly("jakarta.servlet:jakarta.servlet-api")
     compileOnly("org.springframework:spring-webmvc")
     compileOnly("org.springframework:spring-webflux")
+
+    // Both stacks at test time, so the auto-configuration tests can start a servlet and a reactive context.
+    testImplementation("jakarta.servlet:jakarta.servlet-api")
+    testImplementation("org.springframework:spring-webmvc")
+    testImplementation("org.springframework:spring-webflux")
 }

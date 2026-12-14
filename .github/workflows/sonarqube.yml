@@ -62,7 +62,7 @@ jobs:
           pnpm test:web:coverage
 
       - name: Run SonarQube scan
-        uses: SonarSource/sonarqube-scan-action@v5
+        uses: SonarSource/sonarqube-scan-action@v6
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
@@ -72,8 +72,25 @@ jobs:
             -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
 
       - name: Check Quality Gate
+        id: quality-gate
         uses: SonarSource/sonarqube-quality-gate-action@v1
         timeout-minutes: 10
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+
+      # Prints the failing Quality Gate conditions in the job log and summary,
+      # so the SonarQube dashboard is not needed to see why the gate failed.
+      # Uses the analysis id, so it works the same for pull requests and branches.
+      - name: Show failed Quality Gate conditions
+        if: failure() && steps.quality-gate.outcome == 'failure'
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+        run: |
+          ce_task_url=$(grep '^ceTaskUrl=' .scannerwork/report-task.txt | cut -d= -f2-)
+          analysis_id=$(curl -sSf -H "Authorization: Bearer $SONAR_TOKEN" "$ce_task_url" | jq -r '.task.analysisId')
+          curl -sSf -H "Authorization: Bearer $SONAR_TOKEN" \
+            "$SONAR_HOST_URL/api/qualitygates/project_status?analysisId=$analysis_id" \
+            | jq -r '.projectStatus.conditions[] | select(.status == "ERROR")
+                | "::error title=Quality Gate failed::\(.metricKey) = \(.actualValue) (\(.comparator) \(.errorThreshold))"'
