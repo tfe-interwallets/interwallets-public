@@ -79,8 +79,12 @@ class RemoteQueryHttpTests {
         consentServer.expect(requestTo("http://consent-service/internal/consent/accounts?scope=READ"))
                 .andRespond(withStatus(HttpStatus.FORBIDDEN));
 
-        assertThat(get("/api/queries/balances").statusCode()).isEqualTo(401);
-        assertThat(get("/api/queries/balances").statusCode()).isEqualTo(403);
+        HttpResponse<String> unauthorized = get("/api/queries/balances");
+        assertThat(unauthorized.statusCode()).isEqualTo(401);
+        assertThat(unauthorized.body()).contains("\"code\":\"authorization_rejected\"");
+        HttpResponse<String> forbidden = get("/api/queries/balances");
+        assertThat(forbidden.statusCode()).isEqualTo(403);
+        assertThat(forbidden.body()).contains("\"code\":\"authorization_rejected\"");
         consentServer.verify();
     }
 
@@ -88,7 +92,10 @@ class RemoteQueryHttpTests {
     void returns503WhenConsentIsUnavailableAnd200PartialWhenProviderIsUnavailable() throws Exception {
         consentServer.expect(requestTo("http://consent-service/internal/consent/accounts?scope=READ"))
                 .andRespond(withServiceUnavailable());
-        assertThat(get("/api/queries/balances").statusCode()).isEqualTo(503);
+        HttpResponse<String> unavailable = get("/api/queries/balances");
+        assertThat(unavailable.statusCode()).isEqualTo(503);
+        assertThat(unavailable.body()).contains("\"code\":\"consent_unavailable\"");
+        assertThat(unavailable.body()).contains("\"type\":\"urn:interwallets:query:consent_unavailable\"");
 
         consentServer.reset();
         consentServer.expect(requestTo("http://consent-service/internal/consent/accounts?scope=READ"))
@@ -129,6 +136,39 @@ class RemoteQueryHttpTests {
 
         HttpResponse<String> response = get("/api/queries/balances");
         assertThat(response.statusCode()).isEqualTo(500);
+    }
+
+    @Test
+    void forwardsTheDateRangeToIntegration() throws Exception {
+        consentServer.expect(requestTo("http://consent-service/internal/consent/accounts?scope=READ"))
+                .andRespond(withSuccess("""
+                        [{
+                          "id": "00000000-0000-4000-8000-00000000a001",
+                          "externalAccountId": "A-0001",
+                          "providerCode": "sim-a",
+                          "providerName": "Simulador A",
+                          "currency": "ARS",
+                          "maskedRef": "****0001"
+                        }]
+                        """, MediaType.APPLICATION_JSON));
+        integrationServer.expect(requestTo("http://integration-service/internal/integration/providers/sim-a/accounts/A-0001/movements"
+                        + "?from=2026-12-01T00:00:00Z&to=2026-12-07T23:59:59Z"))
+                .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
+
+        HttpResponse<String> response = get(
+                "/api/queries/movements?from=2026-12-01T00:00:00Z&to=2026-12-07T23:59:59Z");
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        integrationServer.verify();
+    }
+
+    @Test
+    void rejectsAnInvertedDateRangeWithoutCallingDownstream() throws Exception {
+        HttpResponse<String> response =
+                get("/api/queries/movements?from=2026-12-08T00:00:00Z&to=2026-12-01T00:00:00Z");
+
+        assertThat(response.statusCode()).isEqualTo(400);
+        assertThat(response.body()).contains("\"code\":\"invalid_range\"");
     }
 
     private HttpResponse<String> get(String path) throws Exception {

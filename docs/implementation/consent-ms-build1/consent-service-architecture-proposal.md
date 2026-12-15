@@ -1,11 +1,11 @@
 # consent-service: propuesta de reestructuración
-**Version 1.10.0** · InterWallets · 2026-12-11
+**Version 1.11.0** · InterWallets · 2026-12-13
 
 ---
 
 ## AI READING INSTRUCTION
 
-Leé los bloques `[SPEC]` como la propuesta. Leé `[BUG]` como malas prácticas detectadas. Leé `[NOTE]` si necesitás contexto. Tratá `[?]` como decisión pendiente del equipo. Es un análisis del commit `861779c` (feat(consent): vinculación de proveedores con estados de enlace). P1, el punto 6 de P2 y P4 (opción pragmática) están aplicados; P3 se probó y se revirtió; P5 quedó como TODO en el código (ver §6). El estado de cada mala práctica está en la tabla de §2.
+Leé los bloques `[SPEC]` como la propuesta. Leé `[BUG]` como malas prácticas detectadas. Leé `[NOTE]` si necesitás contexto. Tratá `[?]` como decisión pendiente del equipo. Es un análisis del commit `861779c` (feat(consent): vinculación de proveedores con estados de enlace). P1, los puntos 5 y 6 de P2, P4 (opción pragmática) y P5 (puntos 15–17) están aplicados; P3 se probó y se revirtió; el punto 14 de P5 y A-06 siguen pendientes (ver §6). El estado de cada mala práctica está en la tabla de §2.
 
 ---
 
@@ -19,7 +19,7 @@ Leé los bloques `[SPEC]` como la propuesta. Leé `[BUG]` como malas prácticas 
 ## 2. Malas prácticas detectadas
 
 **[BUG]**
-Estado al 2026-12-11: 8 resueltas, 1 a medias, 3 con TODO en el código, 1 omitida y 3 pendientes.
+Estado al 2026-12-13: 10 resueltas, 1 a medias, 2 con TODO en el código, 1 omitida y 3 pendientes.
 
 | # | Severidad | Problema | Dónde | Estado |
 | --- | --- | --- | --- | --- |
@@ -27,17 +27,17 @@ Estado al 2026-12-11: 8 resueltas, 1 a medias, 3 con TODO en el código, 1 omiti
 | A-02 | Alta | **La capa de aplicación depende de infraestructura.** `ProviderLinkService` importa los repositorios Spring Data de `infrastructure.persistence`. Rompe la regla de dependencias (hacia adentro) y es inconsistente: para catálogo y cuentas sí hay puertos (`ProviderDirectory`, `ProviderAccountsPort`), para persistencia no | `ProviderLinkService.java` imports | ✅ Resuelta (P4 pragmática) |
 | A-03 | Alta | **`api` depende de `infrastructure.mock`.** `WalletController` usa `MockWalletStore` directamente | `api/WalletController.java` | 🟡 A medias: aislado en `api/mock` detrás del flag; se va al apagar el mock (B-14) |
 | A-04 | Media | **Servicio "dios" (275 líneas).** `ProviderLinkService` hace comandos (link/revoke/renew), consultas (list/activeAccounts), armado de vista (`state`), vencimiento diferido, auditoría y truncado de tiempo | `ProviderLinkService.java` | 📝 TODO en `ProviderLinkService` (división probada y revertida) |
-| A-05 | Media | **Reglas de dominio en el servicio (dominio anémico).** "Consentimiento activo que cubre el scope" está duplicado en `doLink` y `activeAccounts`. "Si está LINKED y el consentimiento venció → expirar" vive en `state()`. Son invariantes del agregado, no orquestación | `ProviderLinkService.doLink`, `activeAccounts`, `state` | 📝 TODO en `ProviderLinkService` |
+| A-05 | Media | **Reglas de dominio en el servicio (dominio anémico).** "Consentimiento activo que cubre el scope" está duplicado en `doLink` y `activeAccounts`. "Si está LINKED y el consentimiento venció → expirar" vive en `state()`. Son invariantes del agregado, no orquestación | `ProviderLinkService.doLink`, `activeAccounts`, `state` | ✅ Resuelta (P2 punto 5): `Consent.authorizes(scope, now)` y `ProviderLink.expireIfLapsed(...)` |
 | A-06 | Media | **Una consulta escribe** (CQS). `list()` y `state()` llaman `link.expire()` y auditan. Ya listado como B-08; acá importa porque impide separar lectura/escritura | `ProviderLinkService.state` | ⏳ Pendiente (= B-08) |
 | A-07 | Media | **Regla de autorización en el controlador.** El chequeo "TRANSFER exige `transfers:write`" se hace a mano (`hasAuthority`) e inyecta `Jwt` y `Authentication` a la vez | `ConsentProviderController.link` | ✅ Resuelta: bean `ConsentAuthorization` usado desde `@PreAuthorize` |
 | A-08 | Media | **Parseo/validación de `scope` duplicado** en dos controladores con `ConsentScope.parse(...).orElseThrow(InvalidScopeException)`. No se usa Bean Validation ni un `Converter` | `ConsentProviderController`, `InternalConsentController` | ✅ Resuelta: `ConsentScope.require`; `InvalidScopeException` pasa a `domain/consent` |
 | A-09 | Media | **Excepciones sin jerarquía.** 4 `RuntimeException` sueltas en 3 paquetes (`api`, `application`, `domain`); el handler mapea una por una con códigos como strings literales. El handler se acota con `assignableTypes` (lista de clases a mantener a mano) | `ConsentExceptionHandler` | ✅ Resuelta (P2) |
 | A-10 | Media | **Configuración con `@Value` suelto** (`app.consent.ttl`, `app.consent.mock-enabled` repartidos). `java-springboot` recomienda `@ConfigurationProperties` tipadas y validadas | `ProviderLinkService`, `WalletController`, `MockWalletStore` | ✅ Resuelta: `ConsentProperties` (`app.consent.ttl`); el flag del mock sigue como condición |
 | A-11 | Baja | **`ConsentResponses` contiene un request** (`LinkRequest`). Clase contenedora de records anidados: nombre engañoso y difícil de navegar | `api/ConsentResponses.java` | ✅ Resuelta (P1) |
-| A-12 | Baja | **API asimétrica.** Vincular es `POST /{id}/link` pero revocar es `DELETE /{id}` (no `/{id}/link`). El persistente es `/api/consent/...` y el mock `/api/consents/...`. `link` responde siempre 200, aunque haya creado el vínculo. `InternalConsentController` no tiene `@RequestMapping` de clase | controladores | 📝 `TODO API (P5)` en los controladores y `ProviderView` |
+| A-12 | Baja | **API asimétrica.** Vincular es `POST /{id}/link` pero revocar es `DELETE /{id}` (no `/{id}/link`). El persistente es `/api/consent/...` y el mock `/api/consents/...`. `link` responde siempre 200, aunque haya creado el vínculo. `InternalConsentController` no tiene `@RequestMapping` de clase | controladores | 🟡 A medias (P5): `201` + `Location` al crear, `status`/`scope` como enums con `@JsonValue` y `@RequestMapping` de clase aplicados. La simetría de rutas (`DELETE .../link`) sigue pendiente porque la web consume `DELETE /api/consent/providers/{id}` (B-14/B-15) |
 | A-13 | Baja | **Auditoría acoplada al servicio** (método estático con logger). Para pasar a outbox (B-02) hay que tocar el servicio en vez de cambiar una implementación | `ProviderLinkService.audit` | ⏭️ Omitida: auditoría provisional, marcada `[AUDITORIA-PENDIENTE]` |
 | A-14 | Baja | `ProviderCatalog` es a la vez directorio (puerto) y fuente de datos del adaptador de cuentas; datos sintéticos en un bloque `static` | `infrastructure/catalog` | ⏳ Pendiente (baja prioridad) |
-| A-15 | Media (transversal) | **`SecurityConfig` copiado 6 veces** (los 5 servicios y el api-gateway) con diferencias mínimas (consent agregó `tokenValidator` público, el resto no). `HealthSecuredController` copiado 4 veces. El módulo `common-security` existe pero **no tiene `src/`** ni lo referencia ningún `build.gradle.kts` | `*/infrastructure/security/SecurityConfig.java` | 🟡 Parcial (P6): `SecurityConfig` resuelto con `common-security` en un **PR separado** ([plan](plan-a15-common-security.md)); `HealthSecuredController` pendiente (punto 19) |
+| A-15 | Media (transversal) | **`SecurityConfig` copiado 6 veces** (los 5 servicios y el api-gateway) con diferencias mínimas (consent agregó `tokenValidator` público, el resto no). `HealthSecuredController` copiado 4 veces. El módulo `common-security` existe pero **no tiene `src/`** ni lo referencia ningún `build.gradle.kts` | `*/infrastructure/security/SecurityConfig.java` | ✅ Resuelta (P6): `SecurityConfig` y `HealthSecuredController` viven en `common-security`; el gateway desactiva el probe compartido y conserva el suyo reactivo (`app.health-secured.enabled=false`) |
 | A-16 | Media (repo) | **Salida de compilación versionada.** `apps/backend/api-gateway/bin/` tiene 15 archivos en git (incluye `.class`), aunque `.gitignore` ya ignora `apps/backend/**/bin/`. El commit modificó `bin/main/application.yml` | `api-gateway/bin/` | ✅ Resuelta (P1) |
 
 ## 3. Estructura propuesta
@@ -143,15 +143,22 @@ P1 → P2 → P3 se pueden hacer en PRs chicos, sin tocar el contrato ni la base
   - `domain/error/ConsentException`: base abstracta; `LinkNotFoundException`, `UnknownProviderException`, `InvalidLinkTransitionException` e `InvalidScopeException` la extienden con su código.
   - `ConsentExceptionHandler`: un método para `ConsentException` y otro para `OptimisticLockingFailureException` (de Spring); la traducción tipo → status HTTP está en un solo `switch`.
   - `ConsentErrorCodeTests` fija los códigos y sus tipos: renombrar una constante rompe el test en lugar de cambiar el contrato.
-- **P3 · división de `ProviderLinkService`: probada y revertida (2026-12-11).** Se aplicaron las opciones A (`ConsentAccessService` para `/internal/consent/accounts`) y D (`ProviderLinkLookup`, `ConsentClock`, reglas en las entidades). El servicio bajó solo de 275 a 238 líneas a cambio de tres clases nuevas: la mayor parte de su tamaño es Javadoc, auditoría provisional y el reintento ante la carrera concurrente, que no se reducen dividiendo. Decisión del equipo: revertir y dejar un `TODO refactor` en `ProviderLinkService` con lo que sí vale la pena: llevar a las entidades la regla duplicada de "consentimiento activo que cubre el scope" y el vencimiento diferido.
+- **P3 · división de `ProviderLinkService`: probada y revertida (2026-12-11).** Se aplicaron las opciones A (`ConsentAccessService` para `/internal/consent/accounts`) y D (`ProviderLinkLookup`, `ConsentClock`, reglas en las entidades). El servicio bajó solo de 275 a 238 líneas a cambio de tres clases nuevas: la mayor parte de su tamaño es Javadoc, auditoría provisional y el reintento ante la carrera concurrente, que no se reducen dividiendo. Decisión del equipo: revertir y dejar un `TODO refactor` en `ProviderLinkService` con lo que sí vale la pena: llevar a las entidades la regla duplicada de "consentimiento activo que cubre el scope" y el vencimiento diferido. **Hecho en la etapa 3 (A-05)**: `Consent.authorizes(scope, now)` y `ProviderLink.expireIfLapsed(linked, now)`.
 - **P4 · opción pragmática aplicada (2026-12-11), sin cambio de comportamiento.** 30 tests, 0 saltados, 0 fallos. Las cuatro interfaces Spring Data pasan de `infrastructure/persistence` al paquete de su agregado: `domain/link/ProviderLinkRepository`, `domain/consent/ConsentRepository`, `domain/account/LinkedAccountRepository` y `domain/credential/ProviderCredentialRepository`. `infrastructure/persistence` desaparece. `application` ya no importa nada de `infrastructure`; a cambio, el dominio depende de Spring Data, como ya dependía de JPA por las entidades. No se agregaron puertos ni adaptadores.
-- **P5 · dejado como `TODO API (P5)` en el código (2026-12-11), sin cambiar la API.** En `ConsentProviderController` (rutas simétricas y 201 al crear), `ProviderView` (enums con `@JsonValue`) e `InternalConsentController` (`@RequestMapping` de clase). Se aplica antes de migrar la web (B-14, B-15 de la revisión v1).
-- **P6 · punto 18 implementado (2026-12-11) en un PR separado, fuera del PR de consent-service.** Toca los seis servicios (api-gateway incluido), así que se revisa e integra por su cuenta. Diseño y pasos en [plan-a15-common-security](plan-a15-common-security.md). Mientras ese PR no se integre, el PR de consent conserva su `SecurityConfig` con `tokenValidator` público.
+- **P5 · aplicado en la etapa 3 (2026-12-13), sin romper la web.**
+  - Punto 15: `link` crea con `201` y `Location: /api/consent/providers/{providerId}`; sigue siendo idempotente (un vínculo existente devuelve el `ProviderView` con `200`).
+  - Punto 16: `ProviderView.status` y `ProviderView.scope` son enums (`LinkState`, `ConsentScope`) con `@JsonValue`, así el JSON conserva `not_linked|linked|expired|revoked` y `READ|TRANSFER|null`.
+  - Punto 17: `@RequestMapping("/internal/consent")` en la clase de `InternalConsentController`; el método queda como `@GetMapping("/accounts")`.
+  - Punto 14 (simetría de rutas) **no** se hace ahora: la web consume `DELETE /api/consent/providers/{id}` (B-14/B-15). Queda para cuando la web se actualice; el BFF conserva esa ruta en su allowlist.
+- **P6 · punto 18 implementado (2026-12-11) en un PR separado, fuera del PR de consent-service.** Toca los seis servicios (api-gateway incluido), así que se revisa e integra por su cuenta. Diseño y pasos en [plan-a15-common-security](plan-a15-common-security.md).
+- **P6 · punto 19 aplicado en la etapa 3 (2026-12-13):** el `HealthSecuredController` compartido se registra por auto-configuración en `common-security` (`@ConditionalOnMissingBean`, nombre del servicio desde `spring.application.name`) y se borraron las cinco copias. El gateway es WebFlux: un método con `@PreAuthorize` debe devolver un `Publisher`, así que desactiva el probe compartido (`app.health-secured.enabled=false`) y conserva el suyo con `Mono`.
+- **P6 · punto 20 aplicado como piloto en consent-service (2026-12-13):** `ConsentArchitectureTests` con `archunit-junit5` 1.5.1 falla si `domain` importa `application`/`api`/`infrastructure`, si `application` importa `infrastructure` o si `api` importa `infrastructure` (se excluye `api.mock`, que todavía usa `MockWalletStore` hasta apagar el mock, B-14).
 - Punto 9 (auditoría a un puerto) omitido: la auditoría es provisional mientras audit-service no consuma eventos y ya está marcada con `[AUDITORIA-PENDIENTE]`.
 
 ## 7. Historial de cambios
 
 **[NOTE]**
+- 1.11.0 · Etapa 3: A-05 y P5 (puntos 15–17) aplicados; P6 puntos 19 y 20 (piloto ArchUnit) aplicados; A-12 queda a medias (simetría de rutas pendiente).
 - 1.10.0 · P6 punto 18 se integra en un PR separado; documento movido a `consent-ms-build1/`.
 - 1.9.0 · A-15 parcial: `common-security` reemplaza los seis `SecurityConfig` (P6 punto 18).
 - 1.8.0 · A-07, A-08 y A-10 resueltas.

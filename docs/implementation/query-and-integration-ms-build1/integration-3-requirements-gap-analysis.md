@@ -1,5 +1,5 @@
 # Integración 3: lo construido frente a los requisitos 01–09
-**Version 1.6.0** · InterWallets · 2026-12-13
+**Version 1.7.0** · InterWallets · 2026-12-13
 
 ---
 
@@ -14,7 +14,7 @@ Leé los bloques `[SPEC]` como el estado verificado de cada requisito después d
 **[NOTE]**
 - **Alcance:** Billeteras, Saldos y Movimientos de punta a punta (web → BFF → api-gateway → consent-service, query-service, integration-service → sim-a, sim-b). Transferencias, eventos y auditoría quedaron fuera de este build.
 - **Evidencia:**
-  - lectura del código y tests (web 25, consent-service 30, integration-service 20, query-service 33, sim-a 3, sim-b 3);
+  - lectura del código y tests (web 25, consent-service 35, integration-service 21, query-service 37, sim-a 3, sim-b 3);
   - prueba de punta a punta con los simuladores, hecha por el equipo después del build.
 - **Línea base:** la columna «Estado declarado» de [04-use-cases-traceability §3](../../specification/04-use-cases-traceability.md#3-matriz-requisito--caso-de-uso-componente-amenaza-y-estado-declarado). Para RF-09 a RF-13, RF-16, RF-18 y RF-33, esa columna quedó desactualizada.
 
@@ -249,11 +249,39 @@ Rama `fix/query-integration-reliability`. Cierra BP-01 a BP-03 y la parte de men
 
 **Verificación local:** ver §7.4 para el arranque con Compose y `resetData`. Para esta etapa alcanza con los tests (`./gradlew :backend:query-service:test :backend:integration-service:test`); no hace falta reconstruir imágenes porque no cambió ningún contrato.
 
+### 8.6 Correcciones aplicadas (etapa 3, 2026-12-13)
+
+**[SPEC]**
+Rama `refactor/layering-and-contracts`, encima de `fix/query-integration-reliability` (etapa 2). Cierra BP-04 a BP-13 y, en consent-service, A-05, A-12 (parcial) y P5/P6 de la [propuesta de arquitectura](../consent-ms-build1/consent-service-architecture-proposal.md). El JSON que consume la web se conserva (enums con `@JsonValue`, fechas ISO-8601, mismos estados HTTP).
+
+| # | Cambio | Dónde | Evidencia |
+| --- | --- | --- | --- |
+| BP-04 | Los tres servicios responden errores RFC 9457 `ProblemDetail` con un `code` estable. query-service estrena `QueryExceptionHandler` (`basePackageClasses = QueryController`): 503 `consent_unavailable`, 401/403 `authorization_rejected`, 400 `invalid_range`, 502 `unexpected_downstream`, 5xx `downstream_error`; integration-service reemplaza su `ProviderError` por `ProblemDetail` con `type=urn:interwallets:integration:<code>`, `provider`, `retryable` y `occurredAt`. | `QueryExceptionHandler`, `InternalIntegrationController` | `RemoteQueryHttpTests` (401/403, 503 `consent_unavailable`, 400 `invalid_range`), `IntegrationServiceApplicationTests` (404/503, `retryable`) |
+| BP-05 | `GET /api/queries/movements` acepta `from`/`to` (instantes ISO-8601, inclusivos) y los propaga a integration-service; un rango invertido responde 400 sin llamar a nadie. El tope `app.query.max-movements` (2000 por defecto) recorta el historial ya ordenado, así que se conservan los más nuevos. | `QueryController`, `QueryReader`, `ProviderReads`, `IntegrationServiceClient`, `RemoteQueryReader`, `QueryProperties`, `MockQueryFixtures` | `relaysTheDateRangeToTheProviderReads`, `keepsTheNewestMovementsWhenTheCapIsReached`, `forwardsTheDateRangeToIntegration`, `rejectsAnInvertedDateRangeWithoutCallingDownstream`, `relaysTheDateRangeAsQueryParameters` |
+| BP-06 | Los adaptadores HTTP (`SimA`, `SimB`, `SimC`) y el puerto de lecturas salen de `domain/port` y pasan a `infrastructure/adapter`; en `domain` quedan el puerto `ProviderAdapter` y las excepciones. | `integration/infrastructure/adapter` | compilación + tests de adaptadores movidos al paquete destino |
+| BP-07 | 408 y 429 → `ProviderUnavailableException` (503, reintentable); 401/403 → `ProviderCredentialsException` (502); 5xx → `provider_error`; otro 4xx → `MalformedProviderResponse`. | `ProviderReads` (`call`), `ProviderCredentialsException` | `classifiesThrottlingTimeoutsAndRejectedCredentials` |
+| BP-08 | `QueryResponses` usa enums (`ProviderAvailability`, `MovementKind`, `MovementStatus`, `BalanceType`) e `Instant`; la serialización conserva los strings de la web (`ok|unavailable`, `credit|debit`, `completed`) y las fechas ISO-8601. `MovementOrder` compara instantes, no textos. | `QueryResponses`, `MovementOrder`, `BalanceTotals`, `MockQueryFixtures` | `MovementOrderTests.comparesInstantsNotText`, `convertsAmountsToTheMinorUnit` |
+| BP-09 | `POST /api/consent/providers/{id}/link` responde 201 con `Location: /api/consent/providers/{providerId}` al crear; el BFF reenvía `Location`. | `ConsentProviderController`, `apps/web/app/api/bff/[...path]/route.ts` | `ConsentProviderApiTests` (con Docker) |
+| BP-10 | Se eliminan `/api/queries/accounts/{id}/balance` y `/movements` (leían todas las cuentas para devolver una y ninguna pantalla los usaba), sus entradas en la allowlist del BFF y su test. | `QueryController`, `apps/web/lib/server/bff-routes.ts` | `bff-routes.test.ts` rechaza las rutas retiradas |
+| BP-11 | `ProviderAdapterConfiguration` inyecta `RetryRegistry` y `CircuitBreakerRegistry`: si falta el registro, el servicio no arranca en lugar de usar valores por defecto. | `ProviderAdapterConfiguration` | `bindsTheResilienceInstancesOfEachProvider` (con Docker) |
+| BP-12 | Se quitan `resilience4j.timelimiter` y `resilience4j.bulkhead` de integration-service: no tenían efecto y sugerían una protección inexistente. | `integration-service/application.yml` | — |
+| BP-13 | Un solo `CallContext.CORRELATION_ID` en query-service; `Clock` inyectado en `InternalIntegrationController`; `@RequestMapping("/internal/consent")` de clase en `InternalConsentController`. | `CallContext`, `DownstreamHeaders`, `QueryController`, `IntegrationServiceApplication`, `InternalConsentController` | `IntegrationServiceClientTests`, `ConsentServiceClientTests` |
+| A-05 | Las invariantes salen del servicio al agregado: `Consent.authorizes(scope, now)` y `ProviderLink.expireIfLapsed(linked, now)`. | `Consent`, `ProviderLink`, `ProviderLinkService` | `ProviderLinkLifecycleTests` |
+| A-12 / P5 | `ProviderView.status`/`scope` pasan a enums (`LinkState`, `ConsentScope`) con `@JsonValue`; `link` responde 201 + `Location`. La simetría de rutas (`DELETE .../link`) queda pendiente porque la web usa `DELETE /api/consent/providers/{id}`. | `ProviderView`, `LinkState`, `ConsentScope`, `ConsentProviderController` | `ConsentProviderApiTests` (con Docker) |
+| P6 #19 | Un único `/health-secured` en `common-security` por auto-configuración (`@ConditionalOnMissingBean`, nombre desde `spring.application.name`); se borran las cinco copias. El gateway es WebFlux y desactiva el probe compartido (`app.health-secured.enabled=false`) porque `@PreAuthorize` reactivo exige devolver un `Publisher`. | `HealthSecuredEndpointAutoConfiguration`, `HealthSecuredController` | `GatewaySecurityTests` (gateway), tests de seguridad de los servicios |
+| P6 #20 | Piloto de ArchUnit en consent-service (`archunit-junit5` 1.5.1): `domain` no importa `application`/`api`/`infrastructure`; `application` no importa `infrastructure`; `api` no importa `infrastructure` (se excluye `api.mock`, que usa `MockWalletStore` hasta apagar el mock). | `ConsentArchitectureTests` | 3 tests |
+| B-10 | CI verifica `docker version`/`docker info` antes de los tests y falla si algún XML de resultados tiene tests saltados. | `.github/workflows/ci.yml` | — |
+| B-12 | Se mantiene el comportamiento actual: bajar de `TRANSFER` a `READ` exige revocar y volver a vincular. Queda como decisión del equipo, documentada en la revisión v1. | `ProviderLinkService` | — |
+
+**Tests:** query-service 37 (antes 33), integration-service 21 (antes 20), consent-service 35 (antes 30) y common-security 11; `.\gradlew.bat build` en verde el 2026-12-13. Sin Docker, los tests con Testcontainers se saltan (17 en consent, 7 en integration, 1 en gateway, 4 en audit, 6 en transfer): son 133 en total, 35 saltados.
+
+**Compatibilidad con la web:** sin cambios en los componentes; la allowlist del BFF pierde dos rutas que nadie usaba y gana el reenvío de `Location`. `pnpm test:web` en verde para `bff-routes.test.ts`.
+
 ## 9. Siguientes pasos
 
 **[SPEC]**
 - **Cierre del incremento 1:** hecho (§7); falta repetir la prueba de punta a punta y etiquetar la versión.
-- **Buenas prácticas (§8):** BP-01 a BP-03 y RNF-41 aplicados en la etapa 2 (§8.5); siguen BP-04 a BP-07 (medios) y BP-08 a BP-13 (menores).
+- **Buenas prácticas (§8):** BP-01 a BP-13 aplicados en las etapas 2 y 3 (§8.5, §8.6).
 - **Incremento 2 (resiliencia):**
   - alinear tiempo de espera, reintentos y plazo de query-service;
   - bulkhead;
@@ -268,6 +296,7 @@ Rama `fix/query-integration-reliability`. Cierra BP-01 a BP-03 y la parte de men
 ## 10. Historial de cambios
 
 **[NOTE]**
+- 1.7.0 · §8.6: etapa 3 aplicada (BP-04 a BP-13, A-05/A-12/P5/P6, B-10 y la decisión sobre B-12) con sus tests; «Siguientes pasos» actualizado.
 - 1.6.0 · §8.5: etapa 2 aplicada (BP-01 a BP-03 y RNF-41) con sus tests; «Siguientes pasos» actualizado.
 - 1.5.0 · §8: revisión de buenas prácticas de API y Java (BP-01 a BP-13); «Siguientes pasos» e «Historial» pasan a §9 y §10.
 - 1.4.1 · Enlaces ajustados a la carpeta `query-and-integration-ms-build1/` y al plan completo.

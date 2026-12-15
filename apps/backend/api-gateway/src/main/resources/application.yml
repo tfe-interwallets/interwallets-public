@@ -107,6 +107,10 @@ management:
         enabled: ${METRICS_EXPORT_ENABLED:false}
 
 app:
+  # The shared /health-secured probe of common-security returns a plain object; on this reactive stack a
+  # @PreAuthorize method must return a Publisher, so the gateway keeps its own Mono-based probe.
+  health-secured:
+    enabled: false
   security:
     audience: ${JWT_AUDIENCE:interwallets-api}
     # common-security: actuator health/info are always public; these are the gateway's additions.

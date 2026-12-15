@@ -31,8 +31,31 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # B-10: the @Testcontainers classes use disabledWithoutDocker = true, so without a daemon
+      # they would SKIP silently and the gate would pass with no real evidence. Fail fast instead.
+      - name: Verify Docker is available
+        run: |
+          set -euo pipefail
+          docker version
+          docker info >/dev/null
+          echo "Docker is available"
+
       - name: Run backend tests
         run: ./gradlew --no-daemon test
+
+      # Belt and braces: fail if any test was skipped (Testcontainers or an assumption),
+      # so a green CI run always means the integration tests actually executed.
+      - name: Ensure no tests were skipped
+        if: always()
+        run: |
+          set -euo pipefail
+          shopt -s globstar nullglob
+          hits=$(grep -Rl 'skipped="[1-9]' apps/backend/**/build/test-results/test/*.xml || true)
+          if [ -n "$hits" ]; then
+            echo "Skipped tests found in:"
+            echo "$hits"
+            exit 1
+          fi
 
       - name: Upload test reports
         if: failure()

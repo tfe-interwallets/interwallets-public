@@ -137,6 +137,26 @@ describe("BFF route", () => {
     expect(init.body).toBe('{"amount":100}');
   });
 
+  it("forwards the Location of a created resource (BP-09)", async () => {
+    fetchMock.mockResolvedValue(
+      new Response(null, {
+        status: 201,
+        headers: { Location: "/api/provider-links/link-1" },
+      }),
+    );
+
+    const response = await POST(
+      new Request("http://web/api/bff/transfers", {
+        method: "POST",
+        body: "{}",
+      }),
+      context("transfers"),
+    );
+
+    expect(response.status).toBe(201);
+    expect(response.headers.get("Location")).toBe("/api/provider-links/link-1");
+  });
+
   it("does not send an Idempotency-Key header that the browser did not send", async () => {
     fetchMock.mockResolvedValue(new Response("{}", { status: 200 }));
 

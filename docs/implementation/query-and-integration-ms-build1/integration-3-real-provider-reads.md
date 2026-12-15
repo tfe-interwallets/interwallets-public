@@ -52,7 +52,7 @@ Además, `ConsentServiceClient` (query-service) también es un stub vacío: hoy 
 **[NOTE]**
 Lo que ya está listo y se reutiliza:
 - `compose.yml` (raíz) define `sim-a`, `sim-b` y `sim-c` bajo el perfil `sims` y le pasa a integration-service `SIM_A_URL=http://sim-a:9001` (y B, C).
-- `integration-service/application.yml` ya tiene `app.providers.sim-a.base-url` y `resilience-instance`, y las instancias `resilience4j` `sim-a|b|c` (retry, circuit breaker, bulkhead, time limiter).
+- `integration-service/application.yml` ya tiene `app.providers.sim-a.base-url` y `resilience-instance`, y las instancias `resilience4j` `sim-a|b|c` (retry y circuit breaker; los bloques `timelimiter` y `bulkhead`, que no tenían efecto, se quitaron en la etapa 3 — BP-12).
 - `ProviderAdapter` (puerto) y `ProviderAdapterRegistry` ya resuelven el adaptador por código de proveedor.
 - `common-model` ya define `Account`, `Balance` y `Movement`.
 - `query-service` ya incluye `spring-cloud-starter-loadbalancer` para llamar a `lb://integration-service`.

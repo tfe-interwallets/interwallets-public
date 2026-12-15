@@ -84,6 +84,18 @@ public class ProviderLink {
         updatedAt = now;
     }
 
+    /**
+     * LINKED → EXPIRED when the current consent is no longer active (A-05, T-18). Returns {@code true} only when
+     * this call performed the transition, so the caller can audit it. Any other status is left untouched.
+     */
+    public boolean expireIfLapsed(boolean consentActive, Instant now) {
+        if (status == ProviderLinkStatus.LINKED && !consentActive) {
+            expire(now);
+            return true;
+        }
+        return false;
+    }
+
     /** EXPIRED → LINKED after a new consent is granted. A LINKED link stays LINKED. */
     public void reactivate(Instant now) {
         if (status == ProviderLinkStatus.REVOKED) {

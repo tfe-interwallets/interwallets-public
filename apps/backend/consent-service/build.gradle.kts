@@ -23,4 +23,6 @@ dependencies {
 
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
     testImplementation("org.testcontainers:testcontainers-postgresql")
+    // Architecture rules (P6 #20): protects the hexagonal layering of this reference service.
+    testImplementation("com.tngtech.archunit:archunit-junit5:1.5.1")
 }

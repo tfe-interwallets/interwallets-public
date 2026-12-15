@@ -290,9 +290,7 @@ seguridad automatizados hacen esta misma verificación con un JWT firmado localm
 | Servicio | Método y ruta | Autorización | Respuesta |
 | --- | --- | --- | --- |
 | query | `GET /api/queries/balances` | `SCOPE_accounts:read` | Saldo por billetera (`BalanceSnapshot`). |
-| query | `GET /api/queries/movements` | `SCOPE_accounts:read` | Historial unificado (`MovementHistory`). |
-| query | `GET /api/queries/accounts/{id}/balance` | `SCOPE_accounts:read` | Saldo de una cuenta; 404 si no existe. |
-| query | `GET /api/queries/accounts/{id}/movements` | `SCOPE_accounts:read` | Movimientos de una cuenta; 404 si no existe. |
+| query | `GET /api/queries/movements?from=&to=` | `SCOPE_accounts:read` | Historial unificado (`MovementHistory`); `from`/`to` son instantes ISO-8601 opcionales e inclusivos. |
 | transfer | `GET /api/transfers` | `SCOPE_accounts:read` | Saldos por cuenta e historial (`TransferSnapshot`). |
 | transfer | `POST /api/transfers` + header `Idempotency-Key` | `SCOPE_transfers:write` | `TransferResult`; 400 si el borrador o la clave son inválidos. |
 | transfer | `POST /api/transfers/{id}/check` | `SCOPE_transfers:write` | `TransferResult`; una pendiente pasa a completada; 404 si no existe. |

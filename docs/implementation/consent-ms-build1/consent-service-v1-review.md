@@ -1,5 +1,5 @@
 # consent-service v1 frente a la especificación
-**Version 1.4.0** · InterWallets · 2026-12-11
+**Version 1.5.0** · InterWallets · 2026-12-13
 
 ---
 
@@ -108,6 +108,8 @@ Revisado de nuevo el 2026-12-11 después de los refactors de la [propuesta de ar
 
 La unificación de la seguridad en el módulo `common-security` (A-15, P6 punto 18) va en un **PR separado**, porque cambia los seis servicios y no solo consent-service. No cambia el estado de ninguna brecha: B-11 sigue resuelta con las mismas reglas de validación. Ver [plan-a15-common-security](plan-a15-common-security.md).
 
+**Etapa 3 (2026-12-13):** el contrato que consume la web se conserva. `POST /api/consent/providers/{id}/link` responde `201` + `Location` cuando crea el vínculo (la web lo ignora y sigue leyendo el cuerpo); `status` y `scope` pasan a enums con `@JsonValue`, que serializan los mismos strings. B-15 (divergencia mock/API) sigue pendiente; B-14 tampoco cambia.
+
 **Resueltas**
 
 | # | Qué se hizo |
@@ -115,6 +117,7 @@ La unificación de la seguridad en el módulo `common-security` (A-15, P6 punto 
 | B-06 | `UserDeletedEvent(String sub, Instant occurredAt)`: misma identidad que `provider_link.user_sub` |
 | B-09 | El test de revocación comprueba que `/internal/consent/accounts` queda vacío (READ y TRANSFER) |
 | B-11 | Test `rejectsExpiredForeignOrForgedTokens`: token vencido, otra audiencia, otro emisor, firmado con otra clave y payload alterado → 401, sin crear vínculos. El decoder de tests ahora usa el mismo validador que producción (`SecurityConfig.tokenValidator`; en el PR separado de `common-security` pasa a `JwtValidation.validator`); antes no validaba la audiencia |
+| B-10 | CI verifica Docker antes de correr los tests y falla si algún XML de resultados tiene tests saltados (`.github/workflows/ci.yml`), así que un verde ya no puede significar «todo saltado» |
 
 **Mitigadas en forma provisional**
 
@@ -132,8 +135,7 @@ La unificación de la seguridad en el módulo `common-security` (A-15, P6 punto 
 | B-05 | Sacar `transfers:write` de los scopes por defecto; agregar un usuario solo `wallet-viewer` | Ticket de Keycloak, junto con B-01 |
 | B-07 | Evidencia de consentimiento «informado» (RNF-03): guardar qué versión del texto aceptó el usuario. Se implementó y se retiró el 2026-12-11 por decisión del equipo; queda como pendiente | Cuando se decida cómo mostrar y versionar el texto en la web |
 | B-08 | Vencimiento persistido de forma diferida | Solo si la auditoría necesita el instante exacto |
-| B-10 | Tests de API que se saltan sin Docker | CI: exigir Docker o fallar si se saltan |
-| B-12 | [?] Permitir bajar de TRANSFER a READ sin revocar | Decisión del equipo |
+| B-12 | [?] Permitir bajar de TRANSFER a READ sin revocar | Decisión del equipo. En la etapa 3 se mantiene el comportamiento actual y se documenta: revocar y volver a vincular con `READ` |
 | B-13 | `/internal/consent/accounts?scope=TRANSFER` solo exige `accounts:read` | Opcional |
 | B-14 | El mock sigue activo por defecto | Cuando la web migre a `/api/consent/providers` |
 | B-15 | **Importante.** Mock y API persistente divergen (ids de proveedor, `reactivate`, sin `expired` ni alcance): la migración de la web incluye cambios de UI | Antes de migrar la web; junto con B-14 |
@@ -152,6 +154,7 @@ Ver [report-updates](../../specification/report-updates.md), que reúne estos ca
 ## 9. Historial de cambios
 
 **[NOTE]**
+- 1.5.0 · Etapa 3: B-10 resuelta en CI; B-12 documentada (se mantiene el comportamiento); contrato de la web conservado con `201`+`Location` y enums.
 - 1.4.0 · `common-security` (A-15) se integra en un PR separado; documento movido a `consent-ms-build1/`.
 - 1.3.0 · Conteo de tests actualizado a 30; nota de que los refactors no cambian el estado de las brechas.
 - 1.2.0 · B-15: divergencia entre el mock y la API persistente, a resolver al migrar la web.

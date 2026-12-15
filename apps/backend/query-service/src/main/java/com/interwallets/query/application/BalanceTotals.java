@@ -1,5 +1,6 @@
 package com.interwallets.query.application;
 
+import com.interwallets.common.model.BalanceType;
 import com.interwallets.query.api.QueryResponses.AccountBalance;
 import com.interwallets.query.api.QueryResponses.BalanceTotal;
 import com.interwallets.query.api.QueryResponses.ProviderBalances;
@@ -26,7 +27,7 @@ public final class BalanceTotals {
     }
 
     public static List<BalanceTotal> of(List<ProviderBalances> providers) {
-        Map<String, long[]> sums = new LinkedHashMap<>();
+        Map<Key, long[]> sums = new LinkedHashMap<>();
         Set<String> incompleteCurrencies = new HashSet<>();
         for (ProviderBalances provider : providers) {
             for (AccountBalance account : provider.accounts()) {
@@ -34,19 +35,16 @@ public final class BalanceTotals {
                     incompleteCurrencies.add(account.currency());
                     continue;
                 }
-                sums.computeIfAbsent(key(account.currency(), account.balanceType()), k -> new long[1])[0]
+                sums.computeIfAbsent(new Key(account.currency(), account.balanceType()), k -> new long[1])[0]
                         += account.cents();
             }
         }
         List<BalanceTotal> totals = new ArrayList<>();
-        sums.forEach((key, sum) -> {
-            String[] parts = key.split("\\|", 2);
-            totals.add(new BalanceTotal(parts[0], parts[1], sum[0], !incompleteCurrencies.contains(parts[0])));
-        });
+        sums.forEach((key, sum) -> totals.add(
+                new BalanceTotal(key.currency(), key.balanceType(), sum[0], !incompleteCurrencies.contains(key.currency()))));
         return totals;
     }
 
-    private static String key(String currency, String balanceType) {
-        return currency + "|" + balanceType;
+    private record Key(String currency, BalanceType balanceType) {
     }
 }

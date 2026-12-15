@@ -1,5 +1,9 @@
-package com.interwallets.integration.domain.port;
+package com.interwallets.integration.infrastructure.adapter;
 
+import com.interwallets.integration.domain.port.MalformedProviderResponse;
+import com.interwallets.integration.domain.port.ProviderCredentialsException;
+import com.interwallets.integration.domain.port.ProviderUnavailableException;
+import com.interwallets.integration.domain.port.UnknownProviderAccountException;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
@@ -37,14 +41,28 @@ final class ProviderReads {
             }
             return body;
         } catch (RestClientResponseException ex) {
-            if (ex.getStatusCode().value() == HttpStatus.NOT_FOUND.value()) {
+            int status = ex.getStatusCode().value();
+            if (status == HttpStatus.NOT_FOUND.value()) {
                 throw new UnknownProviderAccountException(providerCode);
+            }
+            // BP-07: a rejected credential is a configuration failure, not a malformed payload.
+            if (status == HttpStatus.UNAUTHORIZED.value() || status == HttpStatus.FORBIDDEN.value()) {
+                throw new ProviderCredentialsException(providerCode);
+            }
+            // BP-07: throttling and provider timeouts are transient: 503 (retryable), not 502 "malformed".
+            if (status == HttpStatus.REQUEST_TIMEOUT.value()) {
+                throw new ProviderUnavailableException(
+                        providerCode, "provider_timeout", providerCode + " timed out", ex);
+            }
+            if (status == HttpStatus.TOO_MANY_REQUESTS.value()) {
+                throw new ProviderUnavailableException(
+                        providerCode, "provider_throttled", providerCode + " throttled the request", ex);
             }
             if (ex.getStatusCode().is5xxServerError()) {
                 throw new ProviderUnavailableException(
-                        providerCode, "provider_error", providerCode + " answered " + ex.getStatusCode().value(), ex);
+                        providerCode, "provider_error", providerCode + " answered " + status, ex);
             }
-            throw malformed("unexpected status " + ex.getStatusCode().value(), ex);
+            throw malformed("unexpected status " + status, ex);
         } catch (ResourceAccessException ex) {
             // Connection refused, connect or read timeout.
             throw new ProviderUnavailableException(

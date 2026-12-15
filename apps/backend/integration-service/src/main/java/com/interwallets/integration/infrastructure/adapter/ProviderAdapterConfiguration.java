@@ -1,9 +1,6 @@
 package com.interwallets.integration.infrastructure.adapter;
 
 import com.interwallets.integration.domain.port.ProviderAdapter;
-import com.interwallets.integration.domain.port.SimAProviderAdapter;
-import com.interwallets.integration.domain.port.SimBProviderAdapter;
-import com.interwallets.integration.domain.port.SimCProviderAdapter;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import io.github.resilience4j.retry.RetryRegistry;
 import java.net.http.HttpClient;
@@ -34,13 +31,15 @@ public class ProviderAdapterConfiguration {
     ProviderAdapterConfiguration(
             ProviderProperties properties,
             ObjectProvider<RestClient.Builder> restClients,
-            ObjectProvider<RetryRegistry> retries,
-            ObjectProvider<CircuitBreakerRegistry> circuitBreakers) {
+            RetryRegistry retries,
+            CircuitBreakerRegistry circuitBreakers) {
         this.properties = properties;
         this.restClients = restClients.getIfAvailable(RestClient::builder);
-        // The registries come from resilience4j-spring-boot3 (bound to resilience4j.*); defaults only as a fallback.
-        this.retries = retries.getIfAvailable(RetryRegistry::ofDefaults);
-        this.circuitBreakers = circuitBreakers.getIfAvailable(CircuitBreakerRegistry::ofDefaults);
+        // B-11: the registries come from resilience4j-spring-boot (bound to resilience4j.*). Injecting them directly
+        // makes a missing/incomplete configuration stop the application at startup instead of silently falling back
+        // to defaults (getIfAvailable(RetryRegistry::ofDefaults)).
+        this.retries = retries;
+        this.circuitBreakers = circuitBreakers;
     }
 
     @Bean

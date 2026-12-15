@@ -3,6 +3,7 @@ package com.interwallets.query.application;
 import com.interwallets.query.api.QueryResponses.AccountRef;
 import com.interwallets.query.api.QueryResponses.BalanceSnapshot;
 import com.interwallets.query.api.QueryResponses.MovementHistory;
+import java.time.Instant;
 import java.util.List;
 
 /**
@@ -18,5 +19,6 @@ public interface QueryReader {
 
     BalanceSnapshot balances(CallContext context);
 
-    MovementHistory movements(CallContext context);
+    /** @param from lower bound (inclusive), or {@code null}; @param to upper bound (inclusive), or {@code null} */
+    MovementHistory movements(CallContext context, Instant from, Instant to);
 }

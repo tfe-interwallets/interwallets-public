@@ -1,5 +1,6 @@
 package com.interwallets.consent.domain.consent;
 
+import com.fasterxml.jackson.annotation.JsonValue;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -11,6 +12,12 @@ public enum ConsentScope {
     /** {@code TRANSFER} implies {@code READ}: operating on an account needs to see it. */
     public boolean covers(ConsentScope required) {
         return this == TRANSFER || required == READ;
+    }
+
+    /** Wire value (P5 #16): the enum name, so the API contract stays {@code READ}/{@code TRANSFER}. */
+    @JsonValue
+    public String wireValue() {
+        return name();
     }
 
     /** Case-insensitive parse; empty when the value is not a known scope. */

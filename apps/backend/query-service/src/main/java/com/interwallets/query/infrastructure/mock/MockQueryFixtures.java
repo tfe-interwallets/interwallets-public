@@ -1,11 +1,14 @@
 package com.interwallets.query.infrastructure.mock;
 
-import com.interwallets.query.api.QueryResponses;
+import com.interwallets.common.model.BalanceType;
 import com.interwallets.query.api.QueryResponses.AccountBalance;
 import com.interwallets.query.api.QueryResponses.AccountRef;
 import com.interwallets.query.api.QueryResponses.BalanceSnapshot;
 import com.interwallets.query.api.QueryResponses.Movement;
 import com.interwallets.query.api.QueryResponses.MovementHistory;
+import com.interwallets.query.api.QueryResponses.MovementKind;
+import com.interwallets.query.api.QueryResponses.MovementStatus;
+import com.interwallets.query.api.QueryResponses.ProviderAvailability;
 import com.interwallets.query.api.QueryResponses.ProviderBalances;
 import com.interwallets.query.application.BalanceTotals;
 import com.interwallets.query.application.CallContext;
@@ -60,21 +63,21 @@ public class MockQueryFixtures implements QueryReader {
             new AccountRef("00000000-0000-4000-8000-00000000b002", SIM_B, "Simulador B", "****0002", "EUR"));
 
     /** accountId → (balance type, cents). sim-a informa saldo disponible y sim-b saldo contable. */
-    private static final Map<String, Object[]> BALANCES = Map.of(
-            ACCOUNTS.get(0).accountId(), new Object[] {"AVAILABLE", 125_075L},
-            ACCOUNTS.get(1).accountId(), new Object[] {"AVAILABLE", 48_000L},
-            ACCOUNTS.get(2).accountId(), new Object[] {"LEDGER", 987_654L},
-            ACCOUNTS.get(3).accountId(), new Object[] {"LEDGER", 125_000L});
+    private static final Map<String, MockBalance> BALANCES = Map.of(
+            ACCOUNTS.get(0).accountId(), new MockBalance(BalanceType.AVAILABLE, 125_075L),
+            ACCOUNTS.get(1).accountId(), new MockBalance(BalanceType.AVAILABLE, 48_000L),
+            ACCOUNTS.get(2).accountId(), new MockBalance(BalanceType.LEDGER, 987_654L),
+            ACCOUNTS.get(3).accountId(), new MockBalance(BalanceType.LEDGER, 125_000L));
 
     private static final List<Seed> MOVEMENTS = List.of(
-            new Seed("sim-a:A-MOV-0001", 0, "Depósito", "credit", 50_000L),
-            new Seed("sim-a:A-MOV-0002", 0, "Compra", "debit", -12_050L),
-            new Seed("sim-a:A-MOV-0003", 0, "Transferencia recibida", "credit", 30_000L),
-            new Seed("sim-a:A-MOV-0004", 1, "Suscripción", "debit", -8_000L),
-            new Seed("sim-a:A-MOV-0005", 1, "Reembolso", "credit", 20_000L),
-            new Seed("sim-b:B-TXN-0001", 2, "payroll", "credit", 250_000L),
-            new Seed("sim-b:B-TXN-0002", 2, "groceries", "debit", -52_000L),
-            new Seed("sim-b:B-TXN-0003", 3, "refund", "credit", 100_000L));
+            new Seed("sim-a:A-MOV-0001", 0, "Depósito", MovementKind.CREDIT, 50_000L),
+            new Seed("sim-a:A-MOV-0002", 0, "Compra", MovementKind.DEBIT, -12_050L),
+            new Seed("sim-a:A-MOV-0003", 0, "Transferencia recibida", MovementKind.CREDIT, 30_000L),
+            new Seed("sim-a:A-MOV-0004", 1, "Suscripción", MovementKind.DEBIT, -8_000L),
+            new Seed("sim-a:A-MOV-0005", 1, "Reembolso", MovementKind.CREDIT, 20_000L),
+            new Seed("sim-b:B-TXN-0001", 2, "payroll", MovementKind.CREDIT, 250_000L),
+            new Seed("sim-b:B-TXN-0002", 2, "groceries", MovementKind.DEBIT, -52_000L),
+            new Seed("sim-b:B-TXN-0003", 3, "refund", MovementKind.CREDIT, 100_000L));
 
     private final Clock clock = Clock.systemUTC();
 
@@ -91,39 +94,43 @@ public class MockQueryFixtures implements QueryReader {
     @Override
     public BalanceSnapshot balances(CallContext context) {
         Instant now = now();
-        String updatedAt = now.minus(Duration.ofMinutes(5)).toString();
+        Instant updatedAt = now.minus(Duration.ofMinutes(5));
         List<ProviderBalances> providers = PROVIDER_NAMES.entrySet().stream()
                 .map(provider -> new ProviderBalances(
                         provider.getKey(),
                         provider.getValue(),
-                        QueryResponses.PROVIDER_OK,
+                        ProviderAvailability.OK,
                         ACCOUNTS.stream()
                                 .filter(account -> account.providerId().equals(provider.getKey()))
                                 .map(account -> {
-                                    Object[] balance = BALANCES.get(account.accountId());
+                                    MockBalance balance = BALANCES.get(account.accountId());
                                     return new AccountBalance(account.accountId(), account.maskedRef(),
-                                            account.currency(), (String) balance[0], (Long) balance[1], updatedAt,
-                                            false);
+                                            account.currency(), balance.type(), balance.cents(), updatedAt, false);
                                 })
                                 .toList()))
                 .toList();
-        return new BalanceSnapshot(now.toString(), providers, BalanceTotals.of(providers));
+        return new BalanceSnapshot(now, providers, BalanceTotals.of(providers));
     }
 
     @Override
-    public MovementHistory movements(CallContext context) {
+    public MovementHistory movements(CallContext context, Instant from, Instant to) {
         Instant now = now();
         List<Movement> movements = MOVEMENTS.stream()
                 .map(seed -> {
                     AccountRef account = accountOf(seed);
-                    return new Movement(seed.id(), account.accountId(), seed.title(), seed.kind(), "completed",
-                            now.minus(Duration.ofHours(3L + seed.daysAgo() * 24L + MOVEMENTS.indexOf(seed)))
-                                    .toString(),
-                            seed.cents(), account.currency());
+                    Instant occurredAt = now.minus(
+                            Duration.ofHours(3L + seed.daysAgo() * 24L + MOVEMENTS.indexOf(seed)));
+                    return new Movement(seed.id(), account.accountId(), seed.title(), seed.kind(),
+                            MovementStatus.COMPLETED, occurredAt, seed.cents(), account.currency());
                 })
+                .filter(movement -> withinRange(movement.occurredAt(), from, to))
                 .sorted(MovementOrder.NEWEST_FIRST)
                 .toList();
-        return new MovementHistory(now.toString(), ACCOUNTS, movements, List.of());
+        return new MovementHistory(now, ACCOUNTS, movements, List.of());
+    }
+
+    private static boolean withinRange(Instant instant, Instant from, Instant to) {
+        return (from == null || !instant.isBefore(from)) && (to == null || !instant.isAfter(to));
     }
 
     /** A-MOV-0001..0003 → A-0001 (ARS); A-MOV-0004..0005 → A-0002 (USD); B-TXN-0001..0002 → B10001; 0003 → B10002. */
@@ -141,6 +148,9 @@ public class MockQueryFixtures implements QueryReader {
         return clock.instant().truncatedTo(ChronoUnit.SECONDS);
     }
 
-    private record Seed(String id, int daysAgo, String title, String kind, long cents) {
+    private record MockBalance(BalanceType type, long cents) {
+    }
+
+    private record Seed(String id, int daysAgo, String title, MovementKind kind, long cents) {
     }
 }

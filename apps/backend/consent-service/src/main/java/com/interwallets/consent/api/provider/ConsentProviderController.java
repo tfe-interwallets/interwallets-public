@@ -6,8 +6,8 @@ import com.interwallets.consent.api.provider.dto.ProvidersResponse;
 import com.interwallets.consent.application.ProviderLinkService;
 import com.interwallets.consent.application.model.LinkResult;
 import com.interwallets.consent.domain.consent.ConsentScope;
+import java.net.URI;
 import java.util.List;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -59,8 +59,12 @@ public class ConsentProviderController {
             @PathVariable String providerId,
             @RequestBody(required = false) LinkRequest body) {
         LinkResult result = service.link(jwt.getSubject(), providerId, scope(body));
-        return ResponseEntity.status(result.created() ? HttpStatus.CREATED : HttpStatus.OK)
-                .body(ProviderView.of(result.state()));
+        ProviderView view = ProviderView.of(result.state());
+        if (!result.created()) {
+            return ResponseEntity.ok(view);
+        }
+        URI location = URI.create("/api/consent/providers/" + providerId);
+        return ResponseEntity.created(location).body(view);
     }
 
     /** Revokes the link and its consent (RF-06). Idempotent. */

@@ -2,11 +2,14 @@ package com.interwallets.integration.domain.port;
 
 /**
  * Failure of a provider read, already normalised by the adapter. The internal API maps each subtype to one HTTP
- * status: {@link UnknownProviderAccountException} 404, {@link ProviderUnavailableException} 503 and
- * {@link MalformedProviderResponse} 502.
+ * status: {@link UnknownProviderAccountException} 404, {@link ProviderUnavailableException} 503,
+ * {@link MalformedProviderResponse} 502 and {@link ProviderCredentialsException} 502.
  */
 public abstract sealed class ProviderReadException extends RuntimeException
-        permits UnknownProviderAccountException, ProviderUnavailableException, MalformedProviderResponse {
+        permits UnknownProviderAccountException,
+                ProviderUnavailableException,
+                MalformedProviderResponse,
+                ProviderCredentialsException {
 
     private final String providerCode;
     private final String code;

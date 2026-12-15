@@ -1,16 +1,21 @@
-package com.interwallets.integration.domain.port;
+package com.interwallets.integration.infrastructure.adapter;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withResourceNotFound;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServiceUnavailable;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import com.interwallets.common.model.Balance;
 import com.interwallets.common.model.BalanceType;
 import com.interwallets.common.model.Movement;
 import com.interwallets.common.model.MovementDirection;
+import com.interwallets.integration.domain.port.MalformedProviderResponse;
+import com.interwallets.integration.domain.port.ProviderCredentialsException;
+import com.interwallets.integration.domain.port.ProviderUnavailableException;
+import com.interwallets.integration.domain.port.UnknownProviderAccountException;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -18,6 +23,7 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.ExpectedCount;
 import org.springframework.test.web.client.MockRestServiceServer;
@@ -120,6 +126,33 @@ class SimAProviderAdapterTests {
         assertThatThrownBy(() -> adapter.balances("A-0001"))
                 .isInstanceOf(ProviderUnavailableException.class)
                 .extracting("code").isEqualTo("provider_error");
+    }
+
+    @Test
+    void classifiesThrottlingTimeoutsAndRejectedCredentials() {
+        server.expect(requestTo(BASE + "/accounts/A-0001/balance")).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS));
+        server.expect(requestTo(BASE + "/accounts/A-0001/balance")).andRespond(withStatus(HttpStatus.REQUEST_TIMEOUT));
+        server.expect(requestTo(BASE + "/accounts/A-0001/balance")).andRespond(withStatus(HttpStatus.UNAUTHORIZED));
+
+        assertThatThrownBy(() -> adapter.balances("A-0001"))
+                .isInstanceOf(ProviderUnavailableException.class)
+                .extracting("code").isEqualTo("provider_throttled");
+        assertThatThrownBy(() -> adapter.balances("A-0001"))
+                .isInstanceOf(ProviderUnavailableException.class)
+                .extracting("code").isEqualTo("provider_timeout");
+        assertThatThrownBy(() -> adapter.balances("A-0001"))
+                .isInstanceOf(ProviderCredentialsException.class)
+                .extracting("code").isEqualTo("provider_credentials_rejected");
+    }
+
+    @Test
+    void anUnexpectedClientErrorIsAMalformedResponse() {
+        server.expect(requestTo(BASE + "/accounts/A-0001/balance")).andRespond(withStatus(HttpStatus.BAD_REQUEST));
+
+        assertThatThrownBy(() -> adapter.balances("A-0001"))
+                .isInstanceOf(MalformedProviderResponse.class)
+                .hasMessageContaining("unexpected status 400")
+                .hasMessageNotContaining("A-0001");
     }
 
     @Test

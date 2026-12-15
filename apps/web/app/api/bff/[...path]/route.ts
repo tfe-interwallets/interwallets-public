@@ -115,6 +115,9 @@ async function handle(request: Request, path: string[]) {
     const responseHeaders = new Headers({ "Cache-Control": "no-store" });
     const contentType = response.headers.get("content-type");
     if (contentType) responseHeaders.set("Content-Type", contentType);
+    // BP-09: consent-service answers 201 + Location when it creates a link; forward it so the browser can use it.
+    const location = response.headers.get("location");
+    if (location) responseHeaders.set("Location", location);
     return new Response(response.body, {
       status: response.status,
       headers: responseHeaders,

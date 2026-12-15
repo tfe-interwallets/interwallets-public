@@ -1,12 +1,15 @@
-package com.interwallets.integration.domain.port;
+package com.interwallets.integration.infrastructure.adapter;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.interwallets.common.model.Account;
 import com.interwallets.common.model.Balance;
-import com.interwallets.common.model.Movement;
-import com.interwallets.common.model.ProviderError;
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.interwallets.common.model.BalanceType;
+import com.interwallets.common.model.Movement;
 import com.interwallets.common.model.MovementDirection;
+import com.interwallets.common.model.ProviderError;
+import com.interwallets.integration.domain.port.ProviderAdapter;
+import com.interwallets.integration.domain.port.ProviderCapabilityDescriptor;
+import com.interwallets.integration.domain.port.ProviderOperationResult;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;

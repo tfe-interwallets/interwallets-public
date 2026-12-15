@@ -43,7 +43,7 @@ class ConsentServiceClientTests {
     void deserializesLinkedAccountsAndRelaysHeaders() {
         server.expect(requestTo(BASE + "/internal/consent/accounts?scope=READ"))
                 .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer jwt-123"))
-                .andExpect(header(DownstreamHeaders.CORRELATION_ID, "corr-456"))
+                .andExpect(header(CallContext.CORRELATION_ID, "corr-456"))
                 .andRespond(withSuccess("""
                         [
                           {

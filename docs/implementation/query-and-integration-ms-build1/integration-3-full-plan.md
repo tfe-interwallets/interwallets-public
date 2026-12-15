@@ -62,6 +62,8 @@ Importes en **centavos (`long`)** para monedas de 2 decimales (ARS, USD, EUR). I
 ```
 - `cents` lleva signo según la dirección del movimiento.
 - Orden: fecha descendente y después id ([?] D-02, provisional).
+- Parámetros opcionales `from` y `to` (instantes ISO-8601, inclusivos): se propagan a integration-service y al proveedor; un rango invertido responde 400 sin consultar.
+- Tope `app.query.max-movements` (2000 por defecto): si el historial consolidado lo supera, se recortan los más antiguos. No agrega ningún campo a la respuesta (BP-05).
 
 **Billeteras**: se usa el contrato existente de consent `GET /api/consent/providers` (`ProvidersResponse`), con los ajustes de la Fase 2.
 

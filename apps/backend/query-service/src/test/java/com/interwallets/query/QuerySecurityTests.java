@@ -98,21 +98,6 @@ class QuerySecurityTests {
         assertTrue(response.body().contains("\"cents\":-12050,\"currency\":\"ARS\""));
     }
 
-    @Test
-    void mockPerAccountRoutesAnswerKnownAccountsAndRejectUnknownOnes() throws Exception {
-        String account = "00000000-0000-4000-8000-00000000a001";
-        HttpResponse<String> balance = get("/api/queries/accounts/" + account + "/balance", token());
-        assertEquals(200, balance.statusCode());
-        assertTrue(balance.body().contains("\"cents\":125075"));
-
-        HttpResponse<String> movements = get("/api/queries/accounts/" + account + "/movements", token());
-        assertEquals(200, movements.statusCode());
-        assertTrue(movements.body().contains("\"title\":\"Depósito\""));
-
-        assertEquals(404, get("/api/queries/accounts/unknown/balance", token()).statusCode());
-        assertEquals(404, get("/api/queries/accounts/unknown/movements", token()).statusCode());
-    }
-
     private HttpResponse<String> get(String path, String token) throws Exception {
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).GET();
         if (token != null) {

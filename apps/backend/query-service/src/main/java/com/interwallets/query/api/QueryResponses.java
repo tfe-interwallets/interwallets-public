@@ -1,6 +1,10 @@
 package com.interwallets.query.api;
 
+import com.fasterxml.jackson.annotation.JsonValue;
+import com.interwallets.common.model.BalanceType;
+import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Response contracts of query-service consumed by the web BFF (Integración 3, contract v2).
@@ -12,14 +16,48 @@ import java.util.List;
  * instant; an unknown amount is {@code null}, never zero; totals only add amounts of the same currency and balance
  * type, and say whether they are complete.</p>
  *
+ * <p>The JSON keeps the strings of contract v2: the enums below serialise through {@link JsonValue}, so the web sees
+ * {@code "ok"} / {@code "unavailable"} and {@code "credit"} / {@code "debit"} (BP-08), while this side stops passing
+ * free-form text around.</p>
+ *
  * <p>[MOCK-INTEGRACION-1] The former shapes (wallet name → cents, fixed Sauce/Junco/Ceibo catalog, ARS only) are kept
  * in {@code infrastructure.mock.Integration1QueryFixtures}, not deleted.</p>
  */
 public final class QueryResponses {
 
     /** Provider status in a query: it answered, or it did not (timeout, 5xx, circuit open, malformed answer). */
-    public static final String PROVIDER_OK = "ok";
-    public static final String PROVIDER_UNAVAILABLE = "unavailable";
+    public enum ProviderAvailability {
+        OK,
+        UNAVAILABLE;
+
+        @JsonValue
+        public String json() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    /** Direction of a movement; {@code cents} is negative for debits. */
+    public enum MovementKind {
+        CREDIT,
+        DEBIT;
+
+        @JsonValue
+        public String json() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    /** Lifecycle of a movement as the provider reports it. */
+    public enum MovementStatus {
+        COMPLETED,
+        REJECTED,
+        PENDING;
+
+        @JsonValue
+        public String json() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
 
     private QueryResponses() {
     }
@@ -37,56 +75,54 @@ public final class QueryResponses {
      * Balance of one account. {@code balanceType}, {@code cents} and {@code updatedAt} are {@code null} when the
      * provider did not answer.
      *
-     * @param balanceType {@code AVAILABLE} or {@code LEDGER}
-     * @param stale       the provider's update instant is older than {@code app.query.stale-after} (RF-16)
+     * @param stale the provider's update instant is older than {@code app.query.stale-after} (RF-16)
      */
     public record AccountBalance(
             String accountId,
             String maskedRef,
             String currency,
-            String balanceType,
+            BalanceType balanceType,
             Long cents,
-            String updatedAt,
+            Instant updatedAt,
             boolean stale) {
     }
 
-    /** Balances of one provider; {@code status} is {@link #PROVIDER_OK} or {@link #PROVIDER_UNAVAILABLE}. */
+    /** Balances of one provider; {@code status} says whether it answered. */
     public record ProviderBalances(
             String providerId,
             String name,
-            String status,
+            ProviderAvailability status,
             List<AccountBalance> accounts) {
     }
 
     /** Sum of the known amounts of one currency and balance type; {@code complete=false} when one is missing. */
-    public record BalanceTotal(String currency, String balanceType, long cents, boolean complete) {
+    public record BalanceTotal(String currency, BalanceType balanceType, long cents, boolean complete) {
     }
 
     public record BalanceSnapshot(
-            String consultedAt,
+            Instant consultedAt,
             List<ProviderBalances> providers,
             List<BalanceTotal> totals) {
     }
 
     /**
-     * One movement. {@code cents} is negative for debits.
+     * One movement.
      *
-     * @param id   {@code <providerId>:<provider movement id>}
-     * @param kind {@code credit} or {@code debit}
+     * @param id {@code <providerId>:<provider movement id>}
      */
     public record Movement(
             String id,
             String accountId,
             String title,
-            String kind,
-            String status,
-            String occurredAt,
+            MovementKind kind,
+            MovementStatus status,
+            Instant occurredAt,
             long cents,
             String currency) {
     }
 
     public record MovementHistory(
-            String consultedAt,
+            Instant consultedAt,
             List<AccountRef> accounts,
             List<Movement> movements,
             List<String> unavailableProviders) {

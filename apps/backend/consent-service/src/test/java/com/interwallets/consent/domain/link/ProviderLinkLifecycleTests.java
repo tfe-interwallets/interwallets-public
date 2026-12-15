@@ -69,6 +69,35 @@ class ProviderLinkLifecycleTests {
     }
 
     @Test
+    void aConsentAuthorizesOnlyWhileActiveAndCoveringTheScope() {
+        Consent read = Consent.grant(UUID.randomUUID(), ConsentScope.READ, T0, Duration.ofDays(90));
+
+        assertTrue(read.authorizes(ConsentScope.READ, T0.plus(Duration.ofDays(1))));
+        assertFalse(read.authorizes(ConsentScope.TRANSFER, T0.plus(Duration.ofDays(1))));
+        assertFalse(read.authorizes(ConsentScope.READ, T0.plus(Duration.ofDays(90))), "expired");
+
+        read.revoke(T0.plusSeconds(5));
+        assertFalse(read.authorizes(ConsentScope.READ, T0.plusSeconds(6)), "revoked");
+
+        Consent transfer = Consent.grant(UUID.randomUUID(), ConsentScope.TRANSFER, T0, Duration.ofDays(90));
+        assertTrue(transfer.authorizes(ConsentScope.READ, T0.plus(Duration.ofDays(1))));
+        assertTrue(transfer.authorizes(ConsentScope.TRANSFER, T0.plus(Duration.ofDays(1))));
+    }
+
+    @Test
+    void expireIfLapsedOnlyTransitionsLinkedLinksAndReportsIt() {
+        ProviderLink link = ProviderLink.create("ana", "sim-a", T0);
+
+        assertFalse(link.expireIfLapsed(true, T0.plusSeconds(1)), "active consent keeps it LINKED");
+        assertEquals(ProviderLinkStatus.LINKED, link.getStatus());
+
+        assertTrue(link.expireIfLapsed(false, T0.plusSeconds(2)), "lapsed consent expires it");
+        assertEquals(ProviderLinkStatus.EXPIRED, link.getStatus());
+
+        assertFalse(link.expireIfLapsed(false, T0.plusSeconds(3)), "already expired");
+    }
+
+    @Test
     void scopesParseCaseInsensitively() {
         assertEquals(ConsentScope.TRANSFER, ConsentScope.parse(" transfer ").orElseThrow());
         assertTrue(ConsentScope.parse("ADMIN").isEmpty());

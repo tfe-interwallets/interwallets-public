@@ -8,4 +8,10 @@ package com.interwallets.query.application;
  * @param correlationId the incoming {@code X-Correlation-Id}, or {@code null}
  */
 public record CallContext(String bearerToken, String correlationId) {
+
+    /**
+     * Set by the api-gateway ({@code CorrelationIdFilter}) and relayed to consent-service and integration-service.
+     * Declared once here (BP-13) so the API and the HTTP adapters cannot drift apart.
+     */
+    public static final String CORRELATION_ID = "X-Correlation-Id";
 }

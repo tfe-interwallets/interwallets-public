@@ -82,19 +82,10 @@ app:
 
 # One resilience instance per provider. Defaults are deliberately conservative and are
 # overridden by the baseline/retry/cb/full Spring profiles. TODO: tune after a pilot run.
+# B-12: only retry and circuit breaker are actually applied (ResilientProviderAdapter). TimeLimiter and
+# Bulkhead were configured but had no effect, so they were removed instead of suggesting protection that
+# does not exist. Re-add them only together with the decoration that uses them.
 resilience4j:
-  timelimiter:
-    configs:
-      provider-default:
-        timeout-duration: 5s
-        cancel-running-future: true
-    instances:
-      sim-a:
-        base-config: provider-default
-      sim-b:
-        base-config: provider-default
-      sim-c:
-        base-config: provider-default
   retry:
     configs:
       provider-default:
@@ -126,18 +117,6 @@ resilience4j:
         # A 404 means the account does not exist there: not a provider failure.
         ignore-exceptions:
           - com.interwallets.integration.domain.port.UnknownProviderAccountException
-    instances:
-      sim-a:
-        base-config: provider-default
-      sim-b:
-        base-config: provider-default
-      sim-c:
-        base-config: provider-default
-  bulkhead:
-    configs:
-      provider-default:
-        max-concurrent-calls: 20
-        max-wait-duration: 10ms
     instances:
       sim-a:
         base-config: provider-default

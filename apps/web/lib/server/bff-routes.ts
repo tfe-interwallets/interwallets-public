@@ -44,18 +44,7 @@ export const bffRoutes: BffRoute[] = [
     gatewayPath: () => "/api/queries/accounts",
   },
   {
-    // Not consumed by the UI yet (it uses the aggregated `balances`).
-    method: "GET",
-    pattern: ["accounts", ":id", "balance"],
-    gatewayPath: ({ id }) => `/api/queries/accounts/${segment(id)}/balance`,
-  },
-  {
-    // Not consumed by the UI yet (it uses the aggregated `movements`).
-    method: "GET",
-    pattern: ["accounts", ":id", "movements"],
-    gatewayPath: ({ id }) => `/api/queries/accounts/${segment(id)}/movements`,
-  },
-  {
+    // BP-10: the former per-account `/balance` and `/movements` routes were removed from query-service.
     method: "GET",
     pattern: ["balances"],
     gatewayPath: () => "/api/queries/balances",

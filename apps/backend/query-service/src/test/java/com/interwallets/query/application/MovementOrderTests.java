@@ -3,6 +3,9 @@ package com.interwallets.query.application;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.interwallets.query.api.QueryResponses.Movement;
+import com.interwallets.query.api.QueryResponses.MovementKind;
+import com.interwallets.query.api.QueryResponses.MovementStatus;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -34,6 +37,7 @@ class MovementOrderTests {
     }
 
     private static Movement movement(String id, String accountId, String occurredAt) {
-        return new Movement(id, accountId, "Compra", "debit", "completed", occurredAt, -100, "ARS");
+        return new Movement(id, accountId, "Compra", MovementKind.DEBIT, MovementStatus.COMPLETED,
+                Instant.parse(occurredAt), -100, "ARS");
     }
 }

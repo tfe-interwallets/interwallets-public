@@ -2,12 +2,14 @@ package com.interwallets.query.application;
 
 import com.interwallets.common.model.Balance;
 import com.interwallets.common.model.MovementDirection;
-import com.interwallets.query.api.QueryResponses;
 import com.interwallets.query.api.QueryResponses.AccountBalance;
 import com.interwallets.query.api.QueryResponses.AccountRef;
 import com.interwallets.query.api.QueryResponses.BalanceSnapshot;
 import com.interwallets.query.api.QueryResponses.Movement;
 import com.interwallets.query.api.QueryResponses.MovementHistory;
+import com.interwallets.query.api.QueryResponses.MovementKind;
+import com.interwallets.query.api.QueryResponses.MovementStatus;
+import com.interwallets.query.api.QueryResponses.ProviderAvailability;
 import com.interwallets.query.api.QueryResponses.ProviderBalances;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -87,26 +89,27 @@ public class RemoteQueryReader implements QueryReader {
                     .map(found -> known(account, found, staleBefore))
                     .orElseGet(() -> unknown(account));
             ProviderBalances current = byProvider.computeIfAbsent(account.providerCode(), code -> new ProviderBalances(
-                    code, account.providerName(), QueryResponses.PROVIDER_OK, new ArrayList<>()));
+                    code, account.providerName(), ProviderAvailability.OK, new ArrayList<>()));
             current.accounts().add(balance);
-            if (read.isEmpty() && QueryResponses.PROVIDER_OK.equals(current.status())) {
+            if (read.isEmpty() && ProviderAvailability.OK.equals(current.status())) {
                 byProvider.put(account.providerCode(), new ProviderBalances(
-                        current.providerId(), current.name(), QueryResponses.PROVIDER_UNAVAILABLE, current.accounts()));
+                        current.providerId(), current.name(), ProviderAvailability.UNAVAILABLE, current.accounts()));
             }
         }
         List<ProviderBalances> result = byProvider.values().stream()
                 .map(provider -> new ProviderBalances(
                         provider.providerId(), provider.name(), provider.status(), List.copyOf(provider.accounts())))
                 .toList();
-        return new BalanceSnapshot(now.toString(), result, BalanceTotals.of(result));
+        return new BalanceSnapshot(now, result, BalanceTotals.of(result));
     }
 
     @Override
-    public MovementHistory movements(CallContext context) {
+    public MovementHistory movements(CallContext context, Instant from, Instant to) {
         long deadline = deadline();
         List<LinkedAccount> accounts = consent.activeAccounts(context);
         List<Optional<List<com.interwallets.common.model.Movement>>> reads = fanOut(accounts,
-                account -> providers.movements(context, account.providerCode(), account.externalAccountId()),
+                account -> providers.movements(
+                        context, account.providerCode(), account.externalAccountId(), from, to),
                 deadline);
 
         List<Movement> movements = new ArrayList<>();
@@ -124,8 +127,16 @@ public class RemoteQueryReader implements QueryReader {
         }
         // [?] D-02 (provisional): newest first, then by account and id (MovementOrder).
         movements.sort(MovementOrder.NEWEST_FIRST);
+        if (movements.size() > properties.maxMovements()) {
+            // BP-05: hard cap. They were already ordered, so the newest are kept; no response field is added yet.
+            log.warn(
+                    "Truncating {} movements to app.query.max-movements={}",
+                    movements.size(),
+                    properties.maxMovements());
+            movements = new ArrayList<>(movements.subList(0, properties.maxMovements()));
+        }
         return new MovementHistory(
-                now().toString(),
+                now(),
                 accounts.stream().map(RemoteQueryReader::ref).toList(),
                 List.copyOf(movements),
                 List.copyOf(unavailable));
@@ -218,9 +229,9 @@ public class RemoteQueryReader implements QueryReader {
                 account.id(),
                 account.maskedRef(),
                 balance.currency(),
-                balance.type() == null ? null : balance.type().name(),
+                balance.type(),
                 cents(balance.amount(), balance.currency()),
-                updatedAt == null ? null : updatedAt.toString(),
+                updatedAt,
                 updatedAt != null && updatedAt.isBefore(staleBefore));
     }
 
@@ -236,9 +247,9 @@ public class RemoteQueryReader implements QueryReader {
                 account.providerCode() + ":" + movement.externalMovementId(),
                 account.id(),
                 description == null || description.isBlank() ? (debit ? "Débito" : "Crédito") : description,
-                debit ? "debit" : "credit",
-                "completed",
-                movement.occurredAt().toString(),
+                debit ? MovementKind.DEBIT : MovementKind.CREDIT,
+                MovementStatus.COMPLETED,
+                movement.occurredAt(),
                 debit ? -cents : cents,
                 movement.currency());
     }

@@ -52,6 +52,8 @@ app:
     # Resolved through Eureka by the load-balanced RestClient.
     consent-url: ${CONSENT_SERVICE_URL:http://consent-service}
     integration-url: ${INTEGRATION_SERVICE_URL:http://integration-service}
+    # BP-05: hard cap of the consolidated view; the newest are kept. 2000 = the per-account ceiling of the providers.
+    max-movements: ${QUERY_MAX_MOVEMENTS:2000}
 
 info:
   app:

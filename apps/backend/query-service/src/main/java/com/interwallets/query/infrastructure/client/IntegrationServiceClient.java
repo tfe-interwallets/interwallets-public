@@ -5,7 +5,9 @@ import com.interwallets.common.model.Movement;
 import com.interwallets.query.application.CallContext;
 import com.interwallets.query.application.ProviderReadException;
 import com.interwallets.query.application.ProviderReads;
+import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Supplier;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpStatus;
@@ -49,9 +51,14 @@ public class IntegrationServiceClient implements ProviderReads {
     }
 
     @Override
-    public List<Movement> movements(CallContext context, String providerCode, String externalAccountId) {
+    public List<Movement> movements(
+            CallContext context, String providerCode, String externalAccountId, Instant from, Instant to) {
         List<Movement> movements = execute(providerCode, () -> rest.get()
-                .uri(ACCOUNT + "/movements", providerCode, externalAccountId)
+                .uri(builder -> builder
+                        .path(ACCOUNT + "/movements")
+                        .queryParamIfPresent("from", Optional.ofNullable(from))
+                        .queryParamIfPresent("to", Optional.ofNullable(to))
+                        .build(providerCode, externalAccountId))
                 .headers(headers -> DownstreamHeaders.relay(headers, context))
                 .retrieve()
                 .body(MOVEMENTS));

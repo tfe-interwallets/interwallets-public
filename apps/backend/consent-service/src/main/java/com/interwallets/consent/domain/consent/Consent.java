@@ -68,6 +68,14 @@ public class Consent {
         return revokedAt == null && (expiresAt == null || expiresAt.isAfter(now));
     }
 
+    /**
+     * Active at {@code now} and its scope covers {@code required} ({@code TRANSFER} covers {@code READ}). This is
+     * the aggregate invariant used both to authorize reads and to decide whether a new link is a no-op (A-05).
+     */
+    public boolean authorizes(ConsentScope required, Instant now) {
+        return isActiveAt(now) && scopes.covers(required);
+    }
+
     public UUID getId() {
         return id;
     }

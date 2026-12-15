@@ -44,12 +44,10 @@ import org.springframework.transaction.support.TransactionTemplate;
  * <p>Transactions are explicit ({@link TransactionTemplate}) because {@link #link} retries in a NEW transaction
  * when a concurrent request wins the partial unique index: the failed one cannot be reused.</p>
  */
-// TODO refactor: lifecycle rules of links and consents live here instead of in the entities.
-//  - "active consent that covers the scope" is repeated in doLink and activeAccounts: move it to the entity
-//    (for example Consent.authorizes(scope, now)) and use it in both.
-//  - "a LINKED link whose consent ran out becomes EXPIRED" is in state(): move it to ProviderLink.
-//  - Splitting this class into more services was tried and reverted (2026-12-11): it added classes without
-//    making it clearer. See docs/implementation/consent-ms-build1/consent-service-architecture-proposal.md (P3).
+// Domain rules (A-05) live in the entities: Consent.authorizes(scope, now) and ProviderLink.expireIfLapsed(...).
+// [PENDIENTE A-06/B-08] list()/state() still persist the lazy expiry on read; moving it out of the GET depends on
+// the audit decision. Splitting this class into more services was tried and reverted (2026-12-11): it added classes
+// without making it clearer. See docs/implementation/consent-ms-build1/consent-service-architecture-proposal.md (P3).
 @Service
 public class ProviderLinkService {
 
@@ -202,7 +200,7 @@ public class ProviderLinkService {
             for (ProviderLink link : links.findByUserSubAndStatus(userSub, ProviderLinkStatus.LINKED)) {
                 ProviderInfo provider = catalog.get(link.getProviderCode());
                 boolean covered = provider != null && currentConsent(link)
-                        .filter(consent -> consent.isActiveAt(now) && consent.getScopes().covers(scope))
+                        .filter(consent -> consent.authorizes(scope, now))
                         .isPresent();
                 if (covered) {
                     linkedAccounts.findByLinkId(link.getId()).forEach(account -> result.add(new ActiveAccount(
@@ -225,7 +223,7 @@ public class ProviderLinkService {
             ProviderLink link = current.get();
             boolean coveredAndActive = link.getStatus() == ProviderLinkStatus.LINKED
                     && currentConsent(link)
-                            .filter(consent -> consent.isActiveAt(now) && consent.getScopes().covers(scope))
+                            .filter(consent -> consent.authorizes(scope, now))
                             .isPresent();
             if (!coveredAndActive) {
                 replaceConsent(link, scope, now);
@@ -259,9 +257,8 @@ public class ProviderLinkService {
 
     private ProviderState state(ProviderInfo provider, ProviderLink link, List<LinkedAccount> accounts, Instant now) {
         Optional<Consent> current = currentConsent(link);
-        if (link.getStatus() == ProviderLinkStatus.LINKED
-                && current.filter(consent -> consent.isActiveAt(now)).isEmpty()) {
-            link.expire(now);
+        boolean consentActive = current.filter(consent -> consent.isActiveAt(now)).isPresent();
+        if (link.expireIfLapsed(consentActive, now)) {
             // [AUDITORIA-PENDIENTE] RNF-08/T-18: vencimiento detectado al consultar (no en el instante exacto).
             audit("expire", link.getUserSub(), provider.code(), null, "expired");
         }

@@ -1,4 +1,4 @@
-package com.interwallets.integration.domain.port;
+package com.interwallets.integration.infrastructure.adapter;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -9,6 +9,7 @@ import com.interwallets.common.model.Balance;
 import com.interwallets.common.model.BalanceType;
 import com.interwallets.common.model.Movement;
 import com.interwallets.common.model.MovementDirection;
+import com.interwallets.integration.domain.port.MalformedProviderResponse;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;

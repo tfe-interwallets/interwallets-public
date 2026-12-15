@@ -49,7 +49,7 @@ class IntegrationServiceClientTests {
     void deserializesBalancesAndMovementsWithJacksonAndRelaysHeaders() {
         server.expect(requestTo(BASE + "/internal/integration/providers/sim-a/accounts/A-0001/balances"))
                 .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer jwt-123"))
-                .andExpect(header(DownstreamHeaders.CORRELATION_ID, "corr-789"))
+                .andExpect(header(CallContext.CORRELATION_ID, "corr-789"))
                 .andRespond(withSuccess("""
                         [
                           {
@@ -64,7 +64,7 @@ class IntegrationServiceClientTests {
                         """, MediaType.APPLICATION_JSON));
         server.expect(requestTo(BASE + "/internal/integration/providers/sim-b/accounts/B10001/movements"))
                 .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer jwt-123"))
-                .andExpect(header(DownstreamHeaders.CORRELATION_ID, "corr-789"))
+                .andExpect(header(CallContext.CORRELATION_ID, "corr-789"))
                 .andRespond(withSuccess("""
                         [
                           {
@@ -80,7 +80,7 @@ class IntegrationServiceClientTests {
                         """, MediaType.APPLICATION_JSON));
 
         List<Balance> balances = client.balances(CONTEXT, "sim-a", "A-0001");
-        List<Movement> movements = client.movements(CONTEXT, "sim-b", "B10001");
+        List<Movement> movements = client.movements(CONTEXT, "sim-b", "B10001", null, null);
 
         assertThat(balances).containsExactly(new Balance(
                 "A-0001", "sim-a", new BigDecimal("1250.7500"), "ARS", BalanceType.AVAILABLE,
@@ -106,7 +106,7 @@ class IntegrationServiceClientTests {
         assertThatThrownBy(() -> client.balances(CONTEXT, "sim-a", "A-0001"))
                 .isInstanceOf(ProviderReadException.class)
                 .satisfies(ex -> assertThat(ex.getMessage()).doesNotContain("A-0001"));
-        assertThatThrownBy(() -> client.movements(CONTEXT, "sim-a", "A-0001"))
+        assertThatThrownBy(() -> client.movements(CONTEXT, "sim-a", "A-0001", null, null))
                 .isInstanceOf(ProviderReadException.class)
                 .satisfies(ex -> assertThat(ex.getMessage()).doesNotContain("A-0001"));
 
@@ -122,6 +122,24 @@ class IntegrationServiceClientTests {
     }
 
     @Test
+    void relaysTheDateRangeAsQueryParameters() {
+        server.expect(requestTo(BASE
+                        + "/internal/integration/providers/sim-b/accounts/B10001/movements"
+                        + "?from=2026-12-01T00:00:00Z&to=2026-12-07T23:59:59Z"))
+                .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
+
+        List<Movement> movements = client.movements(
+                CONTEXT,
+                "sim-b",
+                "B10001",
+                Instant.parse("2026-12-01T00:00:00Z"),
+                Instant.parse("2026-12-07T23:59:59Z"));
+
+        assertThat(movements).isEmpty();
+        server.verify();
+    }
+
+    @Test
     void propagates401And403AndDoesNotWrapDeserializationErrors() {
         server.expect(requestTo(BASE + "/internal/integration/providers/sim-a/accounts/A-0001/balances"))
                 .andRespond(withStatus(HttpStatus.UNAUTHORIZED));
@@ -134,7 +152,7 @@ class IntegrationServiceClientTests {
                 .isInstanceOf(ResponseStatusException.class)
                 .extracting(ex -> ((ResponseStatusException) ex).getStatusCode().value())
                 .isEqualTo(401);
-        assertThatThrownBy(() -> client.movements(CONTEXT, "sim-a", "A-0001"))
+        assertThatThrownBy(() -> client.movements(CONTEXT, "sim-a", "A-0001", null, null))
                 .isInstanceOf(ResponseStatusException.class)
                 .extracting(ex -> ((ResponseStatusException) ex).getStatusCode().value())
                 .isEqualTo(403);

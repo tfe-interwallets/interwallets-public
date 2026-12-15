@@ -11,6 +11,8 @@ import com.interwallets.query.api.QueryResponses.AccountBalance;
 import com.interwallets.query.api.QueryResponses.BalanceSnapshot;
 import com.interwallets.query.api.QueryResponses.BalanceTotal;
 import com.interwallets.query.api.QueryResponses.MovementHistory;
+import com.interwallets.query.api.QueryResponses.MovementKind;
+import com.interwallets.query.api.QueryResponses.ProviderAvailability;
 import com.interwallets.query.api.QueryResponses.ProviderBalances;
 import java.math.BigDecimal;
 import java.net.URI;
@@ -48,19 +50,19 @@ class RemoteQueryReaderTests {
     void keepsCurrenciesAndBalanceTypesApartAndMarksOldDataStale() {
         BalanceSnapshot snapshot = reader(List.of(A_ARS, A_USD, B_USD), working()).balances(CONTEXT);
 
-        assertThat(snapshot.consultedAt()).isEqualTo(NOW.toString());
+        assertThat(snapshot.consultedAt()).isEqualTo(NOW);
         assertThat(snapshot.providers()).extracting(ProviderBalances::providerId, ProviderBalances::status)
                 .containsExactly(
-                        org.assertj.core.groups.Tuple.tuple("sim-a", "ok"),
-                        org.assertj.core.groups.Tuple.tuple("sim-b", "ok"));
+                        org.assertj.core.groups.Tuple.tuple("sim-a", ProviderAvailability.OK),
+                        org.assertj.core.groups.Tuple.tuple("sim-b", ProviderAvailability.OK));
         AccountBalance ars = snapshot.providers().getFirst().accounts().getFirst();
         assertThat(ars).isEqualTo(new AccountBalance(
-                "uuid-a1", "****0001", "ARS", "AVAILABLE", 125_075L, NOW.minusSeconds(60).toString(), false));
+                "uuid-a1", "****0001", "ARS", BalanceType.AVAILABLE, 125_075L, NOW.minusSeconds(60), false));
         assertThat(snapshot.providers().getFirst().accounts().get(1).stale()).isTrue();
         assertThat(snapshot.totals()).containsExactly(
-                new BalanceTotal("ARS", "AVAILABLE", 125_075L, true),
-                new BalanceTotal("USD", "AVAILABLE", 48_000L, true),
-                new BalanceTotal("USD", "LEDGER", 987_654L, true));
+                new BalanceTotal("ARS", BalanceType.AVAILABLE, 125_075L, true),
+                new BalanceTotal("USD", BalanceType.AVAILABLE, 48_000L, true),
+                new BalanceTotal("USD", BalanceType.LEDGER, 987_654L, true));
     }
 
     @Test
@@ -78,12 +80,12 @@ class RemoteQueryReaderTests {
         BalanceSnapshot snapshot = reader(List.of(A_ARS, A_USD, B_USD), reads).balances(CONTEXT);
 
         ProviderBalances simB = snapshot.providers().get(1);
-        assertThat(simB.status()).isEqualTo("unavailable");
+        assertThat(simB.status()).isEqualTo(ProviderAvailability.UNAVAILABLE);
         assertThat(simB.accounts().getFirst().cents()).isNull();
         assertThat(simB.accounts().getFirst().balanceType()).isNull();
         // The USD totals are partial: an unknown USD amount is not added as zero.
-        assertThat(snapshot.totals()).contains(new BalanceTotal("USD", "AVAILABLE", 48_000L, false));
-        assertThat(snapshot.totals()).contains(new BalanceTotal("ARS", "AVAILABLE", 125_075L, true));
+        assertThat(snapshot.totals()).contains(new BalanceTotal("USD", BalanceType.AVAILABLE, 48_000L, false));
+        assertThat(snapshot.totals()).contains(new BalanceTotal("ARS", BalanceType.AVAILABLE, 125_075L, true));
     }
 
     @Test
@@ -102,7 +104,8 @@ class RemoteQueryReaderTests {
         BalanceSnapshot snapshot = reader(List.of(A_ARS, B_USD), reads, Duration.ofMillis(300)).balances(CONTEXT);
 
         assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(2));
-        assertThat(snapshot.providers()).extracting(ProviderBalances::status).containsExactly("unavailable", "ok");
+        assertThat(snapshot.providers()).extracting(ProviderBalances::status)
+                .containsExactly(ProviderAvailability.UNAVAILABLE, ProviderAvailability.OK);
     }
 
     @Test
@@ -123,15 +126,15 @@ class RemoteQueryReaderTests {
 
     @Test
     void mergesMovementsWithSignedCentsNewestFirst() {
-        MovementHistory history = reader(List.of(A_ARS, B_USD), working()).movements(CONTEXT);
+        MovementHistory history = reader(List.of(A_ARS, B_USD), working()).movements(CONTEXT, null, null);
 
         assertThat(history.movements()).extracting(
                         com.interwallets.query.api.QueryResponses.Movement::id,
                         com.interwallets.query.api.QueryResponses.Movement::cents,
                         com.interwallets.query.api.QueryResponses.Movement::kind)
                 .containsExactly(
-                        org.assertj.core.groups.Tuple.tuple("sim-b:B-TXN-0002", -52_000L, "debit"),
-                        org.assertj.core.groups.Tuple.tuple("sim-a:A-MOV-0001", 50_000L, "credit"));
+                        org.assertj.core.groups.Tuple.tuple("sim-b:B-TXN-0002", -52_000L, MovementKind.DEBIT),
+                        org.assertj.core.groups.Tuple.tuple("sim-a:A-MOV-0001", 50_000L, MovementKind.CREDIT));
         assertThat(history.movements().getFirst().accountId()).isEqualTo("uuid-b1");
         assertThat(history.movements().get(1).title()).isEqualTo("Crédito");
         assertThat(history.accounts()).hasSize(2);
@@ -142,15 +145,16 @@ class RemoteQueryReaderTests {
     void listsTheProvidersWhoseMovementsDidNotArrive() {
         ProviderReads reads = new StubReads() {
             @Override
-            public List<Movement> movements(CallContext context, String providerCode, String externalAccountId) {
+            public List<Movement> movements(
+                    CallContext context, String providerCode, String externalAccountId, Instant from, Instant to) {
                 if (providerCode.equals("sim-a")) {
                     throw new ProviderReadException("integration-service unreachable for sim-a");
                 }
-                return super.movements(context, providerCode, externalAccountId);
+                return super.movements(context, providerCode, externalAccountId, from, to);
             }
         };
 
-        MovementHistory history = reader(List.of(A_ARS, B_USD), reads).movements(CONTEXT);
+        MovementHistory history = reader(List.of(A_ARS, B_USD), reads).movements(CONTEXT, null, null);
 
         assertThat(history.unavailableProviders()).containsExactly("sim-a");
         assertThat(history.movements()).hasSize(1);
@@ -177,7 +181,8 @@ class RemoteQueryReaderTests {
         BalanceSnapshot snapshot = reader.balances(CONTEXT);
 
         assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(1));
-        assertThat(snapshot.providers()).extracting(ProviderBalances::status).containsExactly("unavailable", "ok");
+        assertThat(snapshot.providers()).extracting(ProviderBalances::status)
+                .containsExactly(ProviderAvailability.UNAVAILABLE, ProviderAvailability.OK);
     }
 
     @Test
@@ -200,7 +205,7 @@ class RemoteQueryReaderTests {
 
         assertThat(calls.get()).isZero();
         assertThat(snapshot.providers()).extracting(ProviderBalances::status)
-                .containsExactly("unavailable", "unavailable");
+                .containsExactly(ProviderAvailability.UNAVAILABLE, ProviderAvailability.UNAVAILABLE);
     }
 
     @Test
@@ -216,14 +221,15 @@ class RemoteQueryReaderTests {
         };
         ProviderReads authRejected = new StubReads() {
             @Override
-            public List<Movement> movements(CallContext context, String providerCode, String externalAccountId) {
+            public List<Movement> movements(
+                    CallContext context, String providerCode, String externalAccountId, Instant from, Instant to) {
                 throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "expired");
             }
         };
 
         assertThatThrownBy(() -> reader(List.of(A_ARS, B_USD), deserializationBug).balances(CONTEXT))
                 .isInstanceOf(HttpMessageConversionException.class);
-        assertThatThrownBy(() -> reader(List.of(A_ARS), authRejected).movements(CONTEXT))
+        assertThatThrownBy(() -> reader(List.of(A_ARS), authRejected).movements(CONTEXT, null, null))
                 .isInstanceOf(ResponseStatusException.class)
                 .extracting(ex -> ((ResponseStatusException) ex).getStatusCode().value())
                 .isEqualTo(401);
@@ -240,6 +246,47 @@ class RemoteQueryReaderTests {
     }
 
     @Test
+    void relaysTheDateRangeToTheProviderReads() {
+        AtomicReference<Instant[]> seen = new AtomicReference<>();
+        ProviderReads reads = new StubReads() {
+            @Override
+            public List<Movement> movements(
+                    CallContext context, String providerCode, String externalAccountId, Instant from, Instant to) {
+                seen.set(new Instant[] {from, to});
+                return List.of();
+            }
+        };
+        Instant from = NOW.minus(Duration.ofDays(30));
+
+        reader(List.of(A_ARS), reads).movements(CONTEXT, from, NOW);
+
+        assertThat(seen.get()).containsExactly(from, NOW);
+    }
+
+    @Test
+    void keepsTheNewestMovementsWhenTheCapIsReached() {
+        ProviderReads many = new StubReads() {
+            @Override
+            public List<Movement> movements(
+                    CallContext context, String providerCode, String externalAccountId, Instant from, Instant to) {
+                return List.of(
+                        movement("A-MOV-1", NOW.minus(Duration.ofDays(3))),
+                        movement("A-MOV-2", NOW.minus(Duration.ofDays(1))),
+                        movement("A-MOV-3", NOW.minus(Duration.ofDays(2))));
+            }
+        };
+        QueryProperties capped = new QueryProperties(false, Duration.ofHours(24), Duration.ofSeconds(2),
+                URI.create("http://consent"), URI.create("http://integration"), 2);
+
+        MovementHistory history =
+                new RemoteQueryReader(context -> List.of(A_ARS), many, capped, clock()).movements(CONTEXT, null, null);
+
+        assertThat(history.movements())
+                .extracting(com.interwallets.query.api.QueryResponses.Movement::id)
+                .containsExactly("sim-a:A-MOV-2", "sim-a:A-MOV-3");
+    }
+
+    @Test
     void convertsAmountsToTheMinorUnit() {
         assertThat(RemoteQueryReader.cents(new BigDecimal("1250.7500"), "ARS")).isEqualTo(125_075L);
         assertThat(RemoteQueryReader.cents(new BigDecimal("9876.54"), "USD")).isEqualTo(987_654L);
@@ -248,6 +295,10 @@ class RemoteQueryReaderTests {
 
     private static StubReads working() {
         return new StubReads();
+    }
+
+    private static Movement movement(String id, Instant occurredAt) {
+        return new Movement(id, "A-0001", new BigDecimal("100.00"), "ARS", MovementDirection.CREDIT, occurredAt, null);
     }
 
     private static RemoteQueryReader reader(List<LinkedAccount> accounts, ProviderReads reads) {
@@ -260,7 +311,7 @@ class RemoteQueryReaderTests {
 
     private static QueryProperties properties(Duration budget) {
         return new QueryProperties(false, Duration.ofHours(24), budget, URI.create("http://consent"),
-                URI.create("http://integration"));
+                URI.create("http://integration"), 2000);
     }
 
     private static Clock clock() {
@@ -283,7 +334,8 @@ class RemoteQueryReaderTests {
         }
 
         @Override
-        public List<Movement> movements(CallContext context, String providerCode, String externalAccountId) {
+        public List<Movement> movements(
+                CallContext context, String providerCode, String externalAccountId, Instant from, Instant to) {
             return switch (externalAccountId) {
                 case "A-0001" -> List.of(new Movement("A-MOV-0001", "A-0001", new BigDecimal("500.0000"), "ARS",
                         MovementDirection.CREDIT, NOW.minus(Duration.ofDays(2)), null));
