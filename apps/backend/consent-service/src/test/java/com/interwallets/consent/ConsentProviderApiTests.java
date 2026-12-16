@@ -228,6 +228,64 @@ class ConsentProviderApiTests {
         assertEquals("linked", provider(anaList, "sim-a").get("status").asString());
     }
 
+    /** C1: both users hold their own link to the same provider; one user's changes never reach the other's. */
+    @Test
+    void twoUsersLinkTheSameProviderIndependently() throws Exception {
+        String anaSub = newSub();
+        String ana = TestJwt.user(anaSub);
+        String bruno = TestJwt.user(newSub());
+        assertEquals(201, send("POST", PROVIDERS + "/sim-a/link", ana, null).statusCode());
+        assertEquals(201, send("POST", PROVIDERS + "/sim-a/link", bruno, null).statusCode(),
+                "Bruno's link is a new one, not Ana's");
+
+        assertEquals(200, send("DELETE", PROVIDERS + "/sim-a/link", bruno, null).statusCode());
+        assertEquals(409, send("POST", PROVIDERS + "/sim-a/link/renew", bruno, null).statusCode(),
+                "Bruno's revoked link is not renewed through Ana's active one");
+
+        JsonNode anaList = JSON.readTree(send("GET", PROVIDERS, ana, null).body());
+        assertEquals("linked", provider(anaList, "sim-a").get("status").asString());
+        assertTrue(send("GET", INTERNAL_ACCOUNTS, ana, null).body().contains("A-0001"));
+        List<ProviderLink> anaLinks = links.findByUserSubOrderByLinkedAtDesc(anaSub);
+        assertEquals(1, anaLinks.size());
+        assertNull(anaLinks.getFirst().getRevokedAt());
+        assertEquals("[]", send("GET", INTERNAL_ACCOUNTS, bruno, null).body());
+    }
+
+    /** C1: a TRANSFER consent of one user does not show up in another user's TRANSFER accounts. */
+    @Test
+    void transferScopeOfOneUserIsNotVisibleToAnother() throws Exception {
+        String ana = TestJwt.user(newSub());
+        String bruno = TestJwt.user(newSub());
+        assertEquals(201, send("POST", PROVIDERS + "/sim-a/link", ana, "{\"scope\":\"TRANSFER\"}").statusCode());
+
+        assertTrue(send("GET", INTERNAL_ACCOUNTS + "?scope=TRANSFER", ana, null).body().contains("A-0001"));
+        assertEquals("[]", send("GET", INTERNAL_ACCOUNTS + "?scope=TRANSFER", bruno, null).body());
+        assertEquals("[]", send("GET", INTERNAL_ACCOUNTS + "?scope=READ", bruno, null).body());
+    }
+
+    /** C1: transfer-service asking with Bruno as subject cannot use an account linked by Ana. */
+    @Test
+    void verifyDeniesAnotherUsersLinkedAccount() throws Exception {
+        String anaSub = newSub();
+        String bruno = newSub();
+        String ana = TestJwt.user(anaSub);
+        send("POST", PROVIDERS + "/sim-a/link", ana, "{\"scope\":\"TRANSFER\"}");
+        String anaAccount = JSON.readTree(send("GET", INTERNAL_ACCOUNTS + "?scope=TRANSFER", ana, null).body())
+                .get(0).get("id").asString();
+        String service = TestJwt.userWith(newSub(), claims -> claims
+                .claim("azp", "transfer-service")
+                .claim("scope", "consent:verify"));
+
+        HttpResponse<String> denied = send("POST", "/internal/consent/verify", service,
+                "{\"subject\":\"%s\",\"linkedAccountId\":\"%s\",\"orderId\":\"%s\"}"
+                        .formatted(bruno, anaAccount, UUID.randomUUID()));
+
+        assertEquals(200, denied.statusCode());
+        JsonNode decision = JSON.readTree(denied.body());
+        assertFalse(decision.get("active").asBoolean());
+        assertFalse(denied.body().contains("A-0001"), "a denied decision does not reveal Ana's account");
+    }
+
     @Test
     void transferScopeNeedsTransfersWriteAndImpliesRead() throws Exception {
         String sub = newSub();
