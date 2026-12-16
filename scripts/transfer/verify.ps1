@@ -15,7 +15,7 @@ function New-LoopbackPort {
     try { return $listener.LocalEndpoint.Port } finally { $listener.Stop() }
 }
 
-$overrides = @('-f', 'deploy/compose.transfer-test.yml')
+$overrides = @('-f', 'deploy/scripts/compose-tests/compose.transfer-test.yml')
 if (!$Demo) {
     $overrides += @('-f', 'deploy/compose.transfer-kafka.yml', '-f', 'deploy/compose.transfer.yml')
 }

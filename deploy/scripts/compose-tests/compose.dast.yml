@@ -1,0 +1,44 @@
+# DAST with OWASP ZAP (M-01, RNF-45). NEVER use it on the VPS or in production.
+#
+# Only for the throwaway stack that deploy/scripts/dast.sh starts locally or in
+# .github/workflows/dast.yml, always on top of compose.local.yml:
+#
+#   docker compose -f compose.yml -f compose.local.yml -f scripts/compose-tests/compose.dast.yml up -d --wait   (from deploy/)
+#
+# ZAP is not a service of this stack: dast.sh runs it as an ephemeral container
+# (docker run --rm) joined to the Compose network, so it is never deployed.
+#
+# This override only:
+#   - turns springdoc on (SPRINGDOC_ENABLED) so each MVC service serves its
+#     OpenAPI spec at /v3/api-docs (still behind a JWT; the gateway never routes
+#     /v3/**), which zap-api-scan needs;
+#   - raises the gateway rate limit, otherwise the active scan ends in 429s;
+#   - publishes no port: ZAP reaches Caddy inside the network, so the DAST stack
+#     can start next to a local deploy stack that already holds 80/443.
+#
+# dast.sh runs it under its own project name (interwallets-dast), so volumes
+# and network never mix with the real deploy stack and `down -v` only removes
+# DAST data. compose.local.yml pins the subnet 172.30.250.0/24, so the DAST
+# stack still cannot run at the same time as another stack that uses it.
+#
+# The environment of each service merges by key with compose.yml and
+# compose.local.yml (JAVA_TOOL_OPTIONS from the truststore anchor stays).
+
+x-dast-springdoc: &dast-springdoc
+  environment:
+    SPRINGDOC_ENABLED: "true"
+
+services:
+  caddy:
+    ports: !reset []
+
+  api-gateway:
+    environment:
+      GATEWAY_RATE_REPLENISH: "1000"
+      GATEWAY_RATE_BURST: "2000"
+
+  consent-service: *dast-springdoc
+  query-service: *dast-springdoc
+  transfer-service: *dast-springdoc
+  integration-service: *dast-springdoc
+  audit-service: *dast-springdoc

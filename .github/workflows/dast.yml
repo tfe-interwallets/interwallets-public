@@ -1,0 +1,96 @@
+name: DAST (OWASP ZAP)
+
+# M-01 / RNF-45: dynamic scan of the stack running in a throwaway environment.
+# Builds the images, starts deploy/compose.yml + compose.local.yml +
+# scripts/compose-tests/compose.dast.yml on the runner (*.localhost, random secrets) and runs
+# deploy/scripts/dast.sh: zap-baseline on the web and an authenticated
+# zap-api-scan of each MVC service through the api-gateway.
+#
+# Not on every PR: it builds every image and the active scan takes a while.
+# The first version only collects evidence (-I): warnings do not fail the job.
+on:
+  workflow_dispatch:
+    inputs:
+      active_minutes:
+        description: "Active-scan limit per service, in minutes"
+        required: false
+        default: "8"
+  schedule:
+    - cron: "0 6 * * 1" # Mondays 06:00 UTC
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dast-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  zap:
+    name: ZAP baseline + API scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Throwaway environment (*.localhost)
+        # Random secrets, discarded with the runner (same as deploy.yml). The
+        # domains make compose.local.yml trust Caddy's local CA.
+        run: |
+          deploy/scripts/generate-env.sh
+          sed -i \
+            -e 's/^APP_DOMAIN=.*/APP_DOMAIN=app.localhost/' \
+            -e 's/^AUTH_DOMAIN=.*/AUTH_DOMAIN=auth.localhost/' \
+            -e 's/^IMAGE_REGISTRY=.*/IMAGE_REGISTRY=local/' \
+            -e 's/^IMAGE_TAG=.*/IMAGE_TAG=dast/' \
+            deploy/.env
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build images
+        # Same bake call as deploy.yml (shared Gradle stage, GHA cache), loaded
+        # into the local Docker instead of pushed. Runs from deploy/: see the
+        # note in deploy.yml about "context: .." and --allow=fs.read=..
+        working-directory: deploy
+        run: |
+          set -a
+          # shellcheck disable=SC1091
+          source .env
+          set +a
+          docker buildx bake \
+            --allow=fs.read=.. \
+            --file compose.yml \
+            --set "*.platform=linux/amd64" \
+            --set "*.cache-from=type=gha" \
+            --load
+
+      - name: Run the DAST
+        env:
+          DAST_SKIP_BUILD: "1"
+          DAST_ACTIVE_MINUTES: ${{ inputs.active_minutes || '8' }}
+        run: bash deploy/scripts/dast.sh
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "## DAST (OWASP ZAP)"
+            echo
+            if [[ -f build/reports/zap/summary.md ]]; then
+              echo "Alerts per report (riskcode). Full HTML reports in the zap-reports artifact."
+              echo
+              cat build/reports/zap/summary.md
+            else
+              echo "No summary: the scan did not finish. See the logs and the zap-reports artifact."
+            fi
+          } >>"$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: zap-reports
+          path: build/reports/zap/
+          retention-days: 30
+          if-no-files-found: warn

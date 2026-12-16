@@ -102,6 +102,12 @@ app:
     initial-delay: ${OUTBOX_INITIAL_DELAY:5s}
     max-delay: ${OUTBOX_MAX_DELAY:5m}
 
+springdoc:
+  api-docs:
+    # M-01 DAST: /v3/api-docs only exists in the DAST stack (deploy/scripts/compose-tests/compose.dast.yml). Off by default, so
+    # production never exposes the spec; when on, it still needs a valid JWT (common-security).
+    enabled: ${SPRINGDOC_ENABLED:false}
+
 info:
   app:
     name: ${spring.application.name}

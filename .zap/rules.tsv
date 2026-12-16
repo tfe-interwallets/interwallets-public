@@ -1,0 +1,6 @@
+# OWASP ZAP rule configuration (M-01 DAST). deploy/scripts/dast.sh passes it with -c to every scan.
+# One rule per line, separated by TABS: <plugin id>	<IGNORE|INFO|WARN|FAIL>	<name / reason>
+# The first version only collects evidence (-I): leave it empty, review the reports, then mark false
+# positives as IGNORE (with the reason) and the rules that must block as FAIL.
+# Example (do not uncomment without reviewing the report first):
+# 10038	WARN	Content Security Policy (CSP) Header Not Set
