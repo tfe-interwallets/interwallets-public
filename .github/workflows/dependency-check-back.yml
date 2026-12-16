@@ -1,0 +1,68 @@
+name: Dependency check (backend)
+
+# SCA for the Java backend: OWASP Dependency-Check (Gradle plugin, configured in the
+# root build.gradle.kts) resolves the dependencies of every Gradle subproject and checks
+# them against the NVD. The job fails on CVSS >= 7 and uploads the report as an artifact.
+# The web app (pnpm) is scanned by OSV-Scanner in dependency-scan-web.yml.
+# See docs/dependency-scanning.md.
+#
+# Required secret: NVD_API_KEY (https://nvd.nist.gov/developers/request-an-api-key).
+# Without it the job still runs, but the NVD download is throttled and very slow.
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - master
+      - develop
+  workflow_call:
+  workflow_dispatch:
+  schedule:
+    - cron: "41 4 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-check-backend:
+    name: Scan backend dependencies (OWASP Dependency-Check)
+    runs-on: ubuntu-24.04
+    # The first run downloads the whole NVD database.
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          # Matches the Java toolchain declared in build.gradle.kts.
+          java-version: 25
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # The NVD database is large: restore the latest copy so the plugin only downloads
+      # what changed. The path matches dependencyCheck.data.directory in build.gradle.kts.
+      - name: Cache NVD database
+        uses: actions/cache@v4
+        with:
+          path: ~/.gradle/dependency-check-data
+          key: nvd-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: nvd-${{ runner.os }}-
+
+      - name: Run OWASP Dependency-Check
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+        # --no-parallel is required: the aggregate task (root project) resolves the
+        # configurations of every subproject, and Gradle 9 rejects that cross-project
+        # resolution when org.gradle.parallel=true (gradle.properties) is in effect
+        # ("Resolution of the configuration ... was attempted without an exclusive lock").
+        run: ./gradlew --no-daemon --no-parallel dependencyCheckAggregate
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-check-report
+          path: build/reports/dependency-check-report.*
+          if-no-files-found: ignore
+          retention-days: 30

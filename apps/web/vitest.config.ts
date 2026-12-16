@@ -7,7 +7,8 @@ export default defineConfig({
     alias: { "@": fileURLToPath(new URL(".", import.meta.url)) },
   },
   // Component tests render with React's automatic JSX runtime, as Next does.
-  esbuild: { jsx: "automatic" },
+  // Vitest 4 runs on Vite 8, which transforms with oxc and ignores the old `esbuild` option.
+  oxc: { jsx: { runtime: "automatic" } },
   test: {
     environment: "node",
     include: ["apps/web/**/*.test.{ts,tsx}"],

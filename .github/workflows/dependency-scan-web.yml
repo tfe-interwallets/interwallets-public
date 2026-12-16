@@ -1,0 +1,35 @@
+name: Dependency scan (web)
+
+# SCA for the web app (JavaScript/pnpm): OSV-Scanner checks pnpm-lock.yaml against
+# OSV.dev and fails the job when a dependency has a known vulnerability.
+# The Java backend is scanned by OWASP Dependency-Check in dependency-check-back.yml.
+# See docs/dependency-scanning.md.
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - master
+      - develop
+  workflow_call:
+  workflow_dispatch:
+  schedule:
+    - cron: "41 4 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  osv-web:
+    name: Scan web dependencies (OSV-Scanner)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      # Only the pnpm lockfile: Gradle has no lockfile and is covered by dependency-check-back.yml.
+      - name: Scan pnpm lockfile
+        uses: google/osv-scanner-action/osv-scanner-action@v2.2.2
+        with:
+          scan-args: |-
+            --lockfile=pnpm-lock.yaml

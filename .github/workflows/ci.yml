@@ -31,6 +31,21 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # Docker Hub caps anonymous pulls per IP, and the shared runner IPs hit the cap; it then answers
+      # "unauthorized: incorrect username or password". Pull Docker Hub images (postgres, redis,
+      # Testcontainers' ryuk) through Google's public mirror; the daemon falls back to Docker Hub
+      # for an image the mirror lacks.
+      - name: Pull Docker Hub images through a mirror
+        run: |
+          set -euo pipefail
+          sudo mkdir -p /etc/docker
+          [ -s /etc/docker/daemon.json ] || echo '{}' | sudo tee /etc/docker/daemon.json >/dev/null
+          jq '. + {"registry-mirrors": ["https://mirror.gcr.io"]}' /etc/docker/daemon.json \
+            | sudo tee /etc/docker/daemon.json.new >/dev/null
+          sudo mv /etc/docker/daemon.json.new /etc/docker/daemon.json
+          sudo systemctl restart docker
+          docker info --format 'Registry mirrors: {{.RegistryConfig.Mirrors}}'
+
       # B-10: the @Testcontainers classes use disabledWithoutDocker = true, so without a daemon
       # they would SKIP silently and the gate would pass with no real evidence. Fail fast instead.
       - name: Verify Docker is available
@@ -40,6 +55,27 @@ jobs:
           docker info >/dev/null
           echo "Docker is available"
 
+      # The daemon mirror above is not enough: the runner still sends Docker Hub credentials that
+      # Docker Hub rejects ("incorrect username or password", then "too many failed login attempts"),
+      # and the daemon falls back to Docker Hub. Pull each image by its full mirror.gcr.io name, a
+      # different registry that gets no Docker Hub credentials, and tag it with its Docker Hub name,
+      # so `docker run` and Testcontainers find it locally and never contact Docker Hub.
+      # Keep this list in sync with the images the scripts and the @Testcontainers classes use.
+      - name: Preload Docker Hub images from the mirror
+        run: |
+          set -euo pipefail
+          # Diagnose where the Docker Hub credentials come from, without printing them.
+          if [ -f ~/.docker/config.json ]; then
+            echo "~/.docker/config.json:"
+            jq '(.auths // {}) |= with_entries(.value = "<redacted>")' ~/.docker/config.json
+          fi
+          docker logout >/dev/null 2>&1 || true
+          for image in library/postgres:17-alpine library/redis:7.4-alpine apache/kafka:4.0.0; do
+            docker pull --quiet "mirror.gcr.io/$image"
+            docker tag "mirror.gcr.io/$image" "${image#library/}"
+          done
+          docker images --format '{{.Repository}}:{{.Tag}}' | sort
+
       - name: Validate transfer configuration and PostgreSQL upgrades
         run: |
           bash scripts/transfer/test-deploy.sh
@@ -48,6 +84,10 @@ jobs:
           pwsh -NoProfile -File scripts/transfer/test-realm.ps1 -Path apps/backend/docker/transfer-realm/realm-interwallets.json
 
       - name: Run backend tests
+        # Ryuk (Testcontainers' cleanup container) is one more Docker Hub image. The runner VM is
+        # thrown away after the job, so nothing is left behind without it.
+        env:
+          TESTCONTAINERS_RYUK_DISABLED: "true"
         run: ./gradlew --no-daemon test
 
       # Belt and braces: fail if any test was skipped (Testcontainers or an assumption),

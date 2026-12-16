@@ -21,7 +21,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "eureka.client.enabled=false", "app.transfer.integrated=true", "spring.cloud.function.definition="})
 @Import(ConsentProviderApiTests.TestConfig.class)
-@Testcontainers
+@Testcontainers(disabledWithoutDocker = true)
 class TransferConsentTests {
     private static final String USER = UUID.randomUUID().toString();
     private static final String OTHER = UUID.randomUUID().toString();

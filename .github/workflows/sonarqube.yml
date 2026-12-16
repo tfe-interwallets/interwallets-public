@@ -45,8 +45,36 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      # The backend tests use Testcontainers. Same Docker Hub workarounds as ci.yml (keep both in
+      # sync): without them Testcontainers cannot pull its images, the @Testcontainers classes are
+      # skipped and their coverage is missing from the analysis.
+      - name: Pull Docker Hub images through a mirror
+        run: |
+          set -euo pipefail
+          sudo mkdir -p /etc/docker
+          [ -s /etc/docker/daemon.json ] || echo '{}' | sudo tee /etc/docker/daemon.json >/dev/null
+          jq '. + {"registry-mirrors": ["https://mirror.gcr.io"]}' /etc/docker/daemon.json \
+            | sudo tee /etc/docker/daemon.json.new >/dev/null
+          sudo mv /etc/docker/daemon.json.new /etc/docker/daemon.json
+          sudo systemctl restart docker
+          docker info --format 'Registry mirrors: {{.RegistryConfig.Mirrors}}'
+
+      - name: Preload Docker Hub images from the mirror
+        run: |
+          set -euo pipefail
+          docker logout >/dev/null 2>&1 || true
+          for image in library/postgres:17-alpine library/redis:7.4-alpine apache/kafka:4.0.0; do
+            docker pull --quiet "mirror.gcr.io/$image"
+            docker tag "mirror.gcr.io/$image" "${image#library/}"
+          done
+          docker images --format '{{.Repository}}:{{.Tag}}' | sort
+
       # Also compiles the classes needed by the Java analysis and writes the JaCoCo reports.
       - name: Run backend tests with coverage
+        # Ryuk (Testcontainers' cleanup container) is one more Docker Hub image; the runner VM is
+        # thrown away after the job, so nothing is left behind without it.
+        env:
+          TESTCONTAINERS_RYUK_DISABLED: "true"
         run: ./gradlew --no-daemon test
 
       - uses: pnpm/action-setup@v4

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  OWASP Dependency-Check suppressions for the Java backend.
+  Every suppression must have: the CVE, why it does not apply (or why it is accepted),
+  and a review date (until="YYYY-MM-DDZ"). Also record it in the findings register.
+
+  Example:
+  <suppress until="2027-03-01Z">
+      <notes>False positive: the CPE matches another product with a similar name. Reviewed 2026-12-13.</notes>
+      <packageUrl regex="true">^pkg:maven/org\.example/example-lib@.*$</packageUrl>
+      <cve>CVE-0000-00000</cve>
+  </suppress>
+-->
+<suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
+    <suppress until="2027-03-15Z">
+        <notes>False positive: CVE-2026-54285 (GHSA-8988-4f7v-96qf, unbounded allocation in W3C Baggage
+            propagation) affects opentelemetry-js before 2.8.0 (npm @opentelemetry/core), not the Java SDK.
+            The NVD CPE cpe:2.3:a:opentelemetry:opentelemetry has no language qualifier, so it matches every
+            io.opentelemetry Java artifact. Do not extend this to CVE-2026-45292, which does affect Java.
+            Reviewed 2026-12-15.</notes>
+        <packageUrl regex="true">^pkg:maven/io\.opentelemetry/opentelemetry-.*@.*$</packageUrl>
+        <cve>CVE-2026-54285</cve>
+    </suppress>
+</suppressions>

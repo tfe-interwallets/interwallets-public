@@ -12,8 +12,8 @@ con `TODO`.
 | --- | --- |
 | JDK | 25 (`toolchain`) |
 | Gradle | 9.9.3 (wrapper de la raíz) |
-| Spring Boot | 4.0.10 |
-| Spring Cloud | 2025.1.5 (release train compatible con Boot 4.0.x) |
+| Spring Boot | 4.2.0 |
+| Spring Cloud | 2026.0.0 (release train compatible con Boot 4.2.x) |
 | PostgreSQL | 17 |
 | Keycloak | 26.8.2 |
 | Kafka | 4.0.0 en modo KRaft |
