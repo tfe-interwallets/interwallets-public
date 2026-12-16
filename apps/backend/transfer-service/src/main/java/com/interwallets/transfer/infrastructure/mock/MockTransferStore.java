@@ -4,6 +4,7 @@ import com.interwallets.transfer.api.TransferResponses.OwnTransfer;
 import com.interwallets.transfer.api.TransferResponses.TransferDraft;
 import com.interwallets.transfer.api.TransferResponses.TransferResult;
 import com.interwallets.transfer.api.TransferResponses.TransferSnapshot;
+import com.interwallets.transfer.application.TransferOperations;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
@@ -18,6 +19,7 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
@@ -50,7 +52,8 @@ import org.springframework.stereotype.Component;
  * </ul>
  */
 @Component
-public class MockTransferStore {
+@ConditionalOnProperty(name = "app.transfer.mock-enabled", havingValue = "true", matchIfMissing = true)
+public class MockTransferStore implements TransferOperations {
 
     private static final Logger log = LoggerFactory.getLogger(MockTransferStore.class);
     private static final ZoneId ZONE = ZoneId.of("America/Argentina/Buenos_Aires");
@@ -90,10 +93,7 @@ public class MockTransferStore {
         log.warn("MOCK activo: transfer-service responde datos en memoria no persistentes (Integración 1)");
     }
 
-    public static boolean isKnownAccount(String accountId) {
-        return SEED_BALANCES.containsKey(accountId);
-    }
-
+    @Override
     public TransferSnapshot snapshot(String userId) {
         UserState state = state(userId);
         synchronized (state) {
@@ -101,8 +101,12 @@ public class MockTransferStore {
         }
     }
 
-    /** Envía una transferencia ya validada por el controller. */
+    @Override
     public TransferResult send(String userId, String idempotencyKey, TransferDraft draft) {
+        if (!SEED_BALANCES.containsKey(draft.account()) || !SEED_BALANCES.containsKey(draft.destination())) {
+            throw new UnknownAccountException();
+        }
+
         UserState state = state(userId);
         synchronized (state) {
             String previousId = state.tokens.get(idempotencyKey);
@@ -132,6 +136,7 @@ public class MockTransferStore {
     }
 
     /** Consulta el estado de una transferencia; vacío si no existe para ese usuario. */
+    @Override
     public Optional<TransferResult> check(String userId, String transferId) {
         UserState state = state(userId);
         synchronized (state) {

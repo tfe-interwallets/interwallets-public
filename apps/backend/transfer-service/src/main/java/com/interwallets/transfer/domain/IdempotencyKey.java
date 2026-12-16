@@ -4,14 +4,13 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 import java.io.Serializable;
 import java.util.Objects;
-import java.util.UUID;
 
-/** Composite key of {@code idempotency_record}: (user_id, idem_key). */
+/** Composite key of {@code idempotency_record}: (user_sub, idem_key). */
 @Embeddable
 public class IdempotencyKey implements Serializable {
 
-    @Column(name = "user_id", nullable = false)
-    private UUID userId;
+    @Column(name = "user_sub", nullable = false)
+    private String userSub;
 
     @Column(name = "idem_key", nullable = false, length = 128)
     private String idemKey;
@@ -20,13 +19,13 @@ public class IdempotencyKey implements Serializable {
         // JPA
     }
 
-    public IdempotencyKey(UUID userId, String idemKey) {
-        this.userId = userId;
+    public IdempotencyKey(String userSub, String idemKey) {
+        this.userSub = userSub;
         this.idemKey = idemKey;
     }
 
-    public UUID getUserId() {
-        return userId;
+    public String getUserSub() {
+        return userSub;
     }
 
     public String getIdemKey() {
@@ -41,11 +40,11 @@ public class IdempotencyKey implements Serializable {
         if (!(other instanceof IdempotencyKey that)) {
             return false;
         }
-        return Objects.equals(userId, that.userId) && Objects.equals(idemKey, that.idemKey);
+        return Objects.equals(userSub, that.userSub) && Objects.equals(idemKey, that.idemKey);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(userId, idemKey);
+        return Objects.hash(userSub, idemKey);
     }
 }

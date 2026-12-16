@@ -39,6 +39,31 @@ public class TransferLeg {
         // JPA
     }
 
+    public static TransferLeg pending(UUID orderId, LegType type) {
+        TransferLeg leg = new TransferLeg();
+        leg.orderId = orderId;
+        leg.type = type;
+        leg.status = LegStatus.PENDING;
+        return leg;
+    }
+
+    /** A missing reply after dispatch must never be mistaken for an unsent operation. */
+    public void beginAttempt() {
+        if (status != LegStatus.PENDING || attempts != 0) {
+            throw new IllegalStateException("Operation already dispatched");
+        }
+        attempts++;
+        status = LegStatus.UNKNOWN;
+    }
+
+    public void record(ProviderResult result) {
+        if (status != LegStatus.UNKNOWN && !(type == LegType.COMPENSATION && status == LegStatus.FAILED)) {
+            throw new IllegalStateException("Operation is not awaiting a result");
+        }
+        status = result.status();
+        providerRef = result.receipt();
+    }
+
     public UUID getId() {
         return id;
     }

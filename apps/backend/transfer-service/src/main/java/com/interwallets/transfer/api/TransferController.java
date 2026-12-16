@@ -3,12 +3,15 @@ package com.interwallets.transfer.api;
 import com.interwallets.transfer.api.TransferResponses.TransferDraft;
 import com.interwallets.transfer.api.TransferResponses.TransferResult;
 import com.interwallets.transfer.api.TransferResponses.TransferSnapshot;
-import com.interwallets.transfer.infrastructure.mock.MockTransferStore;
+import com.interwallets.transfer.application.TransferCheck;
+import com.interwallets.transfer.application.TransferOperations;
+import java.util.Optional;
 import java.util.regex.Pattern;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -17,32 +20,31 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
-/**
- * Own transfers between the user's accounts, consumed by the web BFF ({@code /api/bff/transfers}).
- *
- * <p>⚠️ MOCK — INTEGRACIÓN 1: every endpoint answers from {@link MockTransferStore}, an in-memory,
- * per-user, NON-PERSISTENT store. Happy path only. The user id always comes from the token.</p>
- *
- * <p>[ESCENARIO-DESACTIVADO] Not implemented here (they were simulated by the front MSW mock):
- * {@code ?scenario=empty|single}, the client-chosen {@code outcome} when sending ({@code ?result=}) and the
- * client-chosen resolution when checking ({@code ?verification=}). Unknown parameters/fields are ignored.</p>
- */
+/** Own transfers consumed by the web BFF. Only the JWT determines the user. */
 @RestController
 public class TransferController {
 
-    private static final Pattern IDEMPOTENCY_KEY = Pattern.compile("^[\\da-fA-F-]{36}$");
+    private static final Pattern IDEMPOTENCY_KEY = Pattern.compile(
+            "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", Pattern.CASE_INSENSITIVE);
 
-    private final MockTransferStore store;
+    private final Optional<TransferOperations> operations;
+    private final Optional<TransferCheck> checks;
 
-    public TransferController(MockTransferStore store) {
-        this.store = store;
+    public TransferController(Optional<TransferOperations> operations, Optional<TransferCheck> checks) {
+        this.operations = operations;
+        this.checks = checks;
+    }
+
+    // Disabling the demo must never silently select another in-memory store.
+    private static ResponseStatusException unavailable() {
+        return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "transfers_unavailable");
     }
 
     /** Balances per account and history, newest first (front {@code TransferSnapshot}). */
     @GetMapping("/api/transfers")
     @PreAuthorize("hasAuthority('SCOPE_accounts:read')")
     public TransferSnapshot transfers(@AuthenticationPrincipal Jwt jwt) {
-        return store.snapshot(jwt.getSubject());
+        return operations.orElseThrow(TransferController::unavailable).snapshot(jwt.getSubject());
     }
 
     /**
@@ -59,21 +61,28 @@ public class TransferController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid_idempotency_key");
         }
         if (draft == null
-                || !MockTransferStore.isKnownAccount(draft.account())
-                || !MockTransferStore.isKnownAccount(draft.destination())
+                || !StringUtils.hasText(draft.account())
+                || !StringUtils.hasText(draft.destination())
                 || draft.account().equals(draft.destination())
                 || draft.cents() == null
                 || draft.cents() <= 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid_transfer");
         }
-        return store.send(jwt.getSubject(), idempotencyKey, draft);
+
+        try {
+            return operations.orElseThrow(TransferController::unavailable)
+                    .send(jwt.getSubject(), idempotencyKey, draft);
+        } catch (TransferOperations.UnknownAccountException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid_transfer", ex);
+        }
     }
 
-    /** Checks the status of a transfer. A pending transfer resolves to completed. 404 when it does not exist. */
+    /** Checks the status of a transfer. 404 when it does not exist. */
     @PostMapping("/api/transfers/{transferId}/check")
     @PreAuthorize("hasAuthority('SCOPE_transfers:write')")
     public TransferResult check(@AuthenticationPrincipal Jwt jwt, @PathVariable String transferId) {
-        return store.check(jwt.getSubject(), transferId)
+        return checks.orElseThrow(TransferController::unavailable)
+                .check(jwt.getSubject(), transferId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "transfer_not_found"));
     }
 }

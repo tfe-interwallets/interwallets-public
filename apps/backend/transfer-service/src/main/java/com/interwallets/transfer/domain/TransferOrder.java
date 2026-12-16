@@ -4,8 +4,6 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
@@ -18,12 +16,11 @@ import java.util.UUID;
 public class TransferOrder {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
     /** Keycloak {@code sub} claim. No FK to a user table by design. */
-    @Column(name = "user_id", nullable = false)
-    private UUID userId;
+    @Column(name = "user_sub", nullable = false)
+    private String userSub;
 
     /** References consent-service data; deliberately no cross-service FK. */
     @Column(name = "source_account_id", nullable = false)
@@ -43,9 +40,28 @@ public class TransferOrder {
     @Column(nullable = false, length = 32)
     private TransferStatus status;
 
+    @Column(length = 16)
+    private String rejection;
+
     @Version
     @Column(nullable = false)
-    private long version;
+    private Long version;
+
+    @Column(name = "next_check_at")
+    private Instant nextCheckAt;
+
+    @Column(name = "check_reserved_until")
+    private Instant checkReservedUntil;
+
+    @Column(name = "correlation_id", nullable = false)
+    private UUID correlationId;
+
+    @Column(name = "check_attempts", nullable = false)
+    private int checkAttempts;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "pending_leg", length = 16)
+    private LegType pendingLeg;
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
@@ -57,12 +73,119 @@ public class TransferOrder {
         // JPA
     }
 
+    public static TransferOrder create(
+            UUID id, String userSub, UUID source, UUID destination,
+            BigDecimal amount, String currency, UUID correlationId, Instant now) {
+        TransferOrder order = new TransferOrder();
+        order.id = id;
+        order.userSub = userSub;
+        order.sourceAccountId = source;
+        order.destAccountId = destination;
+        order.amount = amount;
+        order.currency = currency;
+        order.status = TransferStatus.CREATED;
+        order.correlationId = correlationId;
+        order.nextCheckAt = now;
+        order.createdAt = now;
+        order.updatedAt = now;
+        return order;
+    }
+
+    public UUID getCorrelationId() {
+        return correlationId;
+    }
+
+    public boolean reserve(Instant now, Instant until, boolean manual) {
+        if (nextCheckAt == null || (!manual && nextCheckAt.isAfter(now))) {
+            return false;
+        }
+        if (checkReservedUntil != null && checkReservedUntil.isAfter(now)) {
+            return false;
+        }
+        checkReservedUntil = until;
+        return true;
+    }
+
+    public boolean ownsReservation(long version, Instant now) {
+        return this.version == version && checkReservedUntil != null && checkReservedUntil.isAfter(now);
+    }
+
+    public int getCheckAttempts() {
+        return checkAttempts;
+    }
+
+    public Instant getNextCheckAt() {
+        return nextCheckAt;
+    }
+
+    public void defer(Instant next, boolean manual) {
+        checkReservedUntil = null;
+        if (!manual || nextCheckAt == null) {
+            nextCheckAt = next;
+            if (checkAttempts < Integer.MAX_VALUE) {
+                checkAttempts++;
+            }
+        }
+    }
+
+    public LegType nextOperation() {
+        return switch (status) {
+            case CREATED -> LegType.DEBIT;
+            case DEBITED -> LegType.CREDIT;
+            case COMPENSATING -> LegType.COMPENSATION;
+            case PENDING_VERIFICATION -> pendingLeg;
+            default -> throw new IllegalStateException("No write allowed for " + status);
+        };
+    }
+
+    public void apply(TransferLeg leg, ProviderResult result, Instant now) {
+        if (!id.equals(leg.getOrderId()) || leg.getType() != nextOperation()) {
+            throw new IllegalStateException("Unexpected transfer operation");
+        }
+        leg.record(result);
+        updatedAt = now;
+        checkReservedUntil = null;
+        checkAttempts = 0;
+        pendingLeg = null;
+        nextCheckAt = null;
+        if (leg.getStatus() == LegStatus.UNKNOWN) {
+            status = TransferStatus.PENDING_VERIFICATION;
+            pendingLeg = leg.getType();
+            return;
+        }
+
+        boolean confirmed = leg.getStatus() == LegStatus.CONFIRMED;
+        switch (leg.getType()) {
+            case DEBIT -> {
+                status = confirmed ? TransferStatus.DEBITED : TransferStatus.REJECTED;
+                rejection = result.rejection();
+            }
+            case CREDIT -> {
+                status = confirmed ? TransferStatus.COMPLETED : TransferStatus.COMPENSATING;
+                rejection = result.rejection();
+            }
+            case COMPENSATION -> {
+                status = confirmed ? TransferStatus.REJECTED : TransferStatus.PENDING_VERIFICATION;
+                if (!confirmed) {
+                    pendingLeg = leg.getType();
+                }
+            }
+        }
+        if (status == TransferStatus.DEBITED || status == TransferStatus.COMPENSATING) {
+            nextCheckAt = now;
+        }
+    }
+
+    public String getRejection() {
+        return status == TransferStatus.REJECTED ? rejection : null;
+    }
+
     public UUID getId() {
         return id;
     }
 
-    public UUID getUserId() {
-        return userId;
+    public String getUserSub() {
+        return userSub;
     }
 
     public UUID getSourceAccountId() {
@@ -85,7 +208,7 @@ public class TransferOrder {
         return status;
     }
 
-    public long getVersion() {
+    public Long getVersion() {
         return version;
     }
 

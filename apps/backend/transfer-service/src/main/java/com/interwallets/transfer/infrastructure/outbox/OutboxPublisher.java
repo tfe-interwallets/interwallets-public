@@ -1,32 +1,43 @@
 package com.interwallets.transfer.infrastructure.outbox;
 
-import com.interwallets.transfer.infrastructure.persistence.OutboxEventRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
-import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Scheduled outbox publisher placeholder.
- *
- * <p>TODO: read unpublished rows in {@code created_at} order, publish them to the Kafka topic
- * {@code transfer.events} (binding {@code transferEvents-out-0}) and set {@code published_at}
- * in the same transaction. Claiming and retry/backoff policies are pending.</p>
- */
-@Component
 public class OutboxPublisher {
 
     private static final Logger log = LoggerFactory.getLogger(OutboxPublisher.class);
 
-    private final OutboxEventRepository outboxEventRepository;
+    private final OutboxQueue queue;
+    private final TransferEventSender sender;
 
-    public OutboxPublisher(OutboxEventRepository outboxEventRepository) {
-        this.outboxEventRepository = outboxEventRepository;
+    OutboxPublisher(OutboxQueue queue, TransferEventSender sender) {
+        this.queue = queue;
+        this.sender = sender;
     }
 
-    @Scheduled(fixedDelayString = "${app.outbox.poll-interval-ms:5000}")
+    @Scheduled(scheduler = "outboxScheduler", fixedDelayString = "${app.outbox.poll-interval-ms}",
+            initialDelayString = "${app.outbox.poll-interval-ms}")
+    @Transactional(propagation = Propagation.NEVER)
     public void publishPendingEvents() {
-        long pending = outboxEventRepository.count();
-        log.debug("TODO: publish pending outbox events; current row count={}", pending);
+        for (OutboxDelivery event : queue.claim()) {
+            if (!queue.renew(event)) {
+                continue;
+            }
+            try {
+                sender.send(event);
+            } catch (RuntimeException ex) {
+                queue.retry(event);
+                log.warn("Event {} deferred after send failure ({})", event.id(), ex.getClass().getSimpleName());
+                continue;
+            }
+
+            // If this commit fails, a later lease will replay the original event ID.
+            if (!queue.acknowledge(event)) {
+                log.warn("Event {} acknowledged after its lease was replaced", event.id());
+            }
+        }
     }
 }

@@ -27,16 +27,24 @@ spring:
         jwt:
           issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/interwallets}
   cloud:
-    function:
-      # Empty by default: the Kafka binding below stays inactive in the skeleton.
-      # Set KAFKA_FUNCTIONS=transferEvents once the outbox publisher exists.
-      definition: ${KAFKA_FUNCTIONS:}
     stream:
+      # StreamBridge binds on demand. The outbox owns retries, including initial binding failures.
+      binding-retry-interval: 0
       kafka:
         binder:
           brokers: ${KAFKA_BROKERS:localhost:29092}
+          required-acks: all
+        bindings:
+          transferEvents-out-0:
+            producer:
+              sync: true
+              message-key-expression: "headers['transferOrderKey']"
+              configuration:
+                enable.idempotence: true
+                max.block.ms: 5000
+                request.timeout.ms: 5000
+                delivery.timeout.ms: 15000
       bindings:
-        # TODO: add a Supplier bean named transferEvents to publish outbox rows.
         transferEvents-out-0:
           destination: transfer.events
           content-type: application/json
@@ -73,10 +81,26 @@ management:
         enabled: ${METRICS_EXPORT_ENABLED:false}
 
 app:
+  transfer:
+    # Keep the demo available until the persistent implementation is ready.
+    mock-enabled: ${TRANSFER_MOCK_ENABLED:true}
+    verification:
+      # Requires TransferAccounts and TransferProvider adapters. Disabled for the demo.
+      enabled: ${TRANSFER_VERIFICATION_ENABLED:false}
+      initial-delay: ${TRANSFER_CHECK_INITIAL_DELAY:10s}
+      max-delay: ${TRANSFER_CHECK_MAX_DELAY:30m}
+      lease: ${TRANSFER_CHECK_LEASE:1m}
+      poll-interval: ${TRANSFER_CHECK_POLL_INTERVAL:5s}
+      batch-size: ${TRANSFER_CHECK_BATCH_SIZE:50}
   security:
     audience: ${JWT_AUDIENCE:interwallets-api}
   outbox:
+    enabled: ${TRANSFER_OUTBOX_ENABLED:false}
     poll-interval-ms: ${OUTBOX_POLL_INTERVAL_MS:5000}
+    batch-size: ${OUTBOX_BATCH_SIZE:50}
+    lease: ${OUTBOX_LEASE:1m}
+    initial-delay: ${OUTBOX_INITIAL_DELAY:5s}
+    max-delay: ${OUTBOX_MAX_DELAY:5m}
 
 info:
   app:

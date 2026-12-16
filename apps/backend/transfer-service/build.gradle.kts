@@ -22,5 +22,6 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-opentelemetry")
 
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
+    testImplementation("org.testcontainers:testcontainers-kafka")
     testImplementation("org.testcontainers:testcontainers-postgresql")
 }
