@@ -1,0 +1,82 @@
+name: Transfer activation rehearsal
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/transfer-activation.yml
+      - scripts/transfer/**
+      - apps/backend/keycloak-otp/**
+      - apps/backend/docker/keycloak/**
+      - apps/backend/docker/transfer-realm/**
+      - deploy/compose.transfer*.yml
+      - deploy/scripts/transfer-config.sh
+  workflow_dispatch:
+    inputs:
+      review:
+        description: "Consultar también la configuración del realm existente (solo lectura)"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: transfer-activation-rehearsal-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  lab:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Check deployment modes and administrative guardrails
+        run: |
+          bash scripts/transfer/test-deploy.sh
+          pwsh -NoProfile -File scripts/transfer/test-compose.ps1
+          node --test scripts/transfer/test-review.mjs
+      - name: Build isolated Keycloak
+        run: docker build --target keycloak-otp -t iwverify-keycloak:phase73 -f apps/backend/Dockerfile .
+      - name: Exercise login, permissions and rollback
+        run: |
+          npm install --prefix "$RUNNER_TEMP/iw-browser" --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          export IW_PLAYWRIGHT="$RUNNER_TEMP/iw-browser/node_modules/playwright"
+          node scripts/transfer/test-activation.mjs --login
+
+  review:
+    needs: lab
+    if: github.event_name == 'workflow_dispatch' && inputs.review && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, Windows, X64]
+    environment: transfer-review
+    timeout-minutes: 5
+    steps:
+      - name: Require the approved runner and explicit opt-in
+        shell: powershell
+        env:
+          ENABLED: ${{ vars.TRANSFER_REVIEW_ENABLED }}
+        run: |
+          if ($env:RUNNER_NAME -cne 'deploy-runner' -or $env:ENABLED -cne 'true') { throw 'Revisión deshabilitada' }
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          path: review-${{ github.run_id }}-${{ github.run_attempt }}
+          sparse-checkout: |
+            scripts/transfer
+            apps/backend/docker/transfer-realm
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Read configuration without applying changes
+        shell: powershell
+        run: |
+          node "./review-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT/scripts/transfer/review-realm.mjs"
