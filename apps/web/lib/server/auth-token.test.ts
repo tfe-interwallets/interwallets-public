@@ -46,11 +46,22 @@ describe("getServerAccessToken", () => {
   it.each([
     ["there is no session cookie", null],
     ["the token has no access token", { sub: "u", accessTokenExpiresAt: 9e9 }],
-    ["the access token expired", { sub: "u", accessToken: "a", accessTokenExpiresAt: 1 }],
-    ["the expiry is not a number", { sub: "u", accessToken: "a", accessTokenExpiresAt: "x" }],
+    [
+      "the access token expired",
+      { sub: "u", accessToken: "a", accessTokenExpiresAt: 1 },
+    ],
+    [
+      "the expiry is not a number",
+      { sub: "u", accessToken: "a", accessTokenExpiresAt: "x" },
+    ],
     [
       "the refresh failed",
-      { sub: "u", accessToken: "a", accessTokenExpiresAt: 9e9, error: "RefreshAccessTokenError" },
+      {
+        sub: "u",
+        accessToken: "a",
+        accessTokenExpiresAt: 9e9,
+        error: "RefreshAccessTokenError",
+      },
     ],
   ])("requires authentication when %s", async (_case, token) => {
     getToken.mockResolvedValue(token);

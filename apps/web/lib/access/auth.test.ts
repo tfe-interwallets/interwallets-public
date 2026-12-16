@@ -12,8 +12,7 @@ type SessionCallback = (args: {
 
 const nextAuthConfig = vi.hoisted(() => ({
   current: undefined as
-    | { callbacks: { jwt: JwtCallback; session: SessionCallback } }
-    | undefined,
+    { callbacks: { jwt: JwtCallback; session: SessionCallback } } | undefined,
 }));
 
 vi.mock("next-auth", () => ({
@@ -123,7 +122,11 @@ describe("jwt callback", () => {
     );
 
     const token = await jwt({
-      token: { refreshToken: "refresh", idToken: "id", accessTokenExpiresAt: 1 },
+      token: {
+        refreshToken: "refresh",
+        idToken: "id",
+        accessTokenExpiresAt: 1,
+      },
     });
 
     expect(token).toMatchObject({ refreshToken: "refresh", idToken: "id" });
@@ -131,7 +134,10 @@ describe("jwt callback", () => {
 
   it.each([
     ["Keycloak rejects the refresh", () => new Response("", { status: 400 })],
-    ["Keycloak answers without a token", () => Response.json({ expires_in: 60 })],
+    [
+      "Keycloak answers without a token",
+      () => Response.json({ expires_in: 60 }),
+    ],
   ])("marks the token as failed when %s", async (_case, answer) => {
     fetchMock.mockResolvedValue(answer());
 

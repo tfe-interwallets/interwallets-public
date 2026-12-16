@@ -129,7 +129,9 @@ describe("WalletCard", () => {
   });
 
   it("offers to renew an expired consent", () => {
-    const html = text(card({ ...linked, status: "expired" }, { unavailable: true }));
+    const html = text(
+      card({ ...linked, status: "expired" }, { unavailable: true }),
+    );
 
     expect(html).toContain("Permiso vencido Vencido");
     expect(html).toContain("hasta que lo renueves");

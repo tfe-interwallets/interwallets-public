@@ -5,7 +5,6 @@ plugins {
 description = "Append-only audit trail with hash chain"
 
 dependencies {
-    implementation(project(":backend:common-model"))
     // Resource-server security (Keycloak JWT, audience, scopes and roles) as auto-configuration.
     implementation(project(":backend:common-security"))
 

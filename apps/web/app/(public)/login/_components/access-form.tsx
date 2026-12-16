@@ -19,10 +19,7 @@ export function AccessForm() {
           Datos ficticios. No ingreses credenciales reales.
         </AlertDescription>
       </Alert>
-      <form
-        action={signInWithKeycloak}
-        aria-labelledby="access-title"
-      >
+      <form action={signInWithKeycloak} aria-labelledby="access-title">
         <div className="flex flex-col gap-2">
           <h1
             id="access-title"

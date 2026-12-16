@@ -54,7 +54,12 @@ const complete: BalanceSnapshot = {
   consultedAt: "2026-12-01T19:00:00-03:00",
   providers: [simA],
   totals: [
-    { currency: "ARS", balanceType: "AVAILABLE", cents: 150_000, complete: true },
+    {
+      currency: "ARS",
+      balanceType: "AVAILABLE",
+      cents: 150_000,
+      complete: true,
+    },
   ],
 };
 
@@ -62,7 +67,12 @@ const partial: BalanceSnapshot = {
   consultedAt: "2026-12-01T19:00:00-03:00",
   providers: [simA, simB],
   totals: [
-    { currency: "ARS", balanceType: "AVAILABLE", cents: 150_000, complete: true },
+    {
+      currency: "ARS",
+      balanceType: "AVAILABLE",
+      cents: 150_000,
+      complete: true,
+    },
     { currency: "USD", balanceType: "LEDGER", cents: 2_500, complete: false },
   ],
 };
@@ -130,7 +140,11 @@ describe("BalanceSummary", () => {
 
   it("explains an empty account list", () => {
     const html = summary({
-      snapshot: { consultedAt: complete.consultedAt, providers: [], totals: [] },
+      snapshot: {
+        consultedAt: complete.consultedAt,
+        providers: [],
+        totals: [],
+      },
     });
 
     expect(html).toContain("—");
@@ -139,7 +153,10 @@ describe("BalanceSummary", () => {
 
   it("says the totals are incomplete when no provider is missing but a total is", () => {
     const html = summary({
-      snapshot: { ...complete, totals: [{ ...complete.totals[0], complete: false }] },
+      snapshot: {
+        ...complete,
+        totals: [{ ...complete.totals[0], complete: false }],
+      },
     });
 
     expect(html).toContain("suma parcial");
@@ -155,9 +172,9 @@ describe("BalanceSummary", () => {
   });
 
   it("shows the refreshing notice before there is any snapshot", () => {
-    expect(summary({ refreshing: true, failed: false, loading: true })).not.toContain(
-      "Consultando las billeteras",
-    );
+    expect(
+      summary({ refreshing: true, failed: false, loading: true }),
+    ).not.toContain("Consultando las billeteras");
   });
 
   it("shows an error when the query failed", () => {

@@ -18,5 +18,20 @@
       }
     }
   ],
+  "targetDefaults": {
+    "compileTestJava": {
+      "inputs": ["...", "{projectRoot}/src/test/java/**/*"]
+    },
+    "bootJar": {
+      "options": {
+        "excludeDependsOn": false
+      }
+    },
+    "bootRun": {
+      "options": {
+        "excludeDependsOn": false
+      }
+    }
+  },
   "analytics": false
 }

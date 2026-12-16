@@ -199,20 +199,17 @@ describe("BFF route", () => {
     [409, 409, "conflict"],
     [422, 500, "request_failed"],
     [503, 502, "request_failed"],
-  ])(
-    "maps a gateway %i to a BFF %i (%s)",
-    async (upstream, status, code) => {
-      fetchMock.mockResolvedValue(new Response("boom", { status: upstream }));
+  ])("maps a gateway %i to a BFF %i (%s)", async (upstream, status, code) => {
+    fetchMock.mockResolvedValue(new Response("boom", { status: upstream }));
 
-      const response = await GET(
-        new Request("http://web/api/bff/accounts"),
-        context("accounts"),
-      );
+    const response = await GET(
+      new Request("http://web/api/bff/accounts"),
+      context("accounts"),
+    );
 
-      expect(response.status).toBe(status);
-      expect(await errorOf(response)).toBe(code);
-    },
-  );
+    expect(response.status).toBe(status);
+    expect(await errorOf(response)).toBe(code);
+  });
 
   it("answers 502 when the network fails", async () => {
     fetchMock.mockRejectedValue(new TypeError("fetch failed"));

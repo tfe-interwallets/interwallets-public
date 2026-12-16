@@ -5,7 +5,6 @@ plugins {
 description = "Transfer orchestration, legs, idempotency and outbox"
 
 dependencies {
-    implementation(project(":backend:common-model"))
     // Resource-server security (Keycloak JWT, audience, scopes and roles) as auto-configuration.
     implementation(project(":backend:common-security"))
 

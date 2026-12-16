@@ -12,8 +12,8 @@ export function isSessionActive(
 ) {
   return Boolean(
     session?.userId &&
-      !session.error &&
-      typeof session.accessTokenExpiresAt === "number" &&
-      session.accessTokenExpiresAt > nowSeconds,
+    !session.error &&
+    typeof session.accessTokenExpiresAt === "number" &&
+    session.accessTokenExpiresAt > nowSeconds,
   );
 }

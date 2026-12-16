@@ -17,7 +17,11 @@ describe("session policy", () => {
   it("rejects a session with an authentication error", () => {
     expect(
       isSessionActive(
-        { userId: "user-1", accessTokenExpiresAt: 2_000, error: "RefreshAccessTokenError" },
+        {
+          userId: "user-1",
+          accessTokenExpiresAt: 2_000,
+          error: "RefreshAccessTokenError",
+        },
         1_000,
       ),
     ).toBe(false);
