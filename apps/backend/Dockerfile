@@ -12,6 +12,7 @@ COPY apps/backend/ apps/backend/
 
 RUN --mount=type=cache,target=/root/.gradle,sharing=locked \
     ./gradlew --no-daemon \
+        :backend:keycloak-otp:jar \
         :backend:eureka-server:bootJar \
         :backend:api-gateway:bootJar \
         :backend:consent-service:bootJar \
@@ -30,6 +31,9 @@ RUN --mount=type=cache,target=/root/.gradle,sharing=locked \
     && for module in sim-a sim-b sim-c; do \
          cp "apps/backend/simulators/${module}/build/libs/${module}-0.1.0-SNAPSHOT.jar" "/out/${module}.jar"; \
        done
+
+FROM quay.io/keycloak/keycloak:26.8.2 AS keycloak-otp
+COPY --from=build --chmod=0444 /workspace/apps/backend/keycloak-otp/build/libs/interwallets-otp.jar /opt/keycloak/providers/interwallets-otp.jar
 
 FROM eclipse-temurin:25.0.5.1_2-jre-noble AS runtime
 ARG SERVICE

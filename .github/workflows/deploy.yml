@@ -83,6 +83,7 @@ jobs:
           docker buildx bake \
             --allow=fs.read=.. \
             --file compose.yml \
+            --file compose.transfer-otp.yml \
             --set "*.platform=$PLATFORMS" \
             --set "*.cache-from=type=gha" \
             --set "*.cache-to=type=gha,mode=max" \
@@ -96,7 +97,7 @@ jobs:
           REGISTRY: ${{ steps.coords.outputs.registry }}
           TAG: ${{ steps.coords.outputs.tag }}
         run: |
-          for name in web eureka-server api-gateway consent-service query-service \
+          for name in web keycloak-otp eureka-server api-gateway consent-service query-service \
               transfer-service integration-service audit-service sim-a sim-b sim-c; do
             docker buildx imagetools create \
               --tag "$REGISTRY/interwallets-$name:main" \

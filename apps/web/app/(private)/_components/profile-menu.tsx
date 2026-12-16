@@ -180,7 +180,10 @@ export function ProfileMenu({
         </DropdownMenuGroup>
         <DropdownMenuGroup>
           <DropdownMenuItem
-            onClick={() => void signOut()}
+            onClick={() => {
+              sessionStorage.removeItem("iw.transfer.pending");
+              void signOut();
+            }}
             className={enabledItemStyle}
           >
             <LogOut aria-hidden="true" /> Cerrar sesión

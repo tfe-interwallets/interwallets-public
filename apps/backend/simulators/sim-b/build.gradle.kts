@@ -5,6 +5,7 @@
 description = "Synthetic provider B (cursor pagination, ledger balance, epoch millis)"
 
 dependencies {
+    implementation(project(":backend:simulators:transfer-support"))
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
     implementation("org.springframework.boot:spring-boot-starter-flyway")

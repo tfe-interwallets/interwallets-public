@@ -28,11 +28,24 @@ final class WalletSimulator implements TransferAccounts, TransferProvider {
     private int inconclusiveLookups;
     private volatile Runnable onLookup = () -> {};
 
+    UUID revoked;
+
+    @Override
+    public Optional<Account> verify(String subject, UUID id, UUID orderId) {
+        return id.equals(revoked) ? Optional.empty() : authorizedAccount(subject, id);
+    }
+
     String owner;
     UUID source;
     UUID destination;
 
+    @Override
+    public synchronized boolean canTransfer(Account source, Account destination, BigDecimal amount) {
+        return balances.get(source).compareTo(amount) >= 0;
+    }
+
     void reset() {
+        revoked = null;
         accounts.clear();
         balances.clear();
         receipts.clear();
@@ -48,7 +61,7 @@ final class WalletSimulator implements TransferAccounts, TransferProvider {
 
     UUID link(String provider, String currency, String balance) {
         UUID id = UUID.randomUUID();
-        Account account = new Account(provider, id.toString(), currency);
+        Account account = new Account(provider, id.toString(), currency, owner);
         accounts.put(id, account);
         balances.put(account, new BigDecimal(balance));
         return id;
@@ -82,7 +95,11 @@ final class WalletSimulator implements TransferAccounts, TransferProvider {
     }
 
     @Override
-    public synchronized ProviderResult execute(Operation operation) {
+    public PreparedWrite prepare(Operation operation) {
+        return () -> execute(operation);
+    }
+
+    synchronized ProviderResult execute(Operation operation) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new AssertionError("Provider called inside a database transaction");
         }
@@ -121,7 +138,8 @@ final class WalletSimulator implements TransferAccounts, TransferProvider {
     }
 
     @Override
-    public ProviderResult lookup(UUID reference, UUID correlationId) {
+    public ProviderResult lookup(Operation operation) {
+        UUID reference = operation.reference();
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new AssertionError("Lookup inside a database transaction");
         }

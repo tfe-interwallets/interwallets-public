@@ -53,6 +53,11 @@ public class TransferJournal {
     public Optional<Claim> reserve(UUID id, boolean manual) {
         TransferOrder order = orders.lockOrder(id);
         Instant now = clock.instant();
+        if (order != null && !order.getUpdatedAt().plusSeconds(1800).isAfter(now)
+                && order.getNextCheckAt() != null) {
+            org.slf4j.LoggerFactory.getLogger(TransferJournal.class)
+                    .warn("Transfer unresolved for 30 minutes, order={}", id);
+        }
         if (order == null || !order.reserve(now, now.plus(policy.lease()), manual)) {
             return Optional.empty();
         }
@@ -60,6 +65,52 @@ public class TransferJournal {
         orders.flush();
         return Optional.of(new Claim(order, leg.getType(), leg.getId(),
                 leg.getStatus() != LegStatus.PENDING, order.getVersion()));
+    }
+
+    @Transactional(readOnly = true)
+    public UUID debitReference(UUID orderId) {
+        return legs.findByOrderId(orderId).stream().filter(leg -> leg.getType() == LegType.DEBIT)
+                .findFirst().orElseThrow().getId();
+    }
+
+    @Transactional
+    public void suspend(Claim claim, String action) {
+        var order = orders.lockOrder(claim.order().getId());
+        var now = clock.instant();
+        if (!order.ownsReservation(claim.version(), now)) {
+            return;
+        }
+        suspend(order, claim, action);
+    }
+
+    private void suspend(TransferOrder order, Claim claim, String action) {
+        Instant now = clock.instant();
+        if (!action.equals(order.getNextAction())) {
+            String event = action.equals("RENEW") ? "TransferPermissionRequired" : "TransferReconfirmationRequired";
+            var payload = new EventPayload(order.getId(), order.getCorrelationId(), claim.reference(), order.getStatus());
+            outbox.save(OutboxEvent.of(order.getId(), event, outbox.lastSequence(order.getId()) + 1,
+                    now, json.writeValueAsString(payload)));
+        }
+        order.suspend(action, now.plus(policy.delay(order.getCheckAttempts())));
+    }
+
+    @Transactional
+    public void deferUnsent(Claim claim) {
+        var order = orders.lockOrder(claim.order().getId());
+        var now = clock.instant();
+        if (!claim.lookup() && order.ownsReservation(claim.version(), now)) {
+            order.defer(now.plus(policy.delay(order.getCheckAttempts())), false);
+        }
+    }
+
+    @Transactional
+    public void requireReconfirmation(Claim claim) {
+        var order = orders.lockOrder(claim.order().getId());
+        if (claim.lookup() || claim.type() != LegType.DEBIT || !order.ownsReservation(claim.version(), clock.instant())) {
+            return;
+        }
+        legs.findByOrderIdAndType(order.getId(), LegType.DEBIT).orElseThrow().cancelUnsentDebit();
+        suspend(order, claim, "RECONFIRM");
     }
 
     /** Commit the attempt before dispatch so a lost reply can only trigger a lookup. */
@@ -86,6 +137,7 @@ public class TransferJournal {
         boolean unresolved = result.status() == LegStatus.UNKNOWN
                 || (claim.type() == LegType.COMPENSATION && result.status() == LegStatus.FAILED);
         if (unresolved && order.getStatus() == TransferStatus.PENDING_VERIFICATION) {
+            order.clearAction();
             order.defer(now.plus(policy.delay(order.getCheckAttempts())), manual);
             return Optional.of(order);
         }

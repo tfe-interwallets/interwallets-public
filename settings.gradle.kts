@@ -5,6 +5,7 @@ include("backend")
 project(":backend").projectDir = file("apps/backend")
 
 include(
+    "backend:keycloak-otp",
     "backend:common-model",
     "backend:common-security",
     "backend:eureka-server",
@@ -15,11 +16,13 @@ include(
     "backend:integration-service",
     "backend:audit-service",
     "backend:simulators",
+    "backend:simulators:transfer-support",
     "backend:simulators:sim-a",
     "backend:simulators:sim-b",
     "backend:simulators:sim-c",
 )
 
+project(":backend:keycloak-otp").projectDir = file("apps/backend/keycloak-otp")
 project(":backend:common-model").projectDir = file("apps/backend/common-model")
 project(":backend:common-security").projectDir = file("apps/backend/common-security")
 project(":backend:eureka-server").projectDir = file("apps/backend/eureka-server")
@@ -30,6 +33,7 @@ project(":backend:transfer-service").projectDir = file("apps/backend/transfer-se
 project(":backend:integration-service").projectDir = file("apps/backend/integration-service")
 project(":backend:audit-service").projectDir = file("apps/backend/audit-service")
 project(":backend:simulators").projectDir = file("apps/backend/simulators")
+project(":backend:simulators:transfer-support").projectDir = file("apps/backend/simulators/transfer-support")
 project(":backend:simulators:sim-a").projectDir = file("apps/backend/simulators/sim-a")
 project(":backend:simulators:sim-b").projectDir = file("apps/backend/simulators/sim-b")
 project(":backend:simulators:sim-c").projectDir = file("apps/backend/simulators/sim-c")

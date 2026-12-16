@@ -1,3 +1,4 @@
+import { defaultScope, type LinkScope } from "@/lib/access/step-up";
 import { bffFetch } from "@/lib/bff";
 import type { BalanceSnapshot } from "@/lib/balances/types";
 import type { ProvidersResponse, WalletOperation, WalletView } from "./types";
@@ -23,12 +24,29 @@ const operationRequest = {
   renew: { method: "POST", suffix: "link/renew" },
 } as const;
 
+export async function linkProvider(
+  id: string,
+  scope: LinkScope,
+  signal?: AbortSignal,
+) {
+  await bffFetch(`providers/${encodeURIComponent(id)}/link`, {
+    method: "POST",
+    ...(scope === defaultScope ? {} : { body: { scope } }),
+    signal,
+  });
+}
+
 /** Runs the operation and then reads the whole screen again (the accounts of the provider change). */
 export async function changeWallet(
   provider: string,
   operation: WalletOperation,
   signal: AbortSignal,
+  scope: LinkScope = defaultScope,
 ): Promise<WalletView> {
+  if (operation === "link") {
+    await linkProvider(provider, scope, signal);
+    return getWallets(signal);
+  }
   const { method, suffix } = operationRequest[operation];
   await bffFetch(`providers/${encodeURIComponent(provider)}/${suffix}`, {
     method,

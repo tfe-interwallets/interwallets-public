@@ -8,6 +8,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import com.interwallets.sima.application.OperationLedger;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.server.ResponseStatusException;
 import com.interwallets.sima.infrastructure.control.SimControlState;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.http.HttpStatus;
@@ -32,10 +35,12 @@ public class SimAAccountController {
 
     private static final Instant STALE_INSTANT = Instant.parse("2025-01-01T00:00:00Z");
 
+    private final OperationLedger ledger;
     private final JdbcTemplate jdbcTemplate;
     private final SimControlState controlState;
 
-    public SimAAccountController(JdbcTemplate jdbcTemplate, SimControlState controlState) {
+    public SimAAccountController(JdbcTemplate jdbcTemplate, SimControlState controlState, OperationLedger ledger) {
+        this.ledger = ledger;
         this.jdbcTemplate = jdbcTemplate;
         this.controlState = controlState;
     }
@@ -123,38 +128,44 @@ public class SimAAccountController {
     }
 
     @PostMapping("/{accountId}/debit")
-    public Map<String, Object> debit(
-            @PathVariable String accountId, @RequestBody SimAOperationRequest request) {
-        return applyOperation(accountId, request, "DEBIT");
+    public Map<String, Object> debit(@PathVariable String accountId,
+            @RequestBody SimAOperationRequest request, @RequestHeader("X-Holder") String holder) {
+        return apply(accountId, request, "DEBIT", holder);
     }
 
     @PostMapping("/{accountId}/credit")
-    public Map<String, Object> credit(
-            @PathVariable String accountId, @RequestBody SimAOperationRequest request) {
-        return applyOperation(accountId, request, "CREDIT");
+    public Map<String, Object> credit(@PathVariable String accountId,
+            @RequestBody SimAOperationRequest request, @RequestHeader("X-Holder") String holder) {
+        return apply(accountId, request, "CREDIT", holder);
     }
 
-    private Map<String, Object> applyOperation(
-            String accountId, SimAOperationRequest request, String direction) {
-        int updated = jdbcTemplate.update(
-                """
-                UPDATE sim_a_balance
-                SET available_amount = available_amount + ?
-                WHERE account_id = ? AND (? = 'CREDIT' OR available_amount >= ?)
-                """,
-                direction.equals("CREDIT") ? request.amount() : request.amount().negate(),
-                accountId, direction, request.amount());
-        if (updated == 0) {
-            return Map.of("status", "REJECTED", "reason", "INSUFFICIENT_FUNDS_OR_UNKNOWN_ACCOUNT");
+    @PostMapping("/{accountId}/refund")
+    public Map<String, Object> refund(@PathVariable String accountId,
+            @RequestBody SimAOperationRequest request, @RequestHeader("X-Holder") String holder) {
+        return apply(accountId, request, "REFUND", holder);
+    }
+
+    @GetMapping("/{accountId}/operations/{reference}")
+    public Map<String, Object> lookup(@PathVariable String accountId, @PathVariable UUID reference,
+            @RequestHeader("X-Holder") String holder) {
+        return response(ledger.lookup(accountId, reference, holder));
+    }
+
+    private Map<String, Object> apply(String account, SimAOperationRequest request, String kind, String holder) {
+        try {
+            return response(ledger.apply(UUID.fromString(request.reference()), kind, account,
+                    request.amount().movePointRight(2).longValueExact(), request.currency(), request.originalDebit(), holder));
+        } catch (IllegalArgumentException | ArithmeticException | NullPointerException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid_operation", ex);
         }
-        String reference = "A-" + direction.substring(0, 3) + "-" + UUID.randomUUID();
-        jdbcTemplate.update(
-                """
-                INSERT INTO sim_a_movement (id, account_id, amount, currency, direction, occurred_at, description)
-                VALUES (?, ?, ?, ?, ?, now(), ?)
-                """,
-                reference, accountId, request.amount(), request.currency(), direction, request.reference());
-        return Map.of("providerRef", reference, "status", "ACCEPTED");
+    }
+
+    private Map<String, Object> response(OperationLedger.Receipt result) {
+        return switch (result.status()) {
+            case "CONFIRMED" -> Map.of("providerRef", result.receipt(), "status", "ACCEPTED");
+            case "FAILED" -> Map.of("status", "REJECTED", "reason", result.rejection());
+            default -> Map.of("status", "UNKNOWN");
+        };
     }
 
     private static String decimal(Object value) {

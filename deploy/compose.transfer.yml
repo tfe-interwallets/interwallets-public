@@ -1,0 +1,55 @@
+# Solo para el modo integrado. Las variables ausentes detienen la validación.
+x-events: &events
+  networks: [default, transfer-events]
+  depends_on:
+    kafka-init:
+      condition: service_completed_successfully
+
+services:
+  consent-service:
+    environment:
+      APP_TRANSFER_INTEGRATED: "true"
+      CONSENT_MOCK_ENABLED: "false"
+      TRANSFER_PRIMARY_SUBJECT: ${TRANSFER_PRIMARY_SUBJECT:?}
+      TRANSFER_SECONDARY_SUBJECT: ${TRANSFER_SECONDARY_SUBJECT:-}
+      TRANSFER_READER_SUBJECT: ${TRANSFER_READER_SUBJECT:-}
+  query-service:
+    environment:
+      QUERY_MOCK_ENABLED: "false"
+  web:
+    environment:
+      TRANSFER_INTEGRATED: "true"
+  integration-service:
+    environment:
+      APP_TRANSFER_INTEGRATED: "true"
+      TRANSFER_GRANT_PUBLIC_KEY: ${TRANSFER_GRANT_PUBLIC_KEY:?}
+  transfer-service:
+    <<: *events
+    environment:
+      # Eureka debe anunciar la red común, no la IP privada del broker.
+      EUREKA_INSTANCE_PREFERIPADDRESS: "false"
+      EUREKA_INSTANCE_HOSTNAME: transfer-service
+      APP_TRANSFER_INTEGRATED: "true"
+      KAFKA_BROKERS: transfer-kafka:9092
+      TRANSFER_MOCK_ENABLED: "false"
+      TRANSFER_VERIFICATION_ENABLED: "true"
+      TRANSFER_OUTBOX_ENABLED: "true"
+      TRANSFER_CLIENT_SECRET: ${TRANSFER_CLIENT_SECRET:?}
+      TRANSFER_GRANT_PRIVATE_KEY: ${TRANSFER_GRANT_PRIVATE_KEY:?}
+      CONSENT_SERVICE_URL: http://consent-service:8082
+      INTEGRATION_SERVICE_URL: http://integration-service:8084
+      SPRING_CLOUD_STREAM_KAFKA_BINDER_AUTO_CREATE_TOPICS: "false"
+      SPRING_APPLICATION_JSON: >-
+        {"spring.cloud.stream.kafka.binder.configuration":{"security.protocol":"SASL_PLAINTEXT","sasl.mechanism":"PLAIN","sasl.jaas.config":"org.apache.kafka.common.security.plain.PlainLoginModule required username=\"transfer\" password=\"${IW_BROKER_TRANSFER:?}\";"}}
+  audit-service:
+    <<: *events
+    environment:
+      # Eureka debe anunciar la red común, no la IP privada del broker.
+      EUREKA_INSTANCE_PREFERIPADDRESS: "false"
+      EUREKA_INSTANCE_HOSTNAME: audit-service
+      APP_TRANSFER_INTEGRATED: "true"
+      KAFKA_BROKERS: transfer-kafka:9092
+      KAFKA_FUNCTIONS: transferEvents
+      SPRING_CLOUD_STREAM_KAFKA_BINDER_AUTO_CREATE_TOPICS: "false"
+      SPRING_APPLICATION_JSON: >-
+        {"spring.cloud.stream.kafka.binder.configuration":{"security.protocol":"SASL_PLAINTEXT","sasl.mechanism":"PLAIN","sasl.jaas.config":"org.apache.kafka.common.security.plain.PlainLoginModule required username=\"audit\" password=\"${IW_BROKER_AUDIT:?}\";"}}

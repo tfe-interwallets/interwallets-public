@@ -5,6 +5,7 @@
 description = "Synthetic provider A (offset pagination, available balance)"
 
 dependencies {
+    implementation(project(":backend:simulators:transfer-support"))
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
     implementation("org.springframework.boot:spring-boot-starter-flyway")

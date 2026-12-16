@@ -56,6 +56,15 @@ public class TransferLeg {
         status = LegStatus.UNKNOWN;
     }
 
+    /** Only valid after an explicit pre-dispatch refusal, never after a timeout. */
+    public void cancelUnsentDebit() {
+        if (type != LegType.DEBIT || status != LegStatus.UNKNOWN || attempts != 1) {
+            throw new IllegalStateException("No debit awaiting dispatch confirmation");
+        }
+        status = LegStatus.PENDING;
+        attempts = 0;
+    }
+
     public void record(ProviderResult result) {
         if (status != LegStatus.UNKNOWN && !(type == LegType.COMPENSATION && status == LegStatus.FAILED)) {
             throw new IllegalStateException("Operation is not awaiting a result");

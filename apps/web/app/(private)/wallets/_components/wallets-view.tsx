@@ -1,5 +1,8 @@
 "use client";
 
+import { BffError } from "@/lib/bff";
+import { requestStepUp, type LinkScope } from "@/lib/access/step-up";
+
 import {
   Check,
   CircleX,
@@ -156,6 +159,7 @@ export function WalletsView({
   async function confirm(
     operation: WalletOperation,
     provider: ConsentProvider,
+    scope?: LinkScope,
   ) {
     if (mutation.current) return;
     setBusy(true);
@@ -190,6 +194,7 @@ export function WalletsView({
         provider.id,
         operation,
         controller.signal,
+        scope,
       );
       if (controller.signal.aborted) return;
       const count =
@@ -205,8 +210,17 @@ export function WalletsView({
         description: messages.detail(count),
         duration: 4500,
       });
-    } catch {
+    } catch (error) {
       if (controller.signal.aborted) return;
+      if (
+        operation !== "revoke" &&
+        error instanceof BffError &&
+        error.status === 403
+      ) {
+        toast.dismiss(id);
+        await requestStepUp("/wallets");
+        return;
+      }
       const ErrorIcon = operation === "revoke" ? ShieldAlert : Link2Off;
       const description =
         operation === "revoke"

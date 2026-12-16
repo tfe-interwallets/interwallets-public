@@ -60,6 +60,10 @@ check "Keycloak issuer matches public URL" yes "$issuer_ok"
 check "Keycloak JWKS responds" 200 "$(status "$realm_url/protocol/openid-connect/certs")"
 check "Keycloak admin console is blocked" 404 "$(status "$auth_url/admin/")"
 
+if [[ ${TRANSFER_MODE:-off} == active ]]; then
+  check "Transfer accounts require authentication" 401 "$(status "$app_url/api/bff/transfers/accounts")"
+fi
+
 if ((failures > 0)); then
   echo "$failures check(s) failed."
   exit 1

@@ -42,6 +42,13 @@ spring:
         binder:
           brokers: ${KAFKA_BROKERS:localhost:29092}
       bindings:
+        transferEvents-in-0:
+          destination: transfer.events
+          group: audit-transfer-v1
+          content-type: application/octet-stream
+          consumer:
+            max-attempts: 2147483647
+            back-off-max-interval: 30000
         # TODO: implement the auditEvents consumer (append-only insert + hash chain).
         auditEvents-in-0:
           destination: audit.events

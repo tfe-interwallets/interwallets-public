@@ -6,8 +6,11 @@ import com.interwallets.consent.api.provider.dto.ProvidersResponse;
 import com.interwallets.consent.application.ProviderLinkService;
 import com.interwallets.consent.application.model.LinkResult;
 import com.interwallets.consent.domain.consent.ConsentScope;
+import com.interwallets.consent.security.StrongAuthentication;
 import java.net.URI;
+import java.time.Instant;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -36,7 +39,13 @@ public class ConsentProviderController {
 
     private final ProviderLinkService service;
 
-    public ConsentProviderController(ProviderLinkService service) {
+    private final StrongAuthentication assurance;
+    private final boolean integrated;
+
+    public ConsentProviderController(ProviderLinkService service, StrongAuthentication assurance,
+            @Value("${app.transfer.integrated:false}") boolean integrated) {
+        this.integrated = integrated;
+        this.assurance = assurance;
         this.service = service;
     }
 
@@ -58,6 +67,7 @@ public class ConsentProviderController {
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable String providerId,
             @RequestBody(required = false) LinkRequest body) {
+        requireVerification(jwt);
         LinkResult result = service.link(jwt.getSubject(), providerId, scope(body));
         ProviderView view = ProviderView.of(result.state());
         if (!result.created()) {
@@ -78,7 +88,14 @@ public class ConsentProviderController {
     @PostMapping("/{providerId}/link/renew")
     @PreAuthorize("hasRole('wallet-user')")
     public ProviderView renew(@AuthenticationPrincipal Jwt jwt, @PathVariable String providerId) {
+        requireVerification(jwt);
         return ProviderView.of(service.renew(jwt.getSubject(), providerId));
+    }
+
+    private void requireVerification(Jwt jwt) {
+        if (integrated) {
+            assurance.requireRecent(jwt, Instant.now());
+        }
     }
 
     private static ConsentScope scope(LinkRequest body) {

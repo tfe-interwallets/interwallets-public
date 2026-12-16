@@ -242,7 +242,7 @@ Verificación pendiente: el punto 2 (`/internal/**` denegado por el gateway, 403
    - `POST localhost:9102/sim-admin?down=true`: sim-b aparece como "no respondió", sus importes como desconocidos (no $0) y el total en USD como parcial. Con `down=false`, el aviso "respondió".
    - `latencyMs=4000` en sim-a: la página responde en menos de 5 s y marca a sim-a como no disponible (sin 502 ni 504 del BFF).
    - `staleData=true`: aparece la etiqueta "Dato antiguo".
-   - `POST localhost:9001/accounts/A-0001/credit` y refrescar: el saldo cambia.
+   - En el entorno local con los simuladores de Integración 4, enviar `POST http://localhost:9001/accounts/A-0001/credit` con `X-Holder: customer-1`, `Content-Type: application/json` y cuerpo `{"amount":100.00,"currency":"ARS","reference":"d48f48cc-0b92-4970-9709-d87dfa6a702d"}`. Refrescar y comprobar el aumento de ARS 100. Repetir la misma referencia no vuelve a acreditar. Usar un UUID nuevo para otra prueba. Ver el [contrato de simuladores](../transfer-ms-build1/integration-4-integration-design.md#contrato-de-simuladores).
    - Vencimiento: con `CONSENT_TTL=PT2M`, a los 2 minutos sim-a figura como vencido y sus cuentas salen de Saldos; "Renovar" las vuelve a mostrar.
    - Transferencias y guía rápida siguen funcionando como antes.
 

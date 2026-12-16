@@ -1,0 +1,10 @@
+services:
+  keycloak:
+    networks:
+      default:
+        aliases: [keycloak.localhost]
+    environment:
+      KC_HTTP_PORT: ${KEYCLOAK_PORT}
+      JAVA_OPTS_APPEND: "-XX:ActiveProcessorCount=2 -Xmx384m"
+    ports: !override
+      - "127.0.0.1:${KEYCLOAK_PORT}:${KEYCLOAK_PORT}"

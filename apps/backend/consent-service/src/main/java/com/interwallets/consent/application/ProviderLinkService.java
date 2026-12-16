@@ -178,6 +178,7 @@ public class ProviderLinkService {
                     .map(Consent::getScopes)
                     .orElse(ConsentScope.READ);
             replaceConsent(link, scope, now);
+            syncAccounts(link);
             // [AUDITORIA-PENDIENTE] RNF-08/T-06: renovación del consentimiento (RF-48).
             audit("renew", userSub, providerCode, scope, "renewed");
             return state(provider, link, now);
@@ -203,7 +204,7 @@ public class ProviderLinkService {
                         .filter(consent -> consent.authorizes(scope, now))
                         .isPresent();
                 if (covered) {
-                    linkedAccounts.findByLinkId(link.getId()).forEach(account -> result.add(new ActiveAccount(
+                    owned(link, linkedAccounts.findByLinkId(link.getId())).forEach(account -> result.add(new ActiveAccount(
                             account.getId(),
                             account.getExternalAccountId(),
                             provider.code(),
@@ -214,6 +215,18 @@ public class ProviderLinkService {
             }
             return result;
         });
+    }
+
+    /** Recover an existing order across a relink without reviving the old consent. */
+    public Optional<ActiveAccount> transferAccount(String subject, UUID originalId) {
+        return tx.execute(status -> linkedAccounts.findById(originalId).flatMap(original ->
+                links.findById(original.getLinkId())
+                        .filter(link -> link.getUserSub().equals(subject))
+                        .flatMap(link -> activeAccounts(subject, ConsentScope.TRANSFER).stream()
+                                .filter(active -> active.providerCode().equals(link.getProviderCode()))
+                                .filter(active -> active.externalAccountId().equals(original.getExternalAccountId()))
+                                .filter(active -> active.currency().equals(original.getCurrency()))
+                                .findFirst())));
     }
 
     private LinkResult doLink(String userSub, ProviderInfo provider, ConsentScope scope) {
@@ -228,6 +241,7 @@ public class ProviderLinkService {
             if (!coveredAndActive) {
                 replaceConsent(link, scope, now);
             }
+            syncAccounts(link);
             // [AUDITORIA-PENDIENTE] RNF-08/T-06: nuevo consentimiento sobre un vínculo existente (vencido o
             // cambio de alcance) o vinculación repetida sin cambios.
             audit("link", userSub, provider.code(), scope, coveredAndActive ? "unchanged" : "consent_replaced");
@@ -242,6 +256,22 @@ public class ProviderLinkService {
         // [AUDITORIA-PENDIENTE] RNF-08/T-06: vinculación nueva con su consentimiento (RF-04, RF-05).
         audit("link", userSub, provider.code(), scope, "created");
         return new LinkResult(state(provider, link, now), true);
+    }
+
+    private void syncAccounts(ProviderLink link) {
+        var existing = linkedAccounts.findByLinkId(link.getId()).stream()
+                .map(LinkedAccount::getExternalAccountId).collect(Collectors.toSet());
+        accountsPort.accountsFor(link.getProviderCode(), link.getUserSub()).stream()
+                .filter(account -> existing.add(account.externalAccountId()))
+                .forEach(account -> linkedAccounts.save(LinkedAccount.of(link.getId(), account)));
+    }
+
+    // Hide old demo associations when switching to isolated subjects.
+    private List<LinkedAccount> owned(ProviderLink link, List<LinkedAccount> candidates) {
+        var allowed = accountsPort.accountsFor(link.getProviderCode(), link.getUserSub());
+        return candidates.stream().filter(account -> allowed.stream().anyMatch(current ->
+                current.externalAccountId().equals(account.getExternalAccountId())
+                        && current.currency().equals(account.getCurrency()))).toList();
     }
 
     /** The previous consent is superseded (revoked) and a new one starts now. */
@@ -268,7 +298,7 @@ public class ProviderLinkService {
                 LinkState.of(link.getStatus()),
                 shown == null ? null : shown.getScopes(),
                 shown == null || link.getStatus() == REVOKED ? null : shown.getExpiresAt(),
-                accounts);
+                owned(link, accounts));
     }
 
     private Optional<ProviderLink> currentLink(String userSub, String providerCode) {

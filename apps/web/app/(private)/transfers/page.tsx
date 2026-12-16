@@ -1,3 +1,5 @@
+import { auth } from "@/lib/access/auth";
+import { IntegratedTransfers } from "./_components/integrated-transfers";
 import { ViewTransition } from "react";
 // [ESCENARIO-DESACTIVADO] Integración 1 — solo se usaba para leer ?result= y ?verification=.
 // import { transferOutcome } from "@/lib/transfers/demo-transfers";
@@ -10,6 +12,11 @@ export const metadata = { title: "Transferencias · Interwallets" };
 export default async function TransfersPage({
   searchParams,
 }: PageProps<"/transfers">) {
+  if (process.env.TRANSFER_INTEGRATED === "true") {
+    const session = await auth();
+    if (!session?.user?.id) return null;
+    return <IntegratedTransfers owner={session.user.id} />;
+  }
   const params = await searchParams;
   // [ESCENARIO-DESACTIVADO] Integración 1 — solo camino feliz.
   // ?scenario=empty|single → simulaba: historial vacío | una sola cuenta sin destino posible.

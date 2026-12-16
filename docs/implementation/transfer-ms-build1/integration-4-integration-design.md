@@ -1,5 +1,5 @@
 # Integración 4 · Diseño de Transferencias entre cuentas propias
-**Version 0.2.0** · InterWallets · 2026-12-14 · Decisiones de integración
+**Version 0.2.1** · InterWallets · 2026-12-15 · Decisiones de integración
 
 ## AI READING INSTRUCTION
 
@@ -99,8 +99,32 @@ Audit mantiene `audit.events` y consume independientemente `transfer.events`. Co
 **[NOTE]**
 Ejecutar pruebas de contrato, PostgreSQL y Kafka aislados y recorridos con Playwright, Keycloak, gateway y proveedores sintéticos. Exigir evidencia en órdenes persistentes, movimientos de los simuladores y Auditoría. La demostración en memoria anterior permanece separada.
 
-## 7. Historial de cambios
+## 7. Preparación y recuperación del envío
+
+**[SPEC]**
+
+Consent devuelve el titular en la verificación interna de una cuenta autorizada. Transfer prepara el token y la firma antes de registrar el intento. Si falla la obtención del token técnico, el crédito o la devolución quedan sin enviar y se reprograman con la misma referencia. La recuperación vuelve a comprobar los permisos.
+
+Consent, Transfer e Integration usan `app.security.otp-max-age` en segundos. Compose toma `TRANSFER_OTP_MAX_AGE` con valor predeterminado 300. La vigencia se calcula desde el segundo factor firmado y es independiente del vencimiento del token.
+
+Solo la respuesta explícita de Integration `{"status":"NOT_DISPATCHED","rejection":"recent_otp_required"}` ante un débito nuevo permite descartar el intento y exigir `RECONFIRM` sobre la misma orden. El usuario debe volver a revisar y confirmar con un factor vigente. Un error HTTP genérico, una respuesta perdida o una consulta sin comprobante mantienen la incertidumbre. En esos casos se consulta la referencia sin repetir la escritura ni compensar por falta de evidencia.
+
+### Contrato de simuladores
+
+**[SPEC]**
+
+Los simuladores requieren `X-Holder` en débito, crédito, devolución y consulta. Integration obtiene ese valor del permiso firmado para escrituras y envía también `X-Order-Id` para correlación. Los datos siguientes son sintéticos.
+
+| Simulador | Ruta base | Titular de ejemplo | Cuerpo de ejemplo para una operación de ARS 100 |
+| --- | --- | --- | --- |
+| A | `/accounts/A-0001` | `customer-1` | `{"amount":100.00,"currency":"ARS","reference":"d48f48cc-0b92-4970-9709-d87dfa6a702d"}` |
+| B | `/v1/wallets/B10003` | `customer-2` | `{"amountMinor":10000,"ccy":"ARS","ref":"e727c81d-936e-47a8-86cc-a38291d3336d"}` |
+
+Agregar `/debit`, `/credit` o `/refund` para POST con JSON. Para devolver, incluir `originalDebit` con la referencia del débito confirmado y usar una referencia nueva para la devolución. Consultar con GET en `/operations/{reference}`. Conservar la referencia al consultar o reproducir la misma operación. La prueba aislada de Playwright accede por Integration y mantiene los puertos de los simuladores cerrados al host.
+
+## 8. Historial de cambios
 
 **[NOTE]**
+- 0.2.1 · Fase 7.1. Preparación previa, reconfirmación por vencimiento del factor y contratos de titularidad.
 - 0.2.0 · Confirmación por intención y revocación por proveedor acordadas. [Plan de integración](integration-4-integration-plan.md).
 - 0.1.0 · Diseño propuesto tras la selección de alternativas. Pendiente de aprobación antes de planificar la implementación.

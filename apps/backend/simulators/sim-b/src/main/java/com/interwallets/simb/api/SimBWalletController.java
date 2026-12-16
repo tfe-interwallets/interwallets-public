@@ -4,6 +4,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import com.interwallets.simb.application.OperationLedger;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.server.ResponseStatusException;
 import com.interwallets.simb.infrastructure.control.SimControlState;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.http.HttpStatus;
@@ -28,10 +31,12 @@ public class SimBWalletController {
 
     private static final long STALE_EPOCH_MS = 1735689600000L; // 2025-01-01T00:00:00Z
 
+    private final OperationLedger ledger;
     private final JdbcTemplate jdbcTemplate;
     private final SimControlState controlState;
 
-    public SimBWalletController(JdbcTemplate jdbcTemplate, SimControlState controlState) {
+    public SimBWalletController(JdbcTemplate jdbcTemplate, SimControlState controlState, OperationLedger ledger) {
+        this.ledger = ledger;
         this.jdbcTemplate = jdbcTemplate;
         this.controlState = controlState;
     }
@@ -123,39 +128,44 @@ public class SimBWalletController {
     }
 
     @PostMapping("/{acct}/debit")
-    public Map<String, Object> debit(
-            @PathVariable String acct, @RequestBody SimBOperationRequest request) {
-        return applyOperation(acct, request, "D");
+    public Map<String, Object> debit(@PathVariable String acct,
+            @RequestBody SimBOperationRequest request, @RequestHeader("X-Holder") String holder) {
+        return apply(acct, request, "DEBIT", holder);
     }
 
     @PostMapping("/{acct}/credit")
-    public Map<String, Object> credit(
-            @PathVariable String acct, @RequestBody SimBOperationRequest request) {
-        return applyOperation(acct, request, "C");
+    public Map<String, Object> credit(@PathVariable String acct,
+            @RequestBody SimBOperationRequest request, @RequestHeader("X-Holder") String holder) {
+        return apply(acct, request, "CREDIT", holder);
     }
 
-    private Map<String, Object> applyOperation(
-            String acct, SimBOperationRequest request, String kind) {
-        long delta = kind.equals("C") ? request.amountMinor() : -request.amountMinor();
-        int updated = jdbcTemplate.update(
-                """
-                UPDATE wallet_balance
-                SET ledger_minor = ledger_minor + ?, as_of = ?
-                WHERE acct = ? AND (? = 'C' OR ledger_minor >= ?)
-                """,
-                delta, System.currentTimeMillis(), acct, kind, request.amountMinor());
-        if (updated == 0) {
-            return Map.of("state", "REJECTED", "reason", "INSUFFICIENT_LEDGER_OR_UNKNOWN_WALLET");
+    @PostMapping("/{acct}/refund")
+    public Map<String, Object> refund(@PathVariable String acct,
+            @RequestBody SimBOperationRequest request, @RequestHeader("X-Holder") String holder) {
+        return apply(acct, request, "REFUND", holder);
+    }
+
+    @GetMapping("/{acct}/operations/{reference}")
+    public Map<String, Object> lookup(@PathVariable String acct, @PathVariable UUID reference,
+            @RequestHeader("X-Holder") String holder) {
+        return response(ledger.lookup(acct, reference, holder));
+    }
+
+    private Map<String, Object> apply(String account, SimBOperationRequest request, String kind, String holder) {
+        try {
+            return response(ledger.apply(UUID.fromString(request.ref()), kind, account,
+                    request.amountMinor(), request.ccy(), request.originalDebit(), holder));
+        } catch (IllegalArgumentException | ArithmeticException | NullPointerException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid_operation", ex);
         }
-        String reference = "B-" + kind + "-" + UUID.randomUUID();
-        jdbcTemplate.update(
-                """
-                INSERT INTO wallet_txn (txn, acct, amt_minor, ccy, kind, posted_ms, memo)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-                """,
-                reference, acct, request.amountMinor(), request.ccy(), kind,
-                System.currentTimeMillis(), request.ref());
-        return Map.of("provider_ref", reference, "state", "OK");
+    }
+
+    private Map<String, Object> response(OperationLedger.Receipt result) {
+        return switch (result.status()) {
+            case "CONFIRMED" -> Map.of("provider_ref", result.receipt(), "state", "OK");
+            case "FAILED" -> Map.of("state", "REJECTED", "reason", result.rejection());
+            default -> Map.of("state", "UNKNOWN");
+        };
     }
 
     @ExceptionHandler(EmptyResultDataAccessException.class)

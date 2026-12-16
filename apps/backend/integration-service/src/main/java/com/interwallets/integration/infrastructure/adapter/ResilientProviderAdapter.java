@@ -10,6 +10,8 @@ import com.interwallets.integration.domain.port.ProviderUnavailableException;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.retry.Retry;
+import com.interwallets.integration.domain.port.OperationOutcome;
+import com.interwallets.integration.domain.port.ProviderOperation;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -72,6 +74,16 @@ public class ResilientProviderAdapter implements ProviderAdapter {
     public ProviderOperationResult credit(
             String externalAccountId, BigDecimal amount, String currency, String reference) {
         return delegate.credit(externalAccountId, amount, currency, reference);
+    }
+
+    @Override
+    public OperationOutcome execute(ProviderOperation operation) {
+        return delegate.execute(operation);
+    }
+
+    @Override
+    public OperationOutcome lookup(ProviderOperation operation) {
+        return read(() -> delegate.lookup(operation));
     }
 
     @Override

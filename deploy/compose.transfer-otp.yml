@@ -1,0 +1,8 @@
+# También se usa como segundo archivo de Bake para publicar la imagen con el mismo SHA.
+services:
+  keycloak:
+    image: ${IMAGE_REGISTRY:?}/interwallets-keycloak-otp:${IMAGE_TAG:-main}
+    build:
+      context: ..
+      dockerfile: apps/backend/Dockerfile
+      target: keycloak-otp

@@ -1,12 +1,16 @@
 package com.interwallets.consent.api.internal;
 
 import com.interwallets.consent.application.ProviderLinkService;
+import com.interwallets.consent.application.TransferAuthorization;
 import com.interwallets.consent.domain.consent.ConsentScope;
 import java.util.List;
+import java.util.UUID;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -21,8 +25,20 @@ public class InternalConsentController {
 
     private final ProviderLinkService service;
 
-    public InternalConsentController(ProviderLinkService service) {
+    private final TransferAuthorization authorization;
+
+    public InternalConsentController(ProviderLinkService service, TransferAuthorization authorization) {
+        this.authorization = authorization;
         this.service = service;
+    }
+
+    public record Verification(String subject, UUID linkedAccountId, UUID orderId) {
+    }
+
+    @PostMapping("/verify")
+    @PreAuthorize("hasAuthority('SCOPE_consent:verify') and authentication.tokenAttributes['azp'] == 'transfer-service'")
+    public TransferAuthorization.Decision verify(@RequestBody Verification request) {
+        return authorization.verify(request.subject(), request.linkedAccountId(), request.orderId());
     }
 
     /**

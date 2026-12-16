@@ -3,6 +3,8 @@ package com.interwallets.consent.infrastructure.catalog;
 import com.interwallets.common.model.Account;
 import com.interwallets.consent.application.port.out.ProviderAccountsPort;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
@@ -17,13 +19,23 @@ public class CatalogProviderAccountsAdapter implements ProviderAccountsPort {
 
     private final ProviderCatalog catalog;
 
-    public CatalogProviderAccountsAdapter(ProviderCatalog catalog) {
+    private final boolean integrated;
+
+    CatalogProviderAccountsAdapter(ProviderCatalog catalog) {
+        this(catalog, false);
+    }
+
+    @Autowired
+    public CatalogProviderAccountsAdapter(ProviderCatalog catalog,
+            @Value("${app.transfer.integrated:false}") boolean integrated) {
+        this.integrated = integrated;
         this.catalog = catalog;
     }
 
     @Override
     public List<Account> accountsFor(String providerCode, String userSub) {
-        return catalog.accounts(providerCode).stream()
+        var accounts = integrated ? catalog.ownedAccounts(providerCode, userSub) : catalog.accounts(providerCode);
+        return accounts.stream()
                 .map(account -> new Account(
                         account.externalAccountId(), providerCode, account.currency(), mask(account.externalAccountId())))
                 .toList();

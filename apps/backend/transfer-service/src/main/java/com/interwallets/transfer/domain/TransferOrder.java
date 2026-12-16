@@ -91,6 +91,41 @@ public class TransferOrder {
         return order;
     }
 
+    @Column(name = "next_action")
+    private String nextAction;
+
+    @Column(name = "credit_reconfirmation_required", nullable = false)
+    private boolean creditReconfirmationRequired;
+
+    public boolean requiresCreditReconfirmation() {
+        return creditReconfirmationRequired;
+    }
+
+    public String getNextAction() {
+        return nextAction;
+    }
+
+    public void clearAction() {
+        nextAction = null;
+    }
+
+    public void suspend(String action, Instant next) {
+        if (pendingLeg == LegType.DEBIT && "RENEW".equals(action)) {
+            creditReconfirmationRequired = true;
+        }
+        nextAction = action;
+        defer(next, false);
+    }
+
+    public void reauthorize(Instant now) {
+        if (!"RECONFIRM".equals(nextAction) || (checkReservedUntil != null && checkReservedUntil.isAfter(now))) {
+            throw new IllegalStateException("Order cannot be resumed");
+        }
+        nextAction = null;
+        creditReconfirmationRequired = false;
+        nextCheckAt = now;
+    }
+
     public UUID getCorrelationId() {
         return correlationId;
     }
@@ -142,6 +177,7 @@ public class TransferOrder {
         if (!id.equals(leg.getOrderId()) || leg.getType() != nextOperation()) {
             throw new IllegalStateException("Unexpected transfer operation");
         }
+        nextAction = null;
         leg.record(result);
         updatedAt = now;
         checkReservedUntil = null;

@@ -40,6 +40,16 @@ const validProvider = ({ id }: Params) => providerId.test(id ?? "");
 export const bffRoutes: BffRoute[] = [
   {
     method: "GET",
+    pattern: ["transfers", "accounts"],
+    gatewayPath: () => "/api/transfers/accounts",
+  },
+  {
+    method: "POST",
+    pattern: ["transfers", "intents"],
+    gatewayPath: () => "/api/transfers/intents",
+  },
+  {
+    method: "GET",
     pattern: ["accounts"],
     gatewayPath: () => "/api/queries/accounts",
   },

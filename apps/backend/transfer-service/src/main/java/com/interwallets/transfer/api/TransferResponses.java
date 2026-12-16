@@ -3,6 +3,7 @@ package com.interwallets.transfer.api;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * Request and response contracts of the transfer endpoints, matching exactly the shapes the web front
@@ -14,7 +15,10 @@ public final class TransferResponses {
     }
 
     /** Front type {@code TransferDraft}: origin account, destination account and positive amount. */
-    public record TransferDraft(String account, String destination, Long cents) {
+    public record TransferDraft(String account, String destination, Long cents, UUID intentId, UUID orderId) {
+        public TransferDraft(String account, String destination, Long cents) {
+            this(account, destination, cents, null, null);
+        }
     }
 
     /**
@@ -31,10 +35,18 @@ public final class TransferResponses {
             String occurredAt,
             String status,
             long cents,
-            String rejection) {
+            String rejection,
+            String currency,
+            String nextAction) {
+
+        public OwnTransfer(String id, String title, String kind, String account, String destination,
+                String occurredAt, String status, long cents, String rejection) {
+            this(id, title, kind, account, destination, occurredAt, status, cents, rejection, null, null);
+        }
 
         public OwnTransfer withStatus(String newStatus, String newRejection) {
-            return new OwnTransfer(id, title, kind, account, destination, occurredAt, newStatus, cents, newRejection);
+            return new OwnTransfer(id, title, kind, account, destination, occurredAt, newStatus, cents,
+                    newRejection, currency, nextAction);
         }
     }
 

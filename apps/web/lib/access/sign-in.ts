@@ -1,5 +1,6 @@
 "use server";
 
+import { safeReturn } from "./step-up";
 import { signIn } from "@/lib/access/auth";
 import {
   demoSessionCookie,
@@ -8,7 +9,23 @@ import {
   type SignInResult,
 } from "./session";
 
+export async function verifyWithKeycloak(returnPath: string) {
+  await signIn(
+    "keycloak",
+    { redirectTo: safeReturn(returnPath) },
+    {
+      acr_values: "2",
+      prompt: "login",
+      max_age: "0",
+    },
+  );
+}
+
 export async function signInWithKeycloak() {
+  if (process.env.TRANSFER_INTEGRATED === "true") {
+    await signIn("keycloak", { redirectTo: "/balances" }, { acr_values: "2" });
+    return;
+  }
   await signIn("keycloak", { redirectTo: "/balances" });
 }
 /*

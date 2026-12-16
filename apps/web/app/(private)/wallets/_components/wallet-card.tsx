@@ -240,6 +240,20 @@ export function WalletCard({
             </Popover>
           ))}
       </header>
+      {!inactive && provider.scope === "READ" && (
+        <Button
+          type="button"
+          variant="link"
+          className="h-auto p-0 text-xs"
+          onClick={(event) => onRelink(event.currentTarget)}
+        >
+          Ampliar permiso
+        </Button>
+      )}
+      {!inactive && provider.scope === "TRANSFER" && (
+        <span className="text-xs">Transferencias habilitadas</span>
+      )}
+
       {inactive ? (
         <div className="rounded-[12px] bg-muted px-3 py-2">
           <p className="text-[13px]/[17px] text-muted-foreground">

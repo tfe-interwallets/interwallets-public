@@ -5,7 +5,13 @@ import com.interwallets.transfer.api.TransferResponses.TransferResult;
 import com.interwallets.transfer.api.TransferResponses.TransferSnapshot;
 import com.interwallets.transfer.application.TransferCheck;
 import com.interwallets.transfer.application.TransferOperations;
+import com.interwallets.transfer.application.PersistentTransferOperations;
+import com.interwallets.transfer.application.IdempotencyConflictException;
+import java.util.UUID;
+import java.util.List;
 import java.util.Optional;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import java.util.regex.Pattern;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -30,7 +36,11 @@ public class TransferController {
     private final Optional<TransferOperations> operations;
     private final Optional<TransferCheck> checks;
 
-    public TransferController(Optional<TransferOperations> operations, Optional<TransferCheck> checks) {
+    private final Optional<PersistentTransferOperations> persistent;
+
+    public TransferController(Optional<TransferOperations> operations, Optional<TransferCheck> checks,
+            Optional<PersistentTransferOperations> persistent) {
+        this.persistent = persistent;
         this.operations = operations;
         this.checks = checks;
     }
@@ -44,6 +54,9 @@ public class TransferController {
     @GetMapping("/api/transfers")
     @PreAuthorize("hasAuthority('SCOPE_accounts:read')")
     public TransferSnapshot transfers(@AuthenticationPrincipal Jwt jwt) {
+        if (persistent.isPresent()) {
+            return persistent.get().snapshot(jwt.getSubject());
+        }
         return operations.orElseThrow(TransferController::unavailable).snapshot(jwt.getSubject());
     }
 
@@ -69,12 +82,50 @@ public class TransferController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid_transfer");
         }
 
+        if (persistent.isPresent()) {
+            return persistent.get().send(jwt.getSubject(), UUID.fromString(idempotencyKey),
+                    draft.intentId(), draft.orderId(), draft);
+        }
+
         try {
             return operations.orElseThrow(TransferController::unavailable)
                     .send(jwt.getSubject(), idempotencyKey, draft);
         } catch (TransferOperations.UnknownAccountException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid_transfer", ex);
         }
+    }
+
+    @GetMapping("/api/transfers/accounts")
+    @PreAuthorize("hasAuthority('SCOPE_transfers:write')")
+    public List<PersistentTransferOperations.AccountView> accounts(@AuthenticationPrincipal Jwt jwt) {
+        return persistent.orElseThrow(TransferController::unavailable).catalog(jwt.getSubject());
+    }
+
+    @PostMapping("/api/transfers/intents")
+    @PreAuthorize("hasAuthority('SCOPE_transfers:write')")
+    public PersistentTransferOperations.Review review(@AuthenticationPrincipal Jwt jwt,
+            @RequestHeader("Idempotency-Key") String key, @RequestBody TransferDraft draft) {
+        if (!IDEMPOTENCY_KEY.matcher(key).matches() || draft.account() == null || draft.destination() == null
+                || draft.cents() == null || draft.intentId() != null) {
+            throw new IllegalArgumentException("Invalid draft");
+        }
+        return persistent.orElseThrow(TransferController::unavailable)
+                .review(jwt.getSubject(), UUID.fromString(key), draft);
+    }
+
+    @ExceptionHandler({IllegalArgumentException.class, TransferOperations.UnknownAccountException.class})
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public void invalidDraft() {
+    }
+
+    @ExceptionHandler(IdempotencyConflictException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public void conflict() {
+    }
+
+    @ExceptionHandler(org.springframework.web.client.RestClientException.class)
+    @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
+    public void dependencyFailure() {
     }
 
     /** Checks the status of a transfer. 404 when it does not exist. */

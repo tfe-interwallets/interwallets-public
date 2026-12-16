@@ -30,5 +30,13 @@ public interface ProviderAdapter {
     ProviderOperationResult credit(
             String externalAccountId, BigDecimal amount, String currency, String reference);
 
+    default OperationOutcome execute(ProviderOperation operation) {
+        return OperationOutcome.unsupported();
+    }
+
+    default OperationOutcome lookup(ProviderOperation operation) {
+        return OperationOutcome.unknown();
+    }
+
     List<ProviderCapabilityDescriptor> capabilities();
 }

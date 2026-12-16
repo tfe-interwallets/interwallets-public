@@ -7,8 +7,10 @@ import com.interwallets.common.model.BalanceType;
 import com.interwallets.common.model.Movement;
 import com.interwallets.common.model.MovementDirection;
 import com.interwallets.common.model.ProviderError;
+import com.interwallets.integration.domain.port.OperationOutcome;
 import com.interwallets.integration.domain.port.ProviderAdapter;
 import com.interwallets.integration.domain.port.ProviderCapabilityDescriptor;
+import com.interwallets.integration.domain.port.ProviderOperation;
 import com.interwallets.integration.domain.port.ProviderOperationResult;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -35,11 +37,13 @@ public class SimAProviderAdapter implements ProviderAdapter {
     static final int MAX_PAGES = 40;
 
     private final RestClient rest;
+    private final OperationClient operations;
     private final ProviderReads reads = new ProviderReads(PROVIDER_CODE);
 
     /** @param rest client with the base URL and the timeouts of {@code app.providers.sim-a} */
     public SimAProviderAdapter(RestClient rest) {
         this.rest = rest;
+        operations = new OperationClient(rest, "/accounts/{id}", "status", "ACCEPTED", "providerRef");
     }
 
     @Override
@@ -131,6 +135,20 @@ public class SimAProviderAdapter implements ProviderAdapter {
     record MovementItem(
             String movementId, String amount, String currency, String direction, String occurredAt,
             String description) {
+    }
+
+    @Override
+    public OperationOutcome execute(ProviderOperation op) {
+        var body = new java.util.LinkedHashMap<String, Object>();
+        body.put("amount", BigDecimal.valueOf(op.cents(), 2));
+        body.put("currency", op.currency());
+        body.put("reference", op.reference());
+        return operations.execute(op, body);
+    }
+
+    @Override
+    public OperationOutcome lookup(ProviderOperation op) {
+        return operations.lookup(op);
     }
 
     @Override

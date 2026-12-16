@@ -68,10 +68,15 @@ export function WalletDialog({
   snapshot: WalletView | null;
   onClose: () => void;
   onChange: (panel: WalletPanel) => void;
-  onConfirm: (operation: WalletOperation, provider: ConsentProvider) => void;
+  onConfirm: (
+    operation: WalletOperation,
+    provider: ConsentProvider,
+    scope?: "READ" | "TRANSFER",
+  ) => void;
   finalFocus: () => HTMLElement | null;
   preview?: boolean;
 }) {
+  const transfer = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const Title = preview ? "h2" : compact ? DrawerTitle : DialogTitle;
   const Description = preview
@@ -210,6 +215,20 @@ export function WalletDialog({
                 </dt>
                 <dd className="mt-[3px] text-sm/4.5 font-medium">
                   Consultar saldos y movimientos
+                  {panel.kind === "link" ? (
+                    <label className="mt-3 flex items-center gap-2">
+                      <input
+                        key={panel.provider.id + String(open)}
+                        type="checkbox"
+                        ref={transfer}
+                        disabled={busy}
+                      />
+                      Permitir transferencias entre mis cuentas
+                    </label>
+                  ) : (
+                    panel.provider.scope === "TRANSFER" &&
+                    " y transferir entre mis cuentas"
+                  )}
                 </dd>
               </div>
               <div>
@@ -262,7 +281,13 @@ export function WalletDialog({
             data-guide-target={revoking ? undefined : "consent"}
             variant={revoking ? "ghost" : "default"}
             className={`${action} ${revoking ? "bg-destructive text-destructive-foreground hover:bg-destructive/90 hover:text-destructive-foreground" : "px-3.5"} font-semibold`}
-            onClick={() => onConfirm(panel.kind, panel.provider)}
+            onClick={() =>
+              onConfirm(
+                panel.kind,
+                panel.provider,
+                transfer.current?.checked ? "TRANSFER" : "READ",
+              )
+            }
           >
             {revoking ? (
               <ShieldX aria-hidden="true" className="size-4" />

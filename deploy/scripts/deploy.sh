@@ -35,6 +35,8 @@ fi
 
 compose=(docker compose)
 IFS=, read -r -a compose_files <<<"${DEPLOY_COMPOSE_FILES:-compose.yml}"
+source "$deploy_dir/scripts/transfer-config.sh"
+configure_transfers
 for file in "${compose_files[@]}"; do
   compose+=(--file "$file")
 done
@@ -52,7 +54,10 @@ echo "==> Starting services"
 if ! "${compose[@]}" up --detach --no-build --remove-orphans --wait --wait-timeout 600; then
   echo "Some services did not become healthy:" >&2
   "${compose[@]}" ps >&2
-  "${compose[@]}" logs --tail 80 >&2
+  # Keep credentials and signed requests out of CI logs.
+  if [[ ${TRANSFER_MODE:-off} == off ]]; then
+    "${compose[@]}" logs --tail 80 >&2
+  fi
   exit 1
 fi
 

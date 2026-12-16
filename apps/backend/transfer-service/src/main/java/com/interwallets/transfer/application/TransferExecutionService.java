@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 /** Wired only when account authorization and provider adapters are available. */
 public class TransferExecutionService {
 
+    private final RecoveryAuthorization authorization;
     private final TransferAccounts accounts;
     private final TransferProvider provider;
     private final TransferRegistrationService registration;
@@ -31,6 +32,7 @@ public class TransferExecutionService {
             TransferJournal journal,
             TransferOrderRepository orders) {
         this.accounts = accounts;
+        this.authorization = new RecoveryAuthorization(accounts);
         this.provider = provider;
         this.registration = registration;
         this.journal = journal;
@@ -60,15 +62,19 @@ public class TransferExecutionService {
 
     @Transactional(propagation = Propagation.NEVER)
     public Optional<TransferOrder> check(String subject, UUID id) {
-        return orders.findByIdAndUserSub(id, subject).map(order -> advance(order, true));
+        return orders.findByIdAndUserSub(id, subject).map(order -> advance(order, true, false));
     }
 
     @Transactional(propagation = Propagation.NEVER)
     public void recover(UUID id) {
-        orders.findById(id).ifPresent(order -> advance(order, false));
+        orders.findById(id).ifPresent(order -> advance(order, false, false));
     }
 
-    private TransferOrder advance(TransferOrder order, boolean manual) {
+    TransferOrder advance(TransferOrder order, boolean manual) {
+        return advance(order, manual, true);
+    }
+
+    private TransferOrder advance(TransferOrder order, boolean manual, boolean justAuthorized) {
         UUID id = order.getId();
         while (true) {
             Optional<Claim> reservation = journal.reserve(id, manual);
@@ -77,7 +83,27 @@ public class TransferExecutionService {
             }
 
             Claim claim = reservation.get();
-            ProviderResult result = perform(claim);
+            var permission = authorization.decide(claim.order(), claim.type(), claim.lookup());
+            if (!justAuthorized && !claim.lookup() && claim.type() == LegType.DEBIT
+                    && permission.decision() == RecoveryAuthorization.Decision.ALLOW) {
+                journal.suspend(claim, "RECONFIRM");
+                return orders.findById(id).orElseThrow();
+            }
+            if (permission.decision() != RecoveryAuthorization.Decision.ALLOW) {
+                journal.suspend(claim, permission.decision() == RecoveryAuthorization.Decision.RECONFIRM
+                        ? "RECONFIRM" : "RENEW");
+                return orders.findById(id).orElseThrow();
+            }
+            ProviderResult result;
+            try {
+                result = perform(claim, permission.account());
+            } catch (TransferProvider.PreparationUnavailableException ex) {
+                journal.deferUnsent(claim);
+                return orders.findById(id).orElseThrow();
+            } catch (TransferProvider.ReconfirmationRequiredException ex) {
+                journal.requireReconfirmation(claim);
+                return orders.findById(id).orElseThrow();
+            }
             Optional<TransferOrder> recorded = journal.record(claim, result, manual);
             if (recorded.isEmpty()) {
                 return orders.findById(id).orElseThrow();
@@ -92,20 +118,17 @@ public class TransferExecutionService {
         }
     }
 
-    private ProviderResult perform(Claim claim) {
+    private ProviderResult perform(Claim claim, Account account) {
         TransferOrder order = claim.order();
         try {
+            UUID debit = claim.type() == LegType.COMPENSATION ? journal.debitReference(order.getId()) : null;
+            var operation = new Operation(claim.reference(), claim.type(), account, order.getAmount(),
+                    order.getCorrelationId(), order.getId(), debit);
             if (claim.lookup()) {
-                return provider.lookup(claim.reference(), order.getCorrelationId());
+                return provider.lookup(operation);
             }
-
-            UUID accountId = claim.type() == LegType.CREDIT ? order.getDestAccountId() : order.getSourceAccountId();
-            Account account = resolve(order.getUserSub(), accountId, order.getCurrency());
-            if (!journal.begin(claim)) {
-                return ProviderResult.unknown();
-            }
-            return provider.execute(new Operation(claim.reference(), claim.type(), account,
-                    order.getAmount(), order.getCorrelationId()));
+            var write = provider.prepare(operation);
+            return journal.begin(claim) ? write.dispatch() : ProviderResult.unknown();
         } catch (TransferProvider.ReplyUnavailableException ex) {
             return ProviderResult.unknown();
         }

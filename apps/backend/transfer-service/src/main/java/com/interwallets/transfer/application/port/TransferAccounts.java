@@ -8,6 +8,10 @@ public interface TransferAccounts {
 
     Optional<Account> authorizedAccount(String subject, UUID linkedAccountId);
 
-    record Account(String provider, String externalId, String currency) {
+    default Optional<Account> verify(String subject, UUID id, UUID orderId) {
+        return authorizedAccount(subject, id);
+    }
+
+    record Account(String provider, String externalId, String currency, String holder) {
     }
 }

@@ -9,12 +9,31 @@ import java.util.UUID;
 /** Local integration boundary. The provider checks funds atomically and deduplicates by reference. */
 public interface TransferProvider {
 
-    ProviderResult execute(Operation operation);
+    boolean canTransfer(Account source, Account destination, BigDecimal amount);
+
+    /** Resolve credentials and sign before persisting a possible dispatch. */
+    PreparedWrite prepare(Operation operation);
+
+    @FunctionalInterface
+    interface PreparedWrite {
+        ProviderResult dispatch();
+    }
+
+    class PreparationUnavailableException extends RuntimeException {
+        public PreparationUnavailableException(Throwable cause) {
+            super(cause);
+        }
+    }
+
+    /** Integration has explicitly guaranteed that no debit reached the provider. */
+    class ReconfirmationRequiredException extends RuntimeException {
+    }
 
     /** Read-only lookup of the original write. Missing evidence is UNKNOWN, never a rejection. */
-    ProviderResult lookup(UUID reference, UUID correlationId);
+    ProviderResult lookup(Operation operation);
 
-    record Operation(UUID reference, LegType type, Account account, BigDecimal amount, UUID correlationId) {
+    record Operation(UUID reference, LegType type, Account account, BigDecimal amount, UUID correlationId,
+            UUID orderId, UUID originalDebit) {
     }
 
     /** Transport failure with no conclusive evidence about the write. */

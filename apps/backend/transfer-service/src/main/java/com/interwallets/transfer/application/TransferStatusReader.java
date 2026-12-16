@@ -39,7 +39,7 @@ public class TransferStatusReader implements TransferCheck {
         });
     }
 
-    private static OwnTransfer toView(TransferOrder order) {
+    static OwnTransfer toView(TransferOrder order) {
         String status = switch (order.getStatus()) {
             case COMPLETED -> "completed";
             case REJECTED -> "rejected";
@@ -48,6 +48,6 @@ public class TransferStatusReader implements TransferCheck {
         return new OwnTransfer(order.getId().toString(), "Transferencia entre cuentas propias", "transfer",
                 order.getSourceAccountId().toString(), order.getDestAccountId().toString(),
                 order.getCreatedAt().toString(), status, order.getAmount().movePointRight(2).longValueExact(),
-                order.getRejection());
+                order.getRejection(), order.getCurrency(), order.getNextAction());
     }
 }

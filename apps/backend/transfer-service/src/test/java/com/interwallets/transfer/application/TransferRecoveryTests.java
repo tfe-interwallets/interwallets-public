@@ -224,7 +224,7 @@ class TransferRecoveryTests {
             assertThat(journal.begin(claim)).isTrue();
             var account = wallet.authorizedAccount(wallet.owner, stage == CREDIT ? wallet.destination : wallet.source);
             var result = wallet.execute(new Operation(claim.reference(), stage, account.orElseThrow(),
-                    command.amount(), command.correlationId()));
+                    command.amount(), command.correlationId(), id, null));
             if (stage == interrupted) {
                 break;
             }
