@@ -93,6 +93,13 @@ trap cleanup EXIT
 rm -rf "$out"
 mkdir -p "$out/specs"
 
+# Before the stack: if ZAP cannot be downloaded (e.g. no disk space), fail now
+# and not after every scan.
+if ! docker image inspect "$zap_image" >/dev/null 2>&1; then
+  log "Pulling $zap_image"
+  docker pull --quiet "$zap_image" || die "could not pull $zap_image."
+fi
+
 log "Starting the stack ($project)"
 build_flag=--build
 [[ "${DAST_SKIP_BUILD:-0}" == 1 ]] && build_flag=--no-build
