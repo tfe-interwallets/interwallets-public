@@ -84,10 +84,9 @@ export function MovementsList<T extends Movement>({
               </TableHead>
             </TableRow>
           </TableHeader>
-          <TableBody>
-            <tr className="h-0.5" aria-hidden="true">
-              <td colSpan={6} />
-            </tr>
+          {/* 2px gap under the header, drawn with CSS: a spacer <tr aria-hidden> is a row (focusable
+              role) and Sonar flags aria-hidden on focusable elements. */}
+          <TableBody className="before:block before:h-0.5 before:content-['']">
             {movements.map((movement) => {
               const date = new Date(movement.occurredAt);
               const wallet = findAccount(catalog, movement.account)?.wallet

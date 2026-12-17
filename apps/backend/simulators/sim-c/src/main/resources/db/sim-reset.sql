@@ -1,6 +1,5 @@
-DELETE FROM movimiento_cuenta;
-DELETE FROM saldo_cuenta;
-DELETE FROM cuenta;
+-- Reset only the synthetic ledger and its related seed data, without CASCADE.
+TRUNCATE TABLE movimiento_cuenta, saldo_cuenta, cuenta;
 
 INSERT INTO cuenta (numero, titular_ref, moneda)
 VALUES ('10001', 'cliente-3', 'EUR'),
