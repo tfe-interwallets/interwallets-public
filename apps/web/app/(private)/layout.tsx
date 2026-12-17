@@ -12,7 +12,8 @@ export default async function PrivateLayout({
   children: ReactNode;
 }) {
   const session = await auth();
-  if (!session?.user) {
+  // A session whose Keycloak refresh failed (`error`) is no longer usable: the BFF would answer 401.
+  if (!session?.user || (session as { error?: string }).error) {
     redirect("/login");
   }
   const jar = await cookies();

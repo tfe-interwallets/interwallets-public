@@ -102,6 +102,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (session.user) {
         session.user.id = token.sub ?? "";
       }
+      // Not a secret: lets the browser (lib/bff.ts) and the private layout tell a session whose
+      // Keycloak refresh failed from a valid one, and log the user out.
+      if (token.error) {
+        Object.assign(session, { error: token.error });
+      }
 
       // This property is deliberately non-enumerable so it is omitted from the JSON session sent to
       // the browser. NOTE (Integración 1): NextAuth v5 `auth()` also goes through JSON, so it does NOT

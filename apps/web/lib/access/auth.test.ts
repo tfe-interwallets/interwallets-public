@@ -182,4 +182,29 @@ describe("session callback", () => {
     );
     expect((await session({ session: {}, token: {} })).user).toBeUndefined();
   });
+
+  it("exposes a failed Keycloak refresh so the browser and the private layout can log out", async () => {
+    const result = await session({
+      session: { user: {} },
+      token: { sub: "user-1", error: "RefreshAccessTokenError" },
+    });
+
+    expect((result as unknown as { error?: string }).error).toBe(
+      "RefreshAccessTokenError",
+    );
+    expect(JSON.stringify(result)).toContain("RefreshAccessTokenError");
+    expect(
+      (result as unknown as { __serverAuth: { error?: string } }).__serverAuth
+        .error,
+    ).toBe("RefreshAccessTokenError");
+  });
+
+  it("does not add an error to a healthy session", async () => {
+    const result = await session({
+      session: { user: {} },
+      token: { sub: "user-1" },
+    });
+
+    expect(result).not.toHaveProperty("error");
+  });
 });
