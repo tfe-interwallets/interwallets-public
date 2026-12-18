@@ -22,6 +22,12 @@ import type {
   TransferResult,
 } from "@/lib/transfers/types";
 import { accountName, IntegratedForm } from "./integrated-form";
+import {
+  transferStates,
+  transferGuidance,
+  transferFailure,
+  type TransferAction,
+} from "@/lib/transfers/transfer-feedback";
 
 function money(cents: number, currency: string) {
   return (
@@ -34,11 +40,6 @@ function money(cents: number, currency: string) {
   );
 }
 
-const states = {
-  pending: "Pendiente",
-  completed: "Completada",
-  rejected: "Rechazada",
-};
 const storage = "iw.transfer.pending";
 
 export function IntegratedTransfers({ owner }: { owner: string }) {
@@ -128,7 +129,7 @@ export function IntegratedTransfers({ owner }: { owner: string }) {
     setPending(value);
   }
 
-  async function run(action: () => Promise<void>) {
+  async function run(step: TransferAction, action: () => Promise<void>) {
     if (locked.current) return;
     locked.current = true;
     setBusy(true);
@@ -138,16 +139,8 @@ export function IntegratedTransfers({ owner }: { owner: string }) {
     } catch (error) {
       if (error instanceof BffError && error.status === 403) {
         await requestStepUp("/transfers");
-      } else if (error instanceof BffError && error.status === 409) {
-        setNotice(
-          "La intención venció o los datos cambiaron. Revisá el historial antes de volver a empezar.",
-        );
-      } else if (error instanceof BffError && error.status === 400) {
-        setNotice("Revisá los permisos, la moneda y el saldo disponible.");
       } else {
-        setNotice(
-          "No recibimos confirmación. Consultá el historial y usá la misma revisión para reintentar.",
-        );
+        setNotice(transferFailure(step, error));
       }
     } finally {
       locked.current = false;
@@ -156,7 +149,7 @@ export function IntegratedTransfers({ owner }: { owner: string }) {
   }
 
   function review(draft: TransferDraft, orderId?: string) {
-    void run(async () => {
+    void run(orderId ? "resume" : "review", async () => {
       const key = crypto.randomUUID();
       const intent = await reviewTransfer(
         {
@@ -188,16 +181,19 @@ export function IntegratedTransfers({ owner }: { owner: string }) {
       });
     const transfer = result.transfer;
     setNotice(
-      states[transfer.status] +
-        " · " +
-        money(transfer.cents, transfer.currency) +
-        " · " +
+      [
+        transferStates[transfer.status],
+        money(transfer.cents, transfer.currency),
         transfer.id,
+        transferGuidance(transfer),
+      ]
+        .filter(Boolean)
+        .join(" · "),
     );
   }
 
   function confirm(saved: Pending) {
-    void run(async () => {
+    void run("confirm", async () => {
       remember({ ...saved, attempted: true });
       const result = await confirmTransfer(saved.intent, saved.key);
       remember(null);
@@ -310,7 +306,7 @@ export function IntegratedTransfers({ owner }: { owner: string }) {
           {history.map((t) => (
             <article key={t.id} className="grid gap-2 border-t pt-4">
               <strong>
-                {money(t.cents, t.currency)} · {states[t.status]}
+                {money(t.cents, t.currency)} · {transferStates[t.status]}
               </strong>
               <p className="text-sm">
                 {name(t.account)} → {name(t.destination)}
@@ -319,13 +315,7 @@ export function IntegratedTransfers({ owner }: { owner: string }) {
                 {new Date(t.occurredAt).toLocaleString("es-AR")}
               </p>
               <code className="text-xs break-all">{t.id}</code>
-              {t.status === "rejected" && (
-                <p>
-                  {t.rejection === "balance"
-                    ? "Saldo insuficiente"
-                    : "El proveedor rechazó la operación"}
-                </p>
-              )}
+              {t.status !== "completed" && <p>{transferGuidance(t)}</p>}
               {t.status === "pending" && (
                 <>
                   {t.nextAction === "RENEW" && (
@@ -345,7 +335,7 @@ export function IntegratedTransfers({ owner }: { owner: string }) {
                     variant="outline"
                     disabled={busy}
                     onClick={() =>
-                      void run(async () => {
+                      void run("check", async () => {
                         apply(
                           await bffFetch<TransferResult>(
                             "transfers/" + encodeURIComponent(t.id) + "/check",

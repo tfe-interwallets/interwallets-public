@@ -38,6 +38,44 @@ afterEach(() => {
 });
 
 describe("BFF route", () => {
+  it.each(["transfers", "transfers/intents"])(
+    "only passes public rejection codes on POST %s",
+    async (path) => {
+      fetchMock.mockResolvedValue(
+        Response.json(
+          { error: "insufficient_funds", detail: "private" },
+          { status: 400 },
+        ),
+      );
+      const response = await POST(
+        new Request("http://web/api/bff/" + path, { method: "POST" }),
+        context(...path.split("/")),
+      );
+      expect(response.status).toBe(400);
+      expect(response.headers.get("Cache-Control")).toBe("no-store");
+      expect(await response.json()).toEqual({ error: "insufficient_funds" });
+    },
+  );
+
+  it.each([
+    ["transfers", '{"error":"internal_details"}'],
+    ["transfers", '{"error":"constructor"}'],
+    ["transfers/intents", "invalid json"],
+    ["transfers/IW-1/check", '{"error":"insufficient_funds"}'],
+  ])("keeps generic errors for %s with %s", async (path, body) => {
+    fetchMock.mockResolvedValue(
+      new Response(body, {
+        status: 400,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    const response = await POST(
+      new Request("http://web/api/bff/" + path, { method: "POST" }),
+      context(...path.split("/")),
+    );
+    expect(await response.json()).toEqual({ error: "bad_request" });
+  });
+
   it("answers 404 for routes outside the allowlist without calling the gateway", async () => {
     const response = await GET(
       new Request("http://web/api/bff/unknown"),

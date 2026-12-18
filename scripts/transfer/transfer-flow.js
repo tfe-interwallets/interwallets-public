@@ -44,6 +44,45 @@ async function request(page, path, body, key) {
   return response;
 }
 
+// RF-30: prepare two independent intents before submitting either one.
+async function verifyConcurrency(page, account, destination) {
+  const draft = { account, destination, cents: 30000 };
+  const commands = [];
+  for (let i = 0; i < 2; i++) {
+    const key = randomUUID();
+    const review = await request(page, "transfers/intents", draft, key);
+    assert.equal(review.status(), 200, "concurrent review");
+    const { intentId, currency } = await review.json();
+    assert.equal(currency, "USD");
+    assert.ok(intentId);
+    commands.push({ key, body: { ...draft, intentId } });
+  }
+
+  const replies = await Promise.all(
+    commands.map(({ key, body }) => request(page, "transfers", body, key)),
+  );
+  const orders = [];
+  for (const reply of replies) {
+    assert.equal(reply.status(), 200, "RF-30 requires two registered orders");
+    const { transfer } = await reply.json();
+    orders.push(transfer);
+  }
+  assert.notEqual(orders[0].id, orders[1].id);
+  assert.deepEqual(orders.map((order) => order.status).sort(), [
+    "completed",
+    "rejected",
+  ]);
+  assert.equal(orders.find((order) => order.status === "rejected").rejection, "balance");
+  const snapshot = await request(page, "transfers");
+  assert.equal(snapshot.status(), 200);
+  const { history } = await snapshot.json();
+  for (const order of orders) {
+    const saved = history.find((item) => item.id === order.id);
+    assert.equal(saved?.status, order.status);
+    assert.equal(saved.cents, draft.cents);
+  }
+}
+
 async function run(page) {
   page.setDefaultTimeout(30000);
   await login(page);
@@ -130,17 +169,24 @@ async function run(page) {
         randomUUID(),
       );
       assert.equal(denied.status(), 400, "foreign destination");
+      assert.deepEqual(await denied.json(), { error: "account_unavailable" });
     } finally {
       await second.close();
     }
-    for (const destination of [d, a, randomUUID()]) {
+    for (const [destination, cents, error] of [
+      [d, 10000, "currency_mismatch"],
+      [a, 10000, "same_account"],
+      [randomUUID(), 10000, "account_unavailable"],
+      [b, 99999999999, "insufficient_funds"],
+    ]) {
       const res = await request(
         page,
         "transfers/intents",
-        { account: a, destination, cents: 10000 },
+        { account: a, destination, cents },
         randomUUID(),
       );
-      assert.equal(res.status(), 400, "invalid account or currency");
+      assert.equal(res.status(), 400, error);
+      assert.deepEqual(await res.json(), { error });
     }
     const direct = await request(
       page,
@@ -207,6 +253,9 @@ async function run(page) {
     assert.equal(retry.status(), 200, "idempotent retry");
     assert.equal((await retry.json()).transfer.id, transfer.id);
     console.log(transfer.id);
+  }
+  if (process.argv[3] === "concurrency") {
+    await verifyConcurrency(page, pick("sim-a", "0002"), pick("sim-b", "0001"));
   }
 }
 

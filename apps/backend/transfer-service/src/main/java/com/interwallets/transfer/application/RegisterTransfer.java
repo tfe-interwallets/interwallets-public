@@ -27,7 +27,7 @@ public record RegisterTransfer(
         Objects.requireNonNull(destinationAccountId);
         Objects.requireNonNull(correlationId);
         if (sourceAccountId.equals(destinationAccountId)) {
-            throw new IllegalArgumentException("Accounts must differ");
+            throw new TransferValidationException(TransferValidationException.Reason.SAME_ACCOUNT);
         }
         // numeric(19,4) allows 15 integral digits and the API uses two decimal places.
         if (cents <= 0 || cents > 99_999_999_999_999_999L) {

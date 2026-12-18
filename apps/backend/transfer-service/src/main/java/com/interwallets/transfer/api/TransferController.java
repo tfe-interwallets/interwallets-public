@@ -4,6 +4,7 @@ import com.interwallets.transfer.api.TransferResponses.TransferDraft;
 import com.interwallets.transfer.api.TransferResponses.TransferResult;
 import com.interwallets.transfer.api.TransferResponses.TransferSnapshot;
 import com.interwallets.transfer.application.TransferCheck;
+import com.interwallets.transfer.application.TransferValidationException;
 import com.interwallets.transfer.application.TransferOperations;
 import com.interwallets.transfer.application.PersistentTransferOperations;
 import com.interwallets.transfer.application.IdempotencyConflictException;
@@ -113,7 +114,22 @@ public class TransferController {
                 .review(jwt.getSubject(), UUID.fromString(key), draft);
     }
 
-    @ExceptionHandler({IllegalArgumentException.class, TransferOperations.UnknownAccountException.class})
+    public record TransferError(String error) {
+    }
+
+    @ExceptionHandler(TransferValidationException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public TransferError invalidTransfer(TransferValidationException failure) {
+        return new TransferError(failure.reason().name().toLowerCase(java.util.Locale.ROOT));
+    }
+
+    @ExceptionHandler(TransferOperations.UnknownAccountException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public TransferError unavailableAccount() {
+        return new TransferError("account_unavailable");
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public void invalidDraft() {
     }

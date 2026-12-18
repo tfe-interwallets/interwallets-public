@@ -1,5 +1,5 @@
 # Integración 4 · Requisitos y evidencias de aceptación
-**Version 0.3.0** · InterWallets · 2026-12-15 · Fase 6.1
+**Versión 0.5.0** · InterWallets · 2026-12-17
 
 ---
 
@@ -12,15 +12,17 @@ Leé `[SPEC]` para identificar el alcance y los criterios acordados y `[BUG]` pa
 ---
 
 **[NOTE]**
-Fuente de requisitos y criterios de evaluación en el TFM del equipo (documento interno del equipo). Línea de base en `d459de6`. La evidencia corresponde a pruebas del módulo con proveedores de prueba, PostgreSQL y Kafka aislados. El cumplimiento integral del TFM requiere las comprobaciones de la última columna.
+La referencia oficial es *Documento Final.docx* de OneDrive personal. Esta ficha conserva la comparación histórica de la Entrega 3. Línea de base en `d459de6`. La evidencia corresponde a pruebas del módulo con proveedores de prueba, PostgreSQL y Kafka aislados. El cumplimiento integral del TFM requiere las comprobaciones de la última columna.
 
-## 1. Alcance y evidencia local
+Para el estado de la integración y la evaluación del TFM, consultar la [matriz actualizada y evidencias del bloque 3](transfer-evidence.md). La tabla siguiente conserva los resultados anteriores a la integración.
+
+## 1. Alcance y evidencia local de fase 6.1
 
 **[SPEC]**
 | Referencia | Evidencia local y límites | Evidencia externa pendiente |
 | --- | --- | --- |
 | RES-03, CU-06/07, RF-21 a RF-32 | Órdenes propias, rechazo de cuentas equivalentes, moneda distinta e importes inválidos, historial y verificación. El envío persistente se ejercita desde la aplicación Java | Confirmación explícita en web y saldos y movimientos de A y B |
-| RF-03 a RF-06, RF-08, RF-48/49, RNF-36 | MVC valida identidad y permisos del token. El doble deniega cuentas ajenas o inexistentes. No distingue consentimiento vencido, READ ni antigüedad de la autenticación | Titularidad, vínculos READ y vencidos, emisión del token y verificación reforzada reciente |
+| RF-03 a RF-06, RF-48/49, RNF-36 | MVC valida identidad y permisos del token. El doble deniega cuentas ajenas o inexistentes. No distingue consentimiento vencido, READ ni antigüedad de la autenticación | Titularidad, vínculos READ y vencidos, emisión del token y verificación reforzada reciente |
 | §4.2.2, RNF-09 a RNF-12 | Atomicidad, concurrencia, idempotencia y recuperación tras caída | Operaciones atómicas e idempotentes en proveedores |
 | RF-29 | Timeout después del crédito, persistencia del pendiente y resolución sin devolución duplicada | Consulta por referencia con resultado concluyente |
 | RF-41/42/46, RNF-46 | Trazar siete eventos, correlación, secuencia y reenvíos con identidad estable | Origen autorizado, deduplicación y tratamiento del desorden por consumidores |
@@ -53,11 +55,13 @@ Con USD 480 de origen y USD 9.876,54 de destino, enviar USD 100. En éxito se es
 Registrar configuración, escenario, muestra, mediana, p95, errores, intentos y tiempo de recuperación. Fijar umbrales tras el piloto. Distinguir tiempos de dobles y proveedores. Excluir datos identificativos de las evidencias.
 
 **[NOTE]**
-- 0.3.0 · Trazabilidad de las regresiones de migración, permisos e idempotencia.
-Antes de conectar los servicios, el equipo debe validar titularidad y vínculos, autenticación reforzada, catálogo y moneda en la web, garantías de escritura y consulta de Integration, credenciales de servicio para verificación y enlace con Auditoría. No se presupone autorización para cambios externos.
+La [guía de activación](activation-lab.md) y las [evidencias del bloque 3](transfer-evidence.md) recogen las verificaciones posteriores de titularidad, identidad, integración y auditoría.
 
 ## 4. Historial de cambios
 
 **[NOTE]**
+- 0.5.0 · Identificación del documento oficial y del alcance histórico de la tabla.
+- 0.4.0 · Enlace al cierre de integración. RF-08 corresponde al alta de usuario y queda fuera de la prueba del segundo factor.
+- 0.3.0 · Trazabilidad de las regresiones de migración, permisos e idempotencia.
 - 0.2.0 · Separación de evidencia local, límites y validaciones del equipo.
 - 0.1.0 · Matriz inicial para planificar y verificar el incremento.

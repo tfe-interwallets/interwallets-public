@@ -80,6 +80,32 @@ class PersistentTransferApiTests {
     }
 
     @Test
+    void reportsSafeReviewFailuresWithoutDispatching(WebApplicationContext context) throws Exception {
+        var mvc = MockMvcBuilders.webAppContextSetup(context)
+                .addFilters(context.getBean("springSecurityFilterChain", Filter.class)).build();
+        when(decoder.decode("fresh")).thenReturn(Jwt.withTokenValue("fresh").header("alg", "RS256")
+                .subject(wallet.owner).claim("scope", "accounts:read transfers:write")
+                .claim("acr", "2").claim("azp", "interwallets-web")
+                .claim("otp_verified_at", now.getEpochSecond()).build());
+
+        assertReviewFailure(mvc, wallet.destination, 48001, "insufficient_funds");
+        assertReviewFailure(mvc, wallet.link("B", "ARS", "10"), 100, "currency_mismatch");
+        assertReviewFailure(mvc, UUID.randomUUID(), 100, "account_unavailable");
+        assertReviewFailure(mvc, wallet.aliasOf(wallet.source), 100, "same_account");
+        assertThat(wallet.calls(LegType.DEBIT)).isZero();
+    }
+
+    private void assertReviewFailure(org.springframework.test.web.servlet.MockMvc mvc, UUID destination,
+            long cents, String reason) throws Exception {
+        var draft = """
+                {"account":"%s","destination":"%s","cents":%d}
+                """.formatted(wallet.source, destination, cents);
+        mvc.perform(post("/api/transfers/intents").header("Authorization", "Bearer fresh")
+                .header("Idempotency-Key", UUID.randomUUID()).contentType("application/json").content(draft))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value(reason));
+    }
+
+    @Test
     void rejectsDirectSendWithoutIntent(WebApplicationContext context) throws Exception {
         var mvc = MockMvcBuilders.webAppContextSetup(context)
                 .addFilters(context.getBean("springSecurityFilterChain", Filter.class)).build();

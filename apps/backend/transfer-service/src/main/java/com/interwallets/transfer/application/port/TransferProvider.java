@@ -9,7 +9,7 @@ import java.util.UUID;
 /** Local integration boundary. The provider checks funds atomically and deduplicates by reference. */
 public interface TransferProvider {
 
-    boolean canTransfer(Account source, Account destination, BigDecimal amount);
+    void validateTransfer(Account source, Account destination, BigDecimal amount);
 
     /** Resolve credentials and sign before persisting a possible dispatch. */
     PreparedWrite prepare(Operation operation);

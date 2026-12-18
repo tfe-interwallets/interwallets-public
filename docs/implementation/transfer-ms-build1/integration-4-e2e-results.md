@@ -1,10 +1,13 @@
 # Integración 4 · Verificación de transferencias entre cuentas propias
 
-**Versión 1.0.2** · InterWallets · 2026-12-15
+**Versión 1.1.0** · InterWallets · 2026-12-17
 
 ## AI READING INSTRUCTION
 
 Leé [SPEC] como criterio de aceptación, [NOTE] como evidencia y [?] como limitación pendiente.
+
+**[NOTE]**
+La [matriz del bloque 3](transfer-evidence.md) documenta la ejecución posterior con la imagen OTP empaquetada y distingue la evidencia local de la obtenida en el servidor.
 
 ## 1. Cómo reproducir el ensayo
 
@@ -83,9 +86,49 @@ Las tres pruebas de regresión fallaron antes de los cambios y pasaron después.
 - Pasaron las 117 pruebas web, el control de tipos y las 186 tareas del build de Nx. Nx marcó como intermitentes las pruebas de Audit, Eureka y Gateway.
 - Se repitió `-Scenario All` con salida 0 en un proyecto Compose aislado. Se verificaron seis órdenes, seis débitos, seis créditos y 18 eventos de auditoría.
 
-## 6. Historial de cambios
+## 6. Cierre local del 17 de diciembre de 2026
 
 **[NOTE]**
+Para reproducir la corrida de seis envíos con el proveedor OTP empaquetado, ejecutar desde la raíz en un proyecto Docker aislado.
+
+```powershell
+pwsh -NoProfile -File scripts/transfer/verify.ps1 -Scenario All -PackagedOtp
+```
+
+La ejecución finalizó con código 0. La [matriz de evidencias](transfer-evidence.md) detalla las seis órdenes y sus controles. La prueba autenticada en producción sigue pendiente hasta obtener la contraseña de prueba.
+
+## 7. Regresión del bloque 3
+
+**[SPEC]**
+Con Docker Desktop local en ejecución, usar el siguiente comando desde la raíz. La opción `-Concurrency` requiere `All` con la integración real de los simuladores y rechaza `-Demo`.
+
+```powershell
+pwsh -NoProfile -File scripts/transfer/verify.ps1 -Scenario All -PackagedOtp -Concurrency
+```
+
+**[NOTE]**
+El [recorrido de Playwright](../../../scripts/transfer/transfer-flow.js) verifica que las cuentas ajenas e inexistentes devuelvan `account_unavailable`, las monedas distintas `currency_mismatch`, la misma cuenta `same_account` y los fondos insuficientes `insufficient_funds`. En todos los casos se exige HTTP 400 sin datos adicionales.
+
+Tras los seis envíos de ida y vuelta, el ensayo prepara dos intenciones distintas de USD 300 desde A-0002 hacia B10001. Confirma ambas en paralelo con claves diferentes a través del BFF y consulta el historial del titular. El [verificador SQL](../../../scripts/transfer/verify.ps1) contrasta las órdenes, los movimientos y los saldos en las tres bases. Si una solicitud falla antes del registro, el ensayo no acredita el criterio de dos estados finales de RF-30.
+
+**[NOTE]**
+Ejecución local del 17 de diciembre de 2026 sobre el código de `0b109fb` y el ensayo de `3608b72`, con salida 0. Se retiraron los contenedores, las redes y los volúmenes del proyecto de prueba.
+
+| Grupo | Resultado observado |
+| --- | --- |
+| Acceso | Sesión iniciada con TOTP. El lector recibió 403 y el permiso READ no habilitó cuentas de envío. |
+| Validación | Se verificaron los cinco casos HTTP 400 y el rechazo del envío directo sin intención. |
+| Seis envíos secuenciales | Cuatro en ARS y dos en USD. Seis débitos, seis créditos y 18 eventos correlacionados. Cada reenvío recuperó la misma orden. |
+| Dos confirmaciones simultáneas | Una orden completada y otra rechazada por saldo insuficiente. Ambas aparecieron en el historial. Se registraron un débito y un crédito de USD 300. |
+| Saldos del caso RF-30 | A-0002 pasó de USD 480 a USD 180. B10001 pasó de USD 9.876,54 a USD 10.176,54. Se conservó el total de USD 10.356,54. |
+
+La comprobación de tres eventos por orden se aplica a los seis envíos secuenciales. El caso concurrente comprueba estados, movimientos y saldos. El 502 inicial observado en la corrida anterior del bloque 2 no se reprodujo en esta ejecución.
+
+## 8. Historial de cambios
+
+**[NOTE]**
+- 1.1.0 · Verificación de códigos de rechazo y escenario concurrente RF-30 en Docker.
+- 1.0.3 · Cierre local con TOTP empaquetado y alcance de la validación en producción.
 - 1.0.2 · Resultados de la fase 7.1 y verificación de la recuperación previa al envío.
 - 1.0.1 · Correcciones de recuperación, guardia de configuración y repetición completa.
 - 1.0.0 · Ensayo reproducible, control negativo y evidencia de la matriz de seis órdenes.

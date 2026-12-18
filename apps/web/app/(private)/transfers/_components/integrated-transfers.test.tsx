@@ -132,6 +132,41 @@ function restore() {
 }
 
 describe("integrated transfers", () => {
+  it("warns against a second transfer until verification settles", async () => {
+    restore();
+    await render();
+    const pending = { ...transfer, status: "pending" };
+    api.mockResolvedValueOnce({
+      transfer: pending,
+      snapshot: { history: [pending] },
+    });
+    await click("Confirmar transferencia");
+    const notice = host.querySelector('[role="status"]')!;
+    expect(notice.textContent).toContain("Pendiente de verificación");
+    expect(notice.textContent).toContain("No vuelvas a enviar");
+    expect(host.querySelector("article")?.textContent).toContain(
+      "No vuelvas a enviar",
+    );
+    expect(sessionStorage.getItem(storage)).toBeNull();
+    await click("Consultar estado");
+    expect(notice.textContent).toContain("Completada");
+    expect(host.textContent).not.toContain("No vuelvas a enviar");
+  });
+
+  it("announces the reason when the provider rejects the debit", async () => {
+    restore();
+    await render();
+    const rejected = { ...transfer, status: "rejected", rejection: "balance" };
+    api.mockResolvedValueOnce({
+      transfer: rejected,
+      snapshot: { history: [rejected] },
+    });
+    await click("Confirmar transferencia");
+    expect(host.querySelector('[role="status"]')?.textContent).toContain(
+      "Saldo insuficiente",
+    );
+  });
+
   it("filters destinations, validates cents and sends the reviewed intent once", async () => {
     await render();
     const [source, target] = host.querySelectorAll("select");
@@ -183,7 +218,7 @@ describe("integrated transfers", () => {
   it.each([
     [400, "saldo disponible"],
     [409, "intención venció"],
-    [503, "misma revisión"],
+    [503, "No vuelvas a enviar"],
   ] as const)("keeps the key after HTTP %i", async (status, message) => {
     restore();
     failure = status;
@@ -199,6 +234,28 @@ describe("integrated transfers", () => {
     expect(host.textContent).toContain("Completada");
   });
 
+  it.each([
+    ["insufficient_funds", "Saldo insuficiente"],
+    ["account_unavailable", "Revisá los permisos en Billeteras"],
+    ["currency_mismatch", "misma moneda"],
+    ["same_account", "cuentas distintas"],
+    ["unsupported_provider", "no admite transferencias"],
+    ["balance_unavailable", "No pudimos verificar el saldo"],
+    ["private_details", "Revisá las cuentas"],
+  ])(
+    "shows safe feedback for %s without leaking upstream text",
+    async (code, expected) => {
+      restore();
+      await render();
+      api.mockRejectedValueOnce(new BffError(400, code));
+      await click("Confirmar transferencia");
+      const notice = host.querySelector('[role="status"]')?.textContent;
+      expect(notice).toContain(expected);
+      expect(notice).not.toContain(code);
+      expect(notice).not.toContain("No recibimos confirmación");
+    },
+  );
+
   it("requests step-up and preserves the review on 403", async () => {
     restore();
     failure = 403;
@@ -207,6 +264,32 @@ describe("integrated transfers", () => {
     expect(requestStepUp).toHaveBeenCalledWith("/transfers");
     await click("Cerrar revisión");
     expect(host.querySelector("form")).toBeTruthy();
+  });
+
+  it.each([400, 409, 503])(
+    "does not suggest a new payment when a status check returns %i",
+    async (status) => {
+      history = [{ ...transfer, status: "pending" }];
+      failure = status;
+      await render();
+      await click("Consultar estado");
+      expect(host.querySelector('[role="status"]')?.textContent).toContain(
+        "No pudimos consultar el estado",
+      );
+      expect(host.textContent).not.toContain("misma revisión");
+    },
+  );
+
+  it("distinguishes a failed review from an unconfirmed payment", async () => {
+    await render();
+    const [source, target] = host.querySelectorAll("select");
+    await change(source, "a");
+    await change(target, "b");
+    await change(host.querySelector("input")!, "100");
+    api.mockRejectedValueOnce(new BffError(503, undefined));
+    await click("Revisar transferencia");
+    expect(host.textContent).toContain("No se envió ninguna transferencia");
+    expect(sessionStorage.getItem(storage)).toBeNull();
   });
 
   it("can reauthorize the same order, then query its status manually", async () => {
@@ -229,11 +312,13 @@ describe("integrated transfers", () => {
     history = [{ ...transfer, status: "pending", nextAction: "RENEW" }];
     await render();
     expect(host.textContent).toContain("Renovar permiso");
+    expect(host.textContent).toContain("No vuelvas a enviar");
     history = [transfer];
     await act(async () =>
       vi.advanceTimersByTimeAsync(15000).then(() => undefined),
     );
     expect(host.textContent).toContain("Completada");
+    expect(host.textContent).not.toContain("No vuelvas a enviar");
     api.mockClear();
     await act(async () =>
       vi.advanceTimersByTimeAsync(15000).then(() => undefined),

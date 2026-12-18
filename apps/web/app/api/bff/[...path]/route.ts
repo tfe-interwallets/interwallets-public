@@ -4,6 +4,7 @@ import {
   AuthenticationRequiredError,
 } from "@/lib/server/auth-token";
 import { resolveBffRoute } from "@/lib/server/bff-routes";
+import { isTransferValidationCode } from "@/lib/transfers/validation-errors";
 
 const REQUEST_TIMEOUT_MS = 10_000;
 
@@ -18,6 +19,7 @@ const FORWARDED_POST_HEADERS = ["Idempotency-Key"] as const;
  *   ───────────┼─────────────────────────┼──────────────────────────────────────────────────────
  *   400        │ bad_request             │ The service rejected the input (e.g. invalid transfer
  *              │                         │ draft or missing Idempotency-Key).
+ *   400        │ allowlisted reason      │ Transfer review and confirmation only.
  *   401        │ authentication_required │ No valid Keycloak session in Next, or the gateway/service
  *              │                         │ rejected the token. Sends `WWW-Authenticate: Bearer`.
  *   403        │ request_failed          │ Token valid but lacks the scope/role the service requires.
@@ -45,11 +47,11 @@ const errorCodes: Partial<Record<ErrorStatus, string>> = {
   409: "conflict",
 };
 
-function errorResponse(status: ErrorStatus) {
+function errorResponse(status: ErrorStatus, code?: string) {
   const headers = new Headers({ "Cache-Control": "no-store" });
   if (status === 401) headers.set("WWW-Authenticate", "Bearer");
   return Response.json(
-    { error: errorCodes[status] ?? "request_failed" },
+    { error: code ?? errorCodes[status] ?? "request_failed" },
     { status, headers },
   );
 }
@@ -110,6 +112,19 @@ async function handle(request: Request, path: string[]) {
       signal: controller.signal,
     });
 
+    if (
+      request.method === "POST" &&
+      response.status === 400 &&
+      (gatewayPath === "/api/transfers" ||
+        gatewayPath === "/api/transfers/intents")
+    ) {
+      const payload = await response.json().catch(() => null);
+      const code = payload?.error;
+      return errorResponse(
+        400,
+        isTransferValidationCode(code) ? code : undefined,
+      );
+    }
     if (!response.ok) return upstreamError(response.status);
 
     const responseHeaders = new Headers({ "Cache-Control": "no-store" });

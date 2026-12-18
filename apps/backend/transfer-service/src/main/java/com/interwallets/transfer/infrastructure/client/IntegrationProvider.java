@@ -1,5 +1,7 @@
 package com.interwallets.transfer.infrastructure.client;
 
+import com.interwallets.transfer.application.TransferValidationException;
+import com.interwallets.transfer.application.TransferValidationException.Reason;
 import com.interwallets.transfer.application.port.TransferProvider;
 import com.interwallets.transfer.domain.LegType;
 import com.interwallets.transfer.domain.ProviderResult;
@@ -35,24 +37,29 @@ public class IntegrationProvider implements TransferProvider {
     }
 
     @Override
-    public boolean canTransfer(Account source, Account destination, BigDecimal amount) {
+    public void validateTransfer(Account source, Account destination, BigDecimal amount) {
         var supported = java.util.Set.of("sim-a", "sim-b");
         if (!supported.contains(source.provider()) || !supported.contains(destination.provider())) {
-            return false;
+            throw new TransferValidationException(Reason.UNSUPPORTED_PROVIDER);
         }
         var balances = client.get().uri("/internal/integration/providers/{provider}/accounts/{account}/balances",
                         source.provider(), source.externalId())
                 .headers(h -> h.setBearerAuth(ServiceIdentity.user().getTokenValue()))
                 .retrieve().body(Balance[].class);
-        if (balances == null || balances.length != 1) {
-            return false;
+        if (balances == null || balances.length != 1 || balances[0] == null) {
+            throw new TransferValidationException(Reason.BALANCE_UNAVAILABLE);
         }
         var balance = balances[0];
         // Only simulator B uses its single ledger balance as the atomic debit limit.
         String required = source.provider().equals("sim-b") ? "LEDGER" : "AVAILABLE";
-        return source.provider().equals(balance.providerCode()) && source.externalId().equals(balance.externalAccountId())
-                && source.currency().equals(balance.currency()) && required.equals(balance.type())
-                && balance.amount() != null && balance.amount().compareTo(amount) >= 0;
+        if (!source.provider().equals(balance.providerCode()) || !source.externalId().equals(balance.externalAccountId())
+                || !source.currency().equals(balance.currency()) || !required.equals(balance.type())
+                || balance.amount() == null) {
+            throw new TransferValidationException(Reason.BALANCE_UNAVAILABLE);
+        }
+        if (balance.amount().compareTo(amount) < 0) {
+            throw new TransferValidationException(Reason.INSUFFICIENT_FUNDS);
+        }
     }
 
     @Override

@@ -8,6 +8,8 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
+import com.interwallets.transfer.application.TransferValidationException;
+import com.interwallets.transfer.application.TransferValidationException.Reason;
 import com.interwallets.transfer.application.port.TransferAccounts.Account;
 import com.interwallets.transfer.application.port.TransferProvider.Operation;
 import com.interwallets.transfer.domain.LegStatus;
@@ -105,13 +107,13 @@ class TransferClientTests {
 
     @ParameterizedTest
     @CsvSource({
-            "sim-a,A,ARS,AVAILABLE,10,true", "sim-a,A,ARS,AVAILABLE,9,false",
-            "sim-b,A,ARS,AVAILABLE,10,false", "sim-a,C,ARS,AVAILABLE,10,false",
-            "sim-a,A,USD,AVAILABLE,10,false", "sim-a,A,ARS,LEDGER,10,false",
-            "sim-a,A,ARS,AVAILABLE,null,false", "sim-b,B,ARS,LEDGER,10,true"
+            "sim-a,A,ARS,AVAILABLE,10,", "sim-a,A,ARS,AVAILABLE,9,INSUFFICIENT_FUNDS",
+            "sim-b,A,ARS,AVAILABLE,10,BALANCE_UNAVAILABLE", "sim-a,C,ARS,AVAILABLE,10,BALANCE_UNAVAILABLE",
+            "sim-a,A,USD,AVAILABLE,10,BALANCE_UNAVAILABLE", "sim-a,A,ARS,LEDGER,10,BALANCE_UNAVAILABLE",
+            "sim-a,A,ARS,AVAILABLE,null,BALANCE_UNAVAILABLE", "sim-b,B,ARS,LEDGER,10,"
     })
     void checksIdentityCurrencyAndTheCorrectBalance(String provider, String id, String currency,
-            String type, String amount, boolean allowed) {
+            String type, String amount, Reason failure) {
         authenticate("web");
         var account = id.equals("B") ? target : source;
         var other = account == target ? source : target;
@@ -119,19 +121,27 @@ class TransferClientTests {
                 [{"providerCode":"%s","externalAccountId":"%s","currency":"%s","type":"%s","amount":%s}]
                 """.formatted(provider, id, currency, type, amount), MediaType.APPLICATION_JSON));
         var adapter = new IntegrationProvider(client, identity, mock(OperationGrantIssuer.class));
-        assertThat(adapter.canTransfer(account, other, BigDecimal.TEN)).isEqualTo(allowed);
+        if (failure == null) {
+            adapter.validateTransfer(account, other, BigDecimal.TEN);
+        } else {
+            assertThatThrownBy(() -> adapter.validateTransfer(account, other, BigDecimal.TEN))
+                    .isInstanceOf(TransferValidationException.class).hasMessage(failure.name());
+        }
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "[]", "[{},{}]"})
+    @ValueSource(strings = {"", "[]", "[null]", "[{},{}]"})
     void rejectsAmbiguousBalancesAndUnsupportedProviders(String json) {
         authenticate("web");
         var adapter = new IntegrationProvider(client, identity, mock(OperationGrantIssuer.class));
         var unknown = new Account("other", "C", "ARS", "customer-1");
-        assertThat(adapter.canTransfer(unknown, target, BigDecimal.ONE)).isFalse();
-        assertThat(adapter.canTransfer(source, unknown, BigDecimal.ONE)).isFalse();
+        assertThatThrownBy(() -> adapter.validateTransfer(unknown, target, BigDecimal.ONE))
+                .isInstanceOf(TransferValidationException.class).hasMessage(Reason.UNSUPPORTED_PROVIDER.name());
+        assertThatThrownBy(() -> adapter.validateTransfer(source, unknown, BigDecimal.ONE))
+                .isInstanceOf(TransferValidationException.class).hasMessage(Reason.UNSUPPORTED_PROVIDER.name());
         server.expect(header("Authorization", "Bearer user")).andRespond(withSuccess(json, MediaType.APPLICATION_JSON));
-        assertThat(adapter.canTransfer(source, target, BigDecimal.ONE)).isFalse();
+        assertThatThrownBy(() -> adapter.validateTransfer(source, target, BigDecimal.ONE))
+                .isInstanceOf(TransferValidationException.class).hasMessage(Reason.BALANCE_UNAVAILABLE.name());
     }
 
     @ParameterizedTest

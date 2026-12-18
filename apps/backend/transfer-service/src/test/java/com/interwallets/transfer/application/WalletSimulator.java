@@ -40,8 +40,10 @@ final class WalletSimulator implements TransferAccounts, TransferProvider {
     UUID destination;
 
     @Override
-    public synchronized boolean canTransfer(Account source, Account destination, BigDecimal amount) {
-        return balances.get(source).compareTo(amount) >= 0;
+    public synchronized void validateTransfer(Account source, Account destination, BigDecimal amount) {
+        if (balances.get(source).compareTo(amount) < 0) {
+            throw new TransferValidationException(TransferValidationException.Reason.INSUFFICIENT_FUNDS);
+        }
     }
 
     void reset() {

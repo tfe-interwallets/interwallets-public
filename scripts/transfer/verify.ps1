@@ -2,9 +2,13 @@
 param(
     [ValidateSet('Smoke','All')][string]$Scenario = 'Smoke',
     [switch]$PackagedOtp,
+    [switch]$Concurrency,
     [switch]$Demo
 )
 $ErrorActionPreference = 'Stop'
+if ($Concurrency -and ($Demo -or $Scenario -ne 'All')) {
+    throw 'La prueba de concurrencia requiere -Scenario All sin -Demo.'
+}
 $project = 'iwverify' + [guid]::NewGuid().ToString('N').Substring(0,10)
 $root = (Resolve-Path "$PSScriptRoot/../..").Path
 Set-Location $root
@@ -97,7 +101,8 @@ try {
     Start-Sleep -Seconds 22
     $response = Invoke-WebRequest "$env:WEB_PUBLIC_URL/api/bff/transfers/accounts" -SkipHttpErrorCheck
     if ($response.StatusCode -ne 401) { throw 'La ruta de cuentas debe exigir autenticación' }
-    $ids = @(node "$PSScriptRoot/transfer-flow.js" $Scenario)
+    $options = if ($Concurrency) { 'concurrency' } else { 'standard' }
+    $ids = @(node "$PSScriptRoot/transfer-flow.js" $Scenario $options)
     if ($LASTEXITCODE -ne 0) { throw 'Falló el recorrido del navegador' }
     if ($ids.Count -ne $(if($Scenario -eq 'All'){6}else{1})) { throw 'Faltan operaciones' }
     foreach ($value in $ids) {
@@ -131,6 +136,19 @@ try {
         } while ((Get-Date) -lt $deadline)
         if ($sequences -ne '1,2,3') { throw 'Auditoría incompleta' }
         Write-Host "Orden $id verificada con débito, crédito y tres eventos"
+    }
+    if ($Concurrency) {
+        # The six round trips above leave the initial USD balances unchanged.
+        $orders = Read-Database transfer "SELECT string_agg(status, ',' ORDER BY status) FROM transfer_order WHERE amount=300 AND currency='USD'"
+        $source = Read-Database sim_a "SELECT available_amount=180 FROM sim_a_balance WHERE account_id='A-0002'"
+        $target = Read-Database sim_b "SELECT ledger_minor=1017654 FROM wallet_balance WHERE acct='B10001'"
+        $debits = Read-Database sim_a "SELECT count(*) FROM sim_a_movement WHERE account_id='A-0002' AND amount=300 AND direction='DEBIT' AND currency='USD'"
+        $credits = Read-Database sim_b "SELECT count(*) FROM wallet_txn WHERE acct='B10001' AND amt_minor=30000 AND kind='C' AND ccy='USD'"
+        if ($orders -ne 'COMPLETED,REJECTED' -or $source -ne 't' -or $target -ne 't' -or
+                $debits -ne 1 -or $credits -ne 1) {
+            throw 'RF-30. Las órdenes, los movimientos o los saldos no coinciden.'
+        }
+        Write-Host 'RF-30 verificado. Dos órdenes, un único débito y crédito de USD 300, saldos USD 180 y USD 10176,54.'
     }
 } catch {
     foreach ($name in 'web','keycloak','transfer-service','integration-service','audit-service','consent-service','api-gateway') {

@@ -91,8 +91,11 @@ public class TransferIntentService {
         Account source = resolve(command, command.sourceAccountId(), order);
         Account destination = resolve(command, command.destinationAccountId(), order);
         boolean needsDebit = order == null || order.nextOperation() == com.interwallets.transfer.domain.LegType.DEBIT;
-        if (source.equals(destination) || (needsDebit && !provider.canTransfer(source, destination, command.amount()))) {
-            throw new IllegalArgumentException("Invalid accounts or insufficient funds");
+        if (source.equals(destination)) {
+            throw new TransferValidationException(TransferValidationException.Reason.SAME_ACCOUNT);
+        }
+        if (needsDebit) {
+            provider.validateTransfer(source, destination, command.amount());
         }
         return new TransferIntent(UUID.randomUUID(), command.userSub(), command.idempotencyKey(),
                 command.requestHash(), source.provider(), source.externalId(), destination.provider(),
@@ -106,7 +109,7 @@ public class TransferIntentService {
                 : accounts.verify(command.userSub(), id, order.getId());
         var account = authorized.orElseThrow(TransferOperations.UnknownAccountException::new);
         if (!command.currency().equals(account.currency())) {
-            throw new IllegalArgumentException("Currency mismatch");
+            throw new TransferValidationException(TransferValidationException.Reason.CURRENCY_MISMATCH);
         }
         return account;
     }
