@@ -17,6 +17,7 @@ export type ConsentProvider = {
   id: string;
   name: string;
   status: ProviderStatus;
+  supportsTransfers?: boolean;
   scope: "READ" | "TRANSFER" | null;
   /** Expiry of the current consent; `null` when never linked or revoked. */
   expiresAt: string | null;

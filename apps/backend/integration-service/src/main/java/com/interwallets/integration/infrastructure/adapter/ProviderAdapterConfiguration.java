@@ -16,8 +16,8 @@ import org.springframework.web.client.RestClient;
  *
  * <p>Integración 3: sim-a and sim-b read the simulators over HTTP ({@code app.providers.<code>}: base URL and
  * timeouts) and their reads go through the Resilience4j instances named by {@code resilience-instance}
- * ({@code resilience4j.*} in application.yml and the baseline/retry/cb/full profiles). sim-c stays a stub until the
- * OE7 extension.</p>
+ * ({@code resilience4j.*} in application.yml and the baseline/retry/cb/full profiles). OE7 adds sim-c the same way.
+ * </p>
  */
 @Configuration
 @EnableConfigurationProperties(ProviderProperties.class)
@@ -54,10 +54,11 @@ public class ProviderAdapterConfiguration {
                 new SimBProviderAdapter(restClient(SimBProviderAdapter.PROVIDER_CODE)));
     }
 
-    // [OE7-EXTENSION] sim-c keeps the stub (empty reads) until the OE7 extension adds its real adapter.
+    // OE7: third provider, added after the reference version (oe7-referencia) with the same wiring as sim-a/sim-b.
     @Bean
     ProviderAdapter simCProviderAdapter() {
-        return new SimCProviderAdapter();
+        return resilient(SimCProviderAdapter.PROVIDER_CODE,
+                new SimCProviderAdapter(restClient(SimCProviderAdapter.PROVIDER_CODE)));
     }
 
     private RestClient restClient(String code) {

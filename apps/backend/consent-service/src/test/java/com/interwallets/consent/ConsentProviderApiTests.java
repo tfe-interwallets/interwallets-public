@@ -130,12 +130,24 @@ class ConsentProviderApiTests {
 
         assertEquals(200, response.statusCode());
         JsonNode body = JSON.readTree(response.body());
-        // [OE7-EXTENSION] two providers in the reference version; sim-c comes with the OE7 extension.
-        assertEquals(2, body.get("providers").size());
-        for (String code : List.of("sim-a", "sim-b")) {
+        // OE7: sim-c joins the two providers of the reference version.
+        assertEquals(3, body.get("providers").size());
+        for (String code : List.of("sim-a", "sim-b", "sim-c")) {
+            assertEquals(!code.equals("sim-c"), provider(body, code).get("supportsTransfers").asBoolean());
             assertEquals("not_linked", provider(body, code).get("status").asString());
         }
         assertEquals(0, body.get("unavailable").size());
+    }
+
+    @Test
+    void simCRejectsTransferAndKeepsReadAccess() throws Exception {
+        String token = TestJwt.user(newSub());
+        String path = PROVIDERS + "/sim-c/link";
+        assertEquals(201, send("POST", path, token, null).statusCode());
+        assertEquals(400, send("POST", path, token, "{\"scope\":\"TRANSFER\"}").statusCode());
+        String accounts = send("GET", INTERNAL_ACCOUNTS + "?scope=READ", token, null).body();
+        assertTrue(accounts.contains("10001") && accounts.contains("10002"));
+        assertEquals("[]", send("GET", INTERNAL_ACCOUNTS + "?scope=TRANSFER", token, null).body());
     }
 
     @Test

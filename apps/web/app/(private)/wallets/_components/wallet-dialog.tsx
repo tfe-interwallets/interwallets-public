@@ -215,7 +215,7 @@ export function WalletDialog({
                 </dt>
                 <dd className="mt-[3px] text-sm/4.5 font-medium">
                   Consultar saldos y movimientos
-                  {panel.kind === "link" ? (
+                  {panel.kind === "link" && panel.provider.supportsTransfers ? (
                     <label className="mt-3 flex items-center gap-2">
                       <input
                         key={panel.provider.id + String(open)}
@@ -226,6 +226,7 @@ export function WalletDialog({
                       Permitir transferencias entre mis cuentas
                     </label>
                   ) : (
+                    panel.provider.supportsTransfers &&
                     panel.provider.scope === "TRANSFER" &&
                     " y transferir entre mis cuentas"
                   )}
@@ -285,7 +286,9 @@ export function WalletDialog({
               onConfirm(
                 panel.kind,
                 panel.provider,
-                transfer.current?.checked ? "TRANSFER" : "READ",
+                panel.provider.supportsTransfers && transfer.current?.checked
+                  ? "TRANSFER"
+                  : "READ",
               )
             }
           >

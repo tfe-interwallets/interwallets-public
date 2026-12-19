@@ -240,7 +240,7 @@ export function WalletCard({
             </Popover>
           ))}
       </header>
-      {!inactive && provider.scope === "READ" && (
+      {!inactive && provider.supportsTransfers && provider.scope === "READ" && (
         <Button
           type="button"
           variant="link"
@@ -250,9 +250,11 @@ export function WalletCard({
           Ampliar permiso
         </Button>
       )}
-      {!inactive && provider.scope === "TRANSFER" && (
-        <span className="text-xs">Transferencias habilitadas</span>
-      )}
+      {!inactive &&
+        provider.supportsTransfers &&
+        provider.scope === "TRANSFER" && (
+          <span className="text-xs">Transferencias habilitadas</span>
+        )}
 
       {inactive ? (
         <div className="rounded-[12px] bg-muted px-3 py-2">

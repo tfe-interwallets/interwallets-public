@@ -40,19 +40,20 @@ public class ProviderCatalog implements ProviderDirectory {
     private static final Map<String, CatalogEntry> ENTRIES = new LinkedHashMap<>();
 
     static {
-        add("sim-a", "Simulador A",
+        add("sim-a", "Simulador A", true,
                 new CatalogAccount("A-0001", "ARS", "customer-1"),
                 new CatalogAccount("A-0002", "USD", "customer-1"));
-        add("sim-b", "Simulador B",
+        add("sim-b", "Simulador B", true,
                 new CatalogAccount("B10001", "USD", "customer-2"),
                 new CatalogAccount("B10002", "EUR", "customer-2"));
-        // [OE7-EXTENSION] sim-c stays out of the reference version (two providers, B-22). Uncomment it in the
-        // extension step of OE7 and record the change.
-        // Add sim-c here with the holder from its seed when enabling the extension.
+        // OE7: third provider, added after the reference version (oe7-referencia, B-22). Copy of the sim-c seed.
+        add("sim-c", "Simulador C", false,
+                new CatalogAccount("10001", "EUR", "cliente-3"),
+                new CatalogAccount("10002", "ARS", "cliente-3"));
     }
 
-    private static void add(String code, String name, CatalogAccount... accounts) {
-        ENTRIES.put(code, new CatalogEntry(new ProviderInfo(code, name), List.of(accounts)));
+    private static void add(String code, String name, boolean supportsTransfers, CatalogAccount... accounts) {
+        ENTRIES.put(code, new CatalogEntry(new ProviderInfo(code, name, supportsTransfers), List.of(accounts)));
     }
 
     @Override
@@ -70,6 +71,10 @@ public class ProviderCatalog implements ProviderDirectory {
     }
 
     List<CatalogAccount> ownedAccounts(String code, String subject) {
+        // Both cliente-3 accounts belong to the primary synthetic portfolio.
+        if ("sim-c".equals(code)) {
+            return subjects.resolve(subject) == TransferSubjects.Portfolio.PRIMARY ? accounts(code) : List.of();
+        }
         boolean firstProvider = "sim-a".equals(code);
         if (!firstProvider && !"sim-b".equals(code)) {
             return List.of();

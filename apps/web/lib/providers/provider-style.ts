@@ -6,8 +6,8 @@
 const providerColors: Record<string, string> = {
   "sim-a": "bg-success",
   "sim-b": "bg-accent",
-  // [OE7-EXTENSION] sim-c stays out of the reference version (two providers, B-22). Add it in the OE7 extension:
-  // "sim-c": "bg-destructive-surface",
+  // OE7: third provider, added after the reference version (oe7-referencia).
+  "sim-c": "bg-destructive-surface",
 
   // [MOCK-DEMO-INACTIVO] Legacy demo catalog (Sauce/Junco/Ceibo), still used by Transferencias and the quick guide.
   sauce: "bg-success",

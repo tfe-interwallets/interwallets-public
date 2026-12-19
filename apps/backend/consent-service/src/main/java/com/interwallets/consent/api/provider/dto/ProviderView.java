@@ -17,6 +17,7 @@ import java.util.List;
 public record ProviderView(
         String id,
         String name,
+        boolean supportsTransfers,
         LinkState status,
         ConsentScope scope,
         Instant expiresAt,
@@ -26,6 +27,7 @@ public record ProviderView(
         return new ProviderView(
                 state.provider().code(),
                 state.provider().name(),
+                state.provider().supportsTransfers(),
                 state.status(),
                 state.scope(),
                 state.expiresAt(),

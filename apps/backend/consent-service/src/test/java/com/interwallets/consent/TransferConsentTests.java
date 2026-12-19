@@ -82,6 +82,22 @@ class TransferConsentTests {
     }
 
     @Test
+    void thirdProviderIsReadOnlyAndIsolatedByOwner() {
+        links.link(USER, "sim-c", READ);
+        links.link(OTHER, "sim-c", READ);
+        var accounts = links.activeAccounts(USER, READ).stream().filter(a -> a.providerCode().equals("sim-c")).toList();
+        assertThat(accounts).extracting(ActiveAccount::externalAccountId).containsExactlyInAnyOrder("10001", "10002");
+        assertThat(links.activeAccounts(OTHER, READ)).noneMatch(a -> a.providerCode().equals("sim-c"));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> links.link(USER, "sim-c", TRANSFER))
+                .isInstanceOf(com.interwallets.consent.domain.consent.InvalidScopeException.class);
+        assertThat(links.activeAccounts(USER, TRANSFER)).noneMatch(a -> a.providerCode().equals("sim-c"));
+        assertThat(authorization.verify(USER, accounts.getFirst().id(), UUID.randomUUID()).active()).isFalse();
+        links.revoke(USER, "sim-c");
+        links.revoke(OTHER, "sim-c");
+        assertThat(links.activeAccounts(USER, READ)).noneMatch(a -> a.providerCode().equals("sim-c"));
+    }
+
+    @Test
     void unmappedSubjectReceivesNoAccounts() {
         String subject = UUID.randomUUID().toString();
         links.link(subject, "sim-b", READ);

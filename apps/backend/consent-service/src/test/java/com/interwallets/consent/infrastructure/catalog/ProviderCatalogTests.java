@@ -16,9 +16,8 @@ class ProviderCatalogTests {
 
     @Test
     void listsTheSimulatorsInOrder() {
-        // [OE7-EXTENSION] sim-c is commented out of the catalog until the OE7 extension.
-        assertEquals(List.of("sim-a", "sim-b"), catalog.all().stream().map(ProviderInfo::code).toList());
-        assertThrows(UnknownProviderException.class, () -> catalog.require("sim-c"));
+        // OE7: sim-c is the third provider.
+        assertEquals(List.of("sim-a", "sim-b", "sim-c"), catalog.all().stream().map(ProviderInfo::code).toList());
         assertThrows(UnknownProviderException.class, () -> catalog.require("sim-x"));
         assertThrows(UnknownProviderException.class, () -> catalog.require(null));
     }

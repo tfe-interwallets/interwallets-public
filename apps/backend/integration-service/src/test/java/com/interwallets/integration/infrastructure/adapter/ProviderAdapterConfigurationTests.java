@@ -22,7 +22,8 @@ class ProviderAdapterConfigurationTests {
     void wrapsTheHttpAdaptersInTheirResilienceInstances() {
         ProviderAdapterConfiguration configuration = configuration(new ProviderProperties(Map.of(
                 "sim-a", provider("http://sim-a", "baseline"),
-                "sim-b", provider("http://sim-b", " "))));
+                "sim-b", provider("http://sim-b", " "),
+                "sim-c", provider("http://sim-c", "sim-c"))));
 
         ProviderAdapter simA = configuration.simAProviderAdapter();
         ProviderAdapter simB = configuration.simBProviderAdapter();
@@ -33,7 +34,11 @@ class ProviderAdapterConfigurationTests {
         // A named instance is used as is; a blank one falls back to the provider code.
         assertThat(retries.find("baseline")).isPresent();
         assertThat(circuitBreakers.find("sim-b")).isPresent();
-        assertThat(configuration.simCProviderAdapter()).isInstanceOf(SimCProviderAdapter.class);
+        // OE7: the third provider gets the same wiring.
+        ProviderAdapter simC = configuration.simCProviderAdapter();
+        assertThat(simC).isInstanceOf(ResilientProviderAdapter.class);
+        assertThat(simC.providerCode()).isEqualTo("sim-c");
+        assertThat(circuitBreakers.find("sim-c")).isPresent();
     }
 
     @Test

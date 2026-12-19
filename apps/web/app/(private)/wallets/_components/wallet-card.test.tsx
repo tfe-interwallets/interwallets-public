@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { ConsentProvider, WalletView } from "@/lib/wallets/types";
 import { AccountAvatar } from "../../_components/account-avatar";
+import { WalletDialog } from "./wallet-dialog";
 import { WalletAvatar, WalletCard, WalletCardSkeleton } from "./wallet-card";
 
 /* Server-side render of the Billeteras card: checks the text of each link status. */
@@ -17,6 +18,7 @@ const linked: ConsentProvider = {
   id: "sim-a",
   name: "Simulador A",
   status: "linked",
+  supportsTransfers: true,
   scope: "READ",
   expiresAt: null,
   accounts: [{ id: "acc-1", currency: "ARS", maskedRef: "****0001" }],
@@ -72,6 +74,33 @@ function card(
 }
 
 describe("WalletCard", () => {
+  it.each([true, false])(
+    "respects supportsTransfers=%s when linking and upgrading",
+    (supportsTransfers) => {
+      const provider = { ...linked, supportsTransfers };
+      const dialog = renderToStaticMarkup(
+        <WalletDialog
+          preview
+          compact={false}
+          panel={{ kind: "link", provider }}
+          open
+          busy={false}
+          snapshot={view}
+          onClose={noop}
+          onChange={noop}
+          onConfirm={noop}
+          finalFocus={() => null}
+        />,
+      );
+      expect(dialog.includes("Permitir transferencias")).toBe(
+        supportsTransfers,
+      );
+      expect(card(provider).includes("Ampliar permiso")).toBe(
+        supportsTransfers,
+      );
+    },
+  );
+
   it("shows a linked provider with its accounts, balance and options", () => {
     const html = card(linked);
 

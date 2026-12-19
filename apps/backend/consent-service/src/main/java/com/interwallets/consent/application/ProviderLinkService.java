@@ -13,6 +13,7 @@ import com.interwallets.consent.domain.account.LinkedAccountRepository;
 import com.interwallets.consent.domain.consent.Consent;
 import com.interwallets.consent.domain.consent.ConsentRepository;
 import com.interwallets.consent.domain.consent.ConsentScope;
+import com.interwallets.consent.domain.consent.InvalidScopeException;
 import com.interwallets.consent.domain.link.InvalidLinkTransitionException;
 import com.interwallets.consent.domain.link.ProviderLink;
 import com.interwallets.consent.domain.link.ProviderLinkRepository;
@@ -125,6 +126,9 @@ public class ProviderLinkService {
      */
     public LinkResult link(String userSub, String providerCode, ConsentScope scope) {
         ProviderInfo provider = directory.require(providerCode);
+        if (scope == ConsentScope.TRANSFER && !provider.supportsTransfers()) {
+            throw new InvalidScopeException(scope.name());
+        }
         try {
             return tx.execute(status -> doLink(userSub, provider, scope));
         } catch (DataIntegrityViolationException race) {
@@ -177,7 +181,7 @@ public class ProviderLinkService {
             ConsentScope scope = consents.findFirstByLinkIdOrderByGrantedAtDesc(link.getId())
                     .map(Consent::getScopes)
                     .orElse(ConsentScope.READ);
-            replaceConsent(link, scope, now);
+            replaceConsent(link, provider.supportsTransfers() ? scope : ConsentScope.READ, now);
             syncAccounts(link);
             // [AUDITORIA-PENDIENTE] RNF-08/T-06: renovación del consentimiento (RF-48).
             audit("renew", userSub, providerCode, scope, "renewed");
@@ -189,8 +193,8 @@ public class ProviderLinkService {
      * Accounts whose link has an active consent covering {@code scope} (RF-05). Used by query-service (READ) and
      * transfer-service (TRANSFER) through {@code /internal/consent/accounts}.
      *
-     * <p>Links of a provider that is no longer in the catalog are left out (for example sim-c while it is
-     * commented out until the OE7 extension): their accounts cannot be read anyway.</p>
+     * <p>Links of a provider that is no longer in the catalog are left out: their accounts cannot be read
+     * anyway.</p>
      */
     public List<ActiveAccount> activeAccounts(String userSub, ConsentScope scope) {
         Map<String, ProviderInfo> catalog = directory.all().stream()
@@ -200,7 +204,9 @@ public class ProviderLinkService {
             List<ActiveAccount> result = new ArrayList<>();
             for (ProviderLink link : links.findByUserSubAndStatus(userSub, ProviderLinkStatus.LINKED)) {
                 ProviderInfo provider = catalog.get(link.getProviderCode());
-                boolean covered = provider != null && currentConsent(link)
+                boolean covered = provider != null
+                        && (scope != ConsentScope.TRANSFER || provider.supportsTransfers())
+                        && currentConsent(link)
                         .filter(consent -> consent.authorizes(scope, now))
                         .isPresent();
                 if (covered) {
