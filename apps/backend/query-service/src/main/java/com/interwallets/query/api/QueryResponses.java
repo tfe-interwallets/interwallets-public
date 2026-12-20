@@ -95,7 +95,8 @@ public final class QueryResponses {
             List<AccountBalance> accounts) {
     }
 
-    /** Sum of the known amounts of one currency and balance type; {@code complete=false} when one is missing. */
+    /** Sum of current amounts per currency and type. Missing or stale contributions make it partial.
+     * Groups without current amounts are omitted. Stale accounts retain their amount and timestamp. */
     public record BalanceTotal(String currency, BalanceType balanceType, long cents, boolean complete) {
     }
 

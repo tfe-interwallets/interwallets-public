@@ -35,6 +35,8 @@ public class SimAdminEndpoint {
         body.put("failureRate", state.getFailureRate());
         body.put("down", state.isDown());
         body.put("staleData", state.isStaleData());
+        body.put("incomplete", state.isIncomplete());
+        body.put("requestCounts", state.requestCounts());
         return body;
     }
 
@@ -46,6 +48,7 @@ public class SimAdminEndpoint {
             @Nullable Double failureRate,
             @Nullable Boolean down,
             @Nullable Boolean staleData,
+            @Nullable Boolean incomplete,
             @Nullable Boolean resetData) {
         if (latencyMs != null) {
             state.setLatencyMs(latencyMs);
@@ -58,6 +61,9 @@ public class SimAdminEndpoint {
         }
         if (staleData != null) {
             state.setStaleData(staleData);
+        }
+        if (incomplete != null) {
+            state.setIncomplete(incomplete);
         }
         if (Boolean.TRUE.equals(resetData)) {
             state.reset();

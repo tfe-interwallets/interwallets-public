@@ -22,6 +22,7 @@ public class SimControlFilter extends OncePerRequestFilter {
     protected void doFilterInternal(
             HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
+        state.recordRequest(request.getMethod() + " " + request.getRequestURI());
         if (state.isDown()) {
             response.sendError(HttpServletResponse.SC_SERVICE_UNAVAILABLE, "simulator is down");
             return;

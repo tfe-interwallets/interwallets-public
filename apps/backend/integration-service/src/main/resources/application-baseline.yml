@@ -1,2 +1,10 @@
 # Baseline profile: timeouts only. Retries are disabled (max-attempts=1) and the circuit
 # breaker effectively stays closed. TODO: tune all values after a pilot run.
+# OE6: Resilience4j clamps minimumNumberOfCalls to slidingWindowSize for count-based
+# windows (min(1000, 20) = 20), so the inherited 1000 did not prevent OPEN after 20
+# consecutive failures at 100%. Keep the window >= 1000 so the baseline CB stays CLOSED.
+resilience4j:
+  circuitbreaker:
+    configs:
+      provider-default:
+        sliding-window-size: 1000

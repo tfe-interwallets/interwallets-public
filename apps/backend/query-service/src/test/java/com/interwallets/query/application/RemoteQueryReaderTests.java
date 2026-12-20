@@ -61,8 +61,18 @@ class RemoteQueryReaderTests {
         assertThat(snapshot.providers().getFirst().accounts().get(1).stale()).isTrue();
         assertThat(snapshot.totals()).containsExactly(
                 new BalanceTotal("ARS", BalanceType.AVAILABLE, 125_075L, true),
-                new BalanceTotal("USD", BalanceType.AVAILABLE, 48_000L, true),
                 new BalanceTotal("USD", BalanceType.LEDGER, 987_654L, true));
+    }
+
+    @Test
+    void staleBalanceMustNotBePresentedAsCurrent() {
+        BalanceSnapshot snapshot = reader(List.of(A_USD), working()).balances(CONTEXT);
+
+        AccountBalance account = snapshot.providers().getFirst().accounts().getFirst();
+        assertThat(account.stale()).isTrue();
+        assertThat(account.cents()).isEqualTo(48_000L);
+        assertThat(account.updatedAt()).isEqualTo(NOW.minus(Duration.ofDays(3)));
+        assertThat(snapshot.totals()).isEmpty();
     }
 
     @Test
@@ -83,9 +93,8 @@ class RemoteQueryReaderTests {
         assertThat(simB.status()).isEqualTo(ProviderAvailability.UNAVAILABLE);
         assertThat(simB.accounts().getFirst().cents()).isNull();
         assertThat(simB.accounts().getFirst().balanceType()).isNull();
-        // The USD totals are partial: an unknown USD amount is not added as zero.
-        assertThat(snapshot.totals()).contains(new BalanceTotal("USD", BalanceType.AVAILABLE, 48_000L, false));
-        assertThat(snapshot.totals()).contains(new BalanceTotal("ARS", BalanceType.AVAILABLE, 125_075L, true));
+        // USD has only an old amount and an unknown amount. Neither represents current funds.
+        assertThat(snapshot.totals()).containsExactly(new BalanceTotal("ARS", BalanceType.AVAILABLE, 125_075L, true));
     }
 
     @Test

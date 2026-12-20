@@ -46,7 +46,8 @@ export function BalanceSummary({
   failed,
   recovered,
 }: BalanceSummaryProps) {
-  const { included, expected, complete, totals } = summarizeBalances(snapshot);
+  const { included, expected, complete, totals, hasStale } =
+    summarizeBalances(snapshot);
   const [headline, ...others] = totals;
 
   return (
@@ -67,7 +68,9 @@ export function BalanceSummary({
           <p className="text-xs leading-4 font-medium text-muted-foreground md:text-[13px] md:leading-4.25">
             {headline
               ? `${currencyName(headline.currency)} (${headline.currency}) · ${balanceTypeLabels[headline.balanceType]}${headline.complete ? "" : " · suma parcial"}`
-              : "Sin saldos conocidos"}
+              : hasStale
+                ? "Sin saldos actualizados"
+                : "Sin saldos conocidos"}
           </p>
         </div>
         {snapshot && (
@@ -171,7 +174,7 @@ function BalanceNotice({
   failed,
   recovered,
 }: Omit<BalanceSummaryProps, "loading"> & { complete: boolean }) {
-  const { unavailable, expected } = summarizeBalances(snapshot);
+  const { unavailable, expected, hasStale } = summarizeBalances(snapshot);
   const missing = names.format(unavailable.map(({ name }) => name));
   const back = names.format(recovered.map(({ name }) => name));
   const notice = failed
@@ -212,9 +215,14 @@ function BalanceNotice({
             tone: "bg-warning text-warning-foreground",
             title: unavailable.length
               ? `${missing} ${unavailable.length === 1 ? "no respondió" : "no respondieron"}`
-              : "Saldos incompletos",
-            description:
-              "Su saldo es desconocido y quedó fuera de los totales, que son parciales.",
+              : hasStale
+                ? "Hay saldos antiguos"
+                : "Saldos incompletos",
+            description: hasStale
+              ? unavailable.length
+                ? "Los saldos antiguos y los desconocidos quedan fuera de los totales."
+                : "Los saldos antiguos se muestran por cuenta y quedan fuera de los totales."
+              : "Su saldo es desconocido y quedó fuera de los totales, que son parciales.",
           };
   const Icon = notice.icon;
   const message = (

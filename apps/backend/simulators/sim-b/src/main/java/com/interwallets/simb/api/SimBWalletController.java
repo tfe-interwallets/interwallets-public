@@ -62,6 +62,9 @@ public class SimBWalletController {
                     return item;
                 },
                 after, limit);
+        if (controlState.isIncomplete() && !results.isEmpty()) {
+            results.get(0).remove("acct");
+        }
         String nextCursor = results.size() == limit
                 ? String.valueOf(results.get(results.size() - 1).get("acct"))
                 : null;
@@ -84,12 +87,15 @@ public class SimBWalletController {
         long asOf = controlState.isStaleData()
                 ? STALE_EPOCH_MS
                 : ((Number) row.get("as_of")).longValue();
-        return Map.of(
-                "acct", acct,
-                "ledger_minor", ((Number) row.get("ledger_minor")).longValue(),
-                "ccy", row.get("ccy"),
-                "as_of", asOf,
-                "balance_type", "LEDGER");
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("acct", acct);
+        if (!controlState.isIncomplete()) {
+            body.put("ledger_minor", ((Number) row.get("ledger_minor")).longValue());
+        }
+        body.put("ccy", row.get("ccy"));
+        body.put("as_of", asOf);
+        body.put("balance_type", "LEDGER");
+        return body;
     }
 
     @GetMapping("/{acct}/movements")
@@ -117,6 +123,10 @@ public class SimBWalletController {
                     return item;
                 },
                 acct, after, limit);
+        if (controlState.isIncomplete() && !results.isEmpty()) {
+            // RF-39/RNF-13 probe: omit a required field so the consumer must not present it as complete.
+            results.get(0).remove("amt_minor");
+        }
         String nextCursor = results.size() == limit
                 ? String.valueOf(results.get(results.size() - 1).get("txn"))
                 : null;

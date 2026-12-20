@@ -18,7 +18,7 @@ import org.springframework.stereotype.Component;
  *
  * <p>Examples: {@code GET /sim-admin}, {@code POST /sim-admin?latencyMs=500&failureRate=0.3},
  * {@code POST /sim-admin?down=true}, {@code POST /sim-admin?staleData=true},
- * {@code POST /sim-admin?resetData=true}.</p>
+ * {@code POST /sim-admin?incomplete=true}, {@code POST /sim-admin?resetData=true}.</p>
  */
 @Component
 @Endpoint(id = "sim-admin")
@@ -41,6 +41,8 @@ public class SimAdminEndpoint {
         body.put("failureRate", state.getFailureRate());
         body.put("down", state.isDown());
         body.put("staleData", state.isStaleData());
+        body.put("incomplete", state.isIncomplete());
+        body.put("requestCounts", state.requestCounts());
         return body;
     }
 
@@ -52,6 +54,7 @@ public class SimAdminEndpoint {
             @Nullable Double failureRate,
             @Nullable Boolean down,
             @Nullable Boolean staleData,
+            @Nullable Boolean incomplete,
             @Nullable Boolean resetData) {
         if (latencyMs != null) {
             state.setLatencyMs(latencyMs);
@@ -64,6 +67,9 @@ public class SimAdminEndpoint {
         }
         if (staleData != null) {
             state.setStaleData(staleData);
+        }
+        if (incomplete != null) {
+            state.setIncomplete(incomplete);
         }
         if (Boolean.TRUE.equals(resetData)) {
             state.reset();

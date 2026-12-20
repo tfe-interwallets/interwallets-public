@@ -18,7 +18,7 @@ import java.util.Set;
  *   <li>Only amounts of the same currency AND balance type are added (AVAILABLE and LEDGER are never mixed).</li>
  *   <li>An unknown amount is never counted as zero: it makes the totals of its currency incomplete. Its balance
  *       type is unknown too, so every total of that currency is marked incomplete.</li>
- *   <li>Totals keep the order in which their currency and type first appear.</li>
+ *   <li>Stale amounts stay on accounts. Only groups with current amounts have totals (RNF-13).</li>
  * </ul>
  */
 public final class BalanceTotals {
@@ -27,7 +27,8 @@ public final class BalanceTotals {
     }
 
     public static List<BalanceTotal> of(List<ProviderBalances> providers) {
-        Map<Key, long[]> sums = new LinkedHashMap<>();
+        Set<Key> staleGroups = new HashSet<>();
+        Map<Key, Long> sums = new LinkedHashMap<>();
         Set<String> incompleteCurrencies = new HashSet<>();
         for (ProviderBalances provider : providers) {
             for (AccountBalance account : provider.accounts()) {
@@ -35,13 +36,18 @@ public final class BalanceTotals {
                     incompleteCurrencies.add(account.currency());
                     continue;
                 }
-                sums.computeIfAbsent(new Key(account.currency(), account.balanceType()), k -> new long[1])[0]
-                        += account.cents();
+                Key key = new Key(account.currency(), account.balanceType());
+                if (account.stale()) {
+                    staleGroups.add(key);
+                } else {
+                    sums.merge(key, account.cents(), Long::sum);
+                }
             }
         }
         List<BalanceTotal> totals = new ArrayList<>();
         sums.forEach((key, sum) -> totals.add(
-                new BalanceTotal(key.currency(), key.balanceType(), sum[0], !incompleteCurrencies.contains(key.currency()))));
+                new BalanceTotal(key.currency(), key.balanceType(), sum,
+                        !incompleteCurrencies.contains(key.currency()) && !staleGroups.contains(key))));
         return totals;
     }
 

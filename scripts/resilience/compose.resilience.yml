@@ -1,0 +1,275 @@
+﻿# OE6 resilience evaluation stack (minimal, local).
+# Includes only services needed for balance/movement queries through gateway.
+# Excludes: kafka, transfer-service, audit-service, web, sim-c, caddy.
+#
+# Usage:
+#   docker compose -f scripts/resilience/compose.resilience.yml up -d --build
+#   (set INTEGRATION_PROFILE=baseline|retry|cb|full before recreating integration-service)
+#
+# Rate limit is raised ONLY for evaluation to avoid 429 contamination.
+# Production/default remains 20/40 (see deploy/compose.yml and api-gateway application.yml).
+name: interwallets-oe6
+
+x-jvm-env: &jvm-env
+  JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError
+  TRACING_EXPORT_ENABLED: "false"
+  METRICS_EXPORT_ENABLED: "false"
+
+x-spring-env: &spring-env
+  <<: *jvm-env
+  EUREKA_URL: http://eureka-server:8761/eureka/
+  KEYCLOAK_ISSUER_URI: http://keycloak:8180/realms/interwallets
+  JWT_AUDIENCE: interwallets-api
+  # consent-service has stream-kafka dependency; keep binder harmless when no functions are active.
+  KAFKA_BROKERS: kafka:9092
+  KAFKA_FUNCTIONS: ""
+  EUREKA_CLIENT_ENABLED: "true"
+
+x-health: &health
+  interval: 10s
+  timeout: 5s
+  retries: 30
+  start_period: 40s
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: oe6-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?set evaluation secret}
+      POSTGRES_DB: postgres
+      CONSENT_DB_PASSWORD: ${CONSENT_DB_PASSWORD:?set evaluation secret}
+      TRANSFER_DB_PASSWORD: ${TRANSFER_DB_PASSWORD:?set evaluation secret}
+      INTEGRATION_DB_PASSWORD: ${INTEGRATION_DB_PASSWORD:?set evaluation secret}
+      AUDIT_DB_PASSWORD: ${AUDIT_DB_PASSWORD:?set evaluation secret}
+      SIM_A_DB_PASSWORD: ${SIM_A_DB_PASSWORD:?set evaluation secret}
+      SIM_B_DB_PASSWORD: ${SIM_B_DB_PASSWORD:?set evaluation secret}
+      SIM_C_DB_PASSWORD: ${SIM_C_DB_PASSWORD:?set evaluation secret}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?set evaluation secret}
+    volumes:
+      - oe6-postgres:/var/lib/postgresql/data
+      - ../../apps/backend/docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    container_name: oe6-keycloak
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/interwallets_keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?set evaluation secret}
+      KC_HOSTNAME: ${KEYCLOAK_PUBLIC_URL:-http://keycloak:8180}
+      KC_HTTP_PORT: "8180"
+      KC_HTTP_ENABLED: "true"
+      KC_HEALTH_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set evaluation secret}
+      INTERWALLETS_WEB_CLIENT_SECRET: ${INTERWALLETS_WEB_CLIENT_SECRET:?set evaluation secret}
+      INTERWALLETS_WEB_URL: ${WEB_PUBLIC_URL:-http://localhost:3000}
+      INTERWALLETS_TEST_USER_PASSWORD: ${INTERWALLETS_TEST_USER_PASSWORD:?set evaluation secret}
+    volumes:
+      - ../../apps/backend/docker/keycloak:/opt/keycloak/data/import:ro
+    ports:
+      - "127.0.0.1:${KEYCLOAK_PORT:-8180}:8180"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && grep -q 'UP' <&3"]
+      <<: *health
+
+  redis:
+    image: redis:7.4-alpine
+    container_name: oe6-redis
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  eureka-server:
+    build:
+      context: ../..
+      dockerfile: apps/backend/Dockerfile
+      args:
+        SERVICE: eureka-server
+    container_name: oe6-eureka
+    environment:
+      EUREKA_PORT: 8761
+    ports:
+      - "127.0.0.1:${EUREKA_PORT:-8761}:8761"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/localhost/8761'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  sim-a:
+    build:
+      context: ../..
+      dockerfile: apps/backend/Dockerfile
+      args:
+        SERVICE: sim-a
+    container_name: oe6-sim-a
+    environment:
+      <<: *jvm-env
+      SIM_A_DB_URL: jdbc:postgresql://postgres:5432/interwallets_sim_a
+      SIM_A_DB_USER: sim_a
+      SIM_A_DB_PASSWORD: ${SIM_A_DB_PASSWORD:?set evaluation secret}
+    ports:
+      - "127.0.0.1:${SIM_A_PORT:-9001}:9001"
+      - "127.0.0.1:${SIM_A_MGMT_PORT:-9101}:9101"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/localhost/9101'"]
+      <<: *health
+
+  sim-b:
+    build:
+      context: ../..
+      dockerfile: apps/backend/Dockerfile
+      args:
+        SERVICE: sim-b
+    container_name: oe6-sim-b
+    environment:
+      <<: *jvm-env
+      SIM_B_DB_URL: jdbc:postgresql://postgres:5432/interwallets_sim_b
+      SIM_B_DB_USER: sim_b
+      SIM_B_DB_PASSWORD: ${SIM_B_DB_PASSWORD:?set evaluation secret}
+    ports:
+      - "127.0.0.1:${SIM_B_PORT:-9002}:9002"
+      - "127.0.0.1:${SIM_B_MGMT_PORT:-9102}:9102"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/localhost/9102'"]
+      <<: *health
+
+  api-gateway:
+    build:
+      context: ../..
+      dockerfile: apps/backend/Dockerfile
+      args:
+        SERVICE: api-gateway
+    container_name: oe6-gateway
+    environment:
+      <<: *spring-env
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      # EVALUATION ONLY: raised to avoid 429 contamination (<=10 req/s harness). Production 20/40.
+      GATEWAY_RATE_REPLENISH: ${GATEWAY_RATE_REPLENISH:-50}
+      GATEWAY_RATE_BURST: ${GATEWAY_RATE_BURST:-100}
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-8080}:8080"
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/localhost/8080'"]
+      <<: *health
+
+  consent-service:
+    build:
+      context: ../..
+      dockerfile: apps/backend/Dockerfile
+      args:
+        SERVICE: consent-service
+    container_name: oe6-consent
+    environment:
+      <<: *spring-env
+      CONSENT_DB_URL: jdbc:postgresql://postgres:5432/interwallets_consent
+      CONSENT_DB_USER: consent
+      CONSENT_DB_PASSWORD: ${CONSENT_DB_PASSWORD:?set evaluation secret}
+      CONSENT_MOCK_ENABLED: "false"
+      KAFKA_FUNCTIONS: ""
+    ports:
+      - "127.0.0.1:${CONSENT_PORT:-8082}:8082"
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/localhost/8082'"]
+      <<: *health
+
+  integration-service:
+    build:
+      context: ../..
+      dockerfile: apps/backend/Dockerfile
+      args:
+        SERVICE: integration-service
+    container_name: oe6-integration
+    environment:
+      <<: *spring-env
+      SPRING_PROFILES_ACTIVE: ${INTEGRATION_PROFILE:-baseline}
+      INTEGRATION_DB_URL: jdbc:postgresql://postgres:5432/interwallets_integration
+      INTEGRATION_DB_USER: integration
+      INTEGRATION_DB_PASSWORD: ${INTEGRATION_DB_PASSWORD:?set evaluation secret}
+      # EVALUATION ONLY: expose Resilience4j CB state/events for traceable transition capture.
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info,circuitbreakers,circuitbreakerevents
+      MANAGEMENT_ENDPOINT_CIRCUITBREAKEREVENTS_ENABLED: "true"
+      SIM_A_URL: http://sim-a:9001
+      SIM_B_URL: http://sim-b:9002
+      SIM_C_URL: http://sim-c:9003
+    ports:
+      - "127.0.0.1:${INTEGRATION_PORT:-8084}:8084"
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      sim-a:
+        condition: service_healthy
+      sim-b:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/localhost/8084'"]
+      <<: *health
+
+  query-service:
+    build:
+      context: ../..
+      dockerfile: apps/backend/Dockerfile
+      args:
+        SERVICE: query-service
+    container_name: oe6-query
+    environment:
+      <<: *spring-env
+      QUERY_MOCK_ENABLED: "false"
+    ports:
+      - "127.0.0.1:${QUERY_PORT:-8085}:8085"
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      consent-service:
+        condition: service_healthy
+      integration-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/localhost/8085'"]
+      <<: *health
+
+volumes:
+  oe6-postgres:

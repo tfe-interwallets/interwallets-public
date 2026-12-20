@@ -28,7 +28,18 @@ const simA: ProviderBalances = {
       balanceType: "AVAILABLE",
       cents: 150_000,
       updatedAt: "2026-12-01T18:00:00-03:00",
+      stale: false,
+    },
+  ],
+};
+
+const oldProvider = {
+  ...simA,
+  accounts: [
+    {
+      ...simA.accounts[0],
       stale: true,
+      updatedAt: "2026-11-28T18:00:00-03:00",
     },
   ],
 };
@@ -138,6 +149,28 @@ describe("BalanceSummary", () => {
     );
   });
 
+  it("keeps old balances out of the headline without inventing a zero", () => {
+    const html = summary({
+      snapshot: { ...complete, providers: [oldProvider], totals: [] },
+    });
+    expect(html).toContain("Sin saldos actualizados");
+    expect(html).toContain("0 de 1 billeteras incluidas");
+    expect(html).toContain("Hay saldos antiguos");
+    expect(html).toContain("Parcial");
+    expect(html).not.toContain("$ 0,00");
+    expect(html).not.toContain("Consulta completa");
+  });
+
+  it("explains stale and unavailable balances together", () => {
+    const html = summary({
+      snapshot: { ...partial, providers: [oldProvider, simB], totals: [] },
+    });
+    expect(html).toContain("Simulador B no respondió");
+    expect(html).toContain(
+      "Los saldos antiguos y los desconocidos quedan fuera",
+    );
+  });
+
   it("explains an empty account list", () => {
     const html = summary({
       snapshot: {
@@ -217,7 +250,10 @@ describe("WalletBalances", () => {
   it("lists every account with its balance type, instant and stale mark", () => {
     const html = text(
       renderToStaticMarkup(
-        <WalletBalances snapshot={partial} loading={false} />,
+        <WalletBalances
+          snapshot={{ ...complete, providers: [oldProvider], totals: [] }}
+          loading={false}
+        />,
       ),
     );
 

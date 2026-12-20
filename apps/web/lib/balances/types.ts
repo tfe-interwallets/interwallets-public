@@ -22,7 +22,7 @@ export type ProviderBalances = {
   accounts: AccountBalance[];
 };
 
-/** Known amounts of one currency and balance type; `complete: false` when one of them is missing (RF-10). */
+/** Current amounts by currency and type. Missing or stale contributions make a total partial. */
 export type BalanceTotal = {
   currency: string;
   balanceType: BalanceType;
@@ -39,14 +39,24 @@ export type BalanceSnapshot = {
 export function summarizeBalances(snapshot: BalanceSnapshot | null) {
   const providers = snapshot?.providers ?? [];
   const unavailable = providers.filter(({ status }) => status !== "ok");
+  const hasStale = providers.some(({ accounts }) =>
+    accounts.some(({ stale }) => stale),
+  );
   const totals = snapshot?.totals ?? [];
   return {
-    included: providers.length - unavailable.length,
+    included: providers.filter(
+      ({ status, accounts }) =>
+        status === "ok" &&
+        accounts.some(({ stale, cents }) => !stale && cents !== null),
+    ).length,
+    hasStale,
     expected: providers.length,
     unavailable,
     totals,
     complete:
-      unavailable.length === 0 && totals.every(({ complete }) => complete),
+      !hasStale &&
+      unavailable.length === 0 &&
+      totals.every(({ complete }) => complete),
   };
 }
 

@@ -43,6 +43,18 @@ class BalanceTotalsTests {
     }
 
     @Test
+    void staleAmountsAffectOnlyTheirGroupAndARealZeroIsPreserved() {
+        var stale = new AccountBalance("a1", "****0001", "USD", BalanceType.AVAILABLE, 900L, UPDATED_AT, true);
+        var current = known("b1", "USD", BalanceType.AVAILABLE, 300);
+        var ledger = known("b2", "USD", BalanceType.LEDGER, 700);
+        assertEquals(List.of(new BalanceTotal("USD", BalanceType.AVAILABLE, 300, false),
+                        new BalanceTotal("USD", BalanceType.LEDGER, 700, true)),
+                BalanceTotals.of(List.of(provider("sim-a", stale), provider("sim-b", current, ledger))));
+        assertEquals(List.of(new BalanceTotal("USD", BalanceType.AVAILABLE, 0, false)),
+                BalanceTotals.of(List.of(provider("sim-a", known("a2", "USD", BalanceType.AVAILABLE, 0), stale))));
+    }
+
+    @Test
     void noKnownAmountMeansNoTotal() {
         assertEquals(List.of(), BalanceTotals.of(List.of(unavailable("sim-b", "EUR"))));
     }

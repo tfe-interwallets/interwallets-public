@@ -19,7 +19,9 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import io.github.resilience4j.retry.RetryRegistry;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,6 +40,7 @@ import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.junit.jupiter.Container;
@@ -54,6 +57,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
         })
 @Import(IntegrationServiceApplicationTests.JwtTestConfig.class)
 @Testcontainers(disabledWithoutDocker = true)
+@ActiveProfiles("baseline")
 class IntegrationServiceApplicationTests {
 
     private static final String ISSUER = "http://localhost:8180/realms/interwallets";
@@ -102,6 +106,20 @@ class IntegrationServiceApplicationTests {
         // minimum-number-of-calls: 1000 and max-attempts: 1 come from application.yml (baseline profile).
         assertEquals(1000, circuitBreakers.circuitBreaker("sim-a").getCircuitBreakerConfig().getMinimumNumberOfCalls());
         assertEquals(1, retries.retry("sim-b").getRetryConfig().getMaxAttempts());
+    }
+
+    @Test
+    void baselineCircuitBreakerStaysClosedAfterOneHundredFailures() {
+        // OE6: Resilience4j clamps minimumNumberOfCalls to slidingWindowSize on count-based
+        // windows. application-baseline.yml must keep the window >= 1000, otherwise 20 failures
+        // at 100% would open a CB that is supposed to be ineffective in the baseline.
+        CircuitBreaker cb = circuitBreakers.circuitBreaker("sim-b");
+        assertEquals(1000, cb.getCircuitBreakerConfig().getSlidingWindowSize());
+        assertEquals(1000, cb.getCircuitBreakerConfig().getMinimumNumberOfCalls());
+        for (int i = 0; i < 100; i++) {
+            cb.onError(0, TimeUnit.NANOSECONDS, new IllegalStateException("forced failure " + i));
+        }
+        assertEquals(CircuitBreaker.State.CLOSED, cb.getState());
     }
 
     @Test

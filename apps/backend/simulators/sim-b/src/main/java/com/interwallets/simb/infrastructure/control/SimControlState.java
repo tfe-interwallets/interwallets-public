@@ -1,9 +1,11 @@
 package com.interwallets.simb.infrastructure.control;
 
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.Map;
 import org.springframework.stereotype.Component;
 
 /** Mutable, in-memory fault-injection state for the simulator. */
@@ -14,6 +16,8 @@ public class SimControlState {
     private final AtomicReference<Double> failureRate = new AtomicReference<>(0.0);
     private final AtomicBoolean down = new AtomicBoolean(false);
     private final AtomicBoolean staleData = new AtomicBoolean(false);
+    private final AtomicBoolean incomplete = new AtomicBoolean(false);
+    private final ConcurrentHashMap<String, AtomicLong> requestCounts = new ConcurrentHashMap<>();
 
     public long getLatencyMs() {
         return latencyMs.get();
@@ -47,8 +51,26 @@ public class SimControlState {
         this.staleData.set(staleData);
     }
 
+    public boolean isIncomplete() {
+        return incomplete.get();
+    }
+
+    public void setIncomplete(boolean incomplete) {
+        this.incomplete.set(incomplete);
+    }
+
     public boolean shouldFail() {
         return ThreadLocalRandom.current().nextDouble() < failureRate.get();
+    }
+
+    public void recordRequest(String path) {
+        requestCounts.computeIfAbsent(path, ignored -> new AtomicLong()).incrementAndGet();
+        requestCounts.computeIfAbsent("__total__", ignored -> new AtomicLong()).incrementAndGet();
+    }
+
+    public Map<String, Long> requestCounts() {
+        return requestCounts.entrySet().stream()
+                .collect(java.util.stream.Collectors.toMap(Map.Entry::getKey, e -> e.getValue().get()));
     }
 
     public void reset() {
@@ -56,5 +78,7 @@ public class SimControlState {
         failureRate.set(0.0);
         down.set(false);
         staleData.set(false);
+        incomplete.set(false);
+        requestCounts.clear();
     }
 }

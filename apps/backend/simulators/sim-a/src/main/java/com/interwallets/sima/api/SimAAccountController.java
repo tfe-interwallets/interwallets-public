@@ -66,6 +66,9 @@ public class SimAAccountController {
                     return item;
                 },
                 offset, limit);
+        if (controlState.isIncomplete() && !items.isEmpty()) {
+            items.get(0).remove("accountId");
+        }
         return Map.of(
                 "items", items,
                 "page", Map.of("offset", offset, "limit", limit, "total", total == null ? 0 : total));
@@ -84,11 +87,14 @@ public class SimAAccountController {
         Instant updatedAt = controlState.isStaleData()
                 ? STALE_INSTANT
                 : ((Timestamp) row.get("updated_at")).toInstant();
-        return Map.of(
-                "accountId", accountId,
-                "currency", row.get("currency"),
-                "available", decimal(row.get("available_amount")),
-                "updatedAt", updatedAt.toString());
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("accountId", accountId);
+        body.put("currency", row.get("currency"));
+        if (!controlState.isIncomplete()) {
+            body.put("available", decimal(row.get("available_amount")));
+        }
+        body.put("updatedAt", updatedAt.toString());
+        return body;
     }
 
     @GetMapping("/{accountId}/movements")
@@ -121,6 +127,10 @@ public class SimAAccountController {
                     return item;
                 },
                 accountId, fromTs, fromTs, toTs, toTs, offset, limit);
+        if (controlState.isIncomplete() && !items.isEmpty()) {
+            // RF-39/RNF-13 probe: omit a required field so the consumer must not present it as complete.
+            items.get(0).remove("amount");
+        }
         return Map.of(
                 "accountId", accountId,
                 "items", items,

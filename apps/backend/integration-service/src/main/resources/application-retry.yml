@@ -1,5 +1,7 @@
 # Retry profile: reads may be retried. Writes MUST NOT be retried (idempotency is handled by
 # transfer-service). TODO: tune after a pilot run.
+# OE6: same clamp as baseline; sliding-window-size must stay >= 1000 for the
+# inherited minimumNumberOfCalls=1000 to keep the CB CLOSED during the evaluation.
 resilience4j:
   retry:
     configs:
@@ -8,3 +10,7 @@ resilience4j:
         wait-duration: 300ms
         enable-exponential-backoff: true
         exponential-backoff-multiplier: 2
+  circuitbreaker:
+    configs:
+      provider-default:
+        sliding-window-size: 1000
