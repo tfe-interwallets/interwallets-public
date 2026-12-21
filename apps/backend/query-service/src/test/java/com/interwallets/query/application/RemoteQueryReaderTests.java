@@ -76,6 +76,26 @@ class RemoteQueryReaderTests {
     }
 
     @Test
+    void distinguishesCircuitRejectionAndDoesNotGuessMixedCauses() {
+        ProviderReads reads = new StubReads() {
+            @Override
+            public List<Balance> balances(CallContext context, String providerCode, String externalAccountId) {
+                if (externalAccountId.equals("A-0002")) {
+                    return List.of();
+                }
+                throw new ProviderReadException.CircuitOpen(new ProviderReadException("rejected"));
+            }
+        };
+        ProviderBalances rejected = reader(List.of(A_ARS), reads).balances(CONTEXT).providers().getFirst();
+        assertThat(rejected.reason()).isEqualTo("circuit_open");
+        assertThat(rejected.status()).isEqualTo(ProviderAvailability.UNAVAILABLE);
+        assertThat(rejected.accounts().getFirst().cents()).isNull();
+        for (var accounts : List.of(List.of(A_ARS, A_USD), List.of(A_USD, A_ARS))) {
+            assertThat(reader(accounts, reads).balances(CONTEXT).providers().getFirst().reason()).isNull();
+        }
+    }
+
+    @Test
     void aProviderDownLeavesItsAmountsUnknownNeverZero() {
         ProviderReads reads = new StubReads() {
             @Override

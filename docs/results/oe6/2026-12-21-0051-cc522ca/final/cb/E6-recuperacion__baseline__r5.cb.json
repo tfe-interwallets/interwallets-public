@@ -1,0 +1,866 @@
+{
+  "captured_at": "2026-12-21T03:00:07.083313+00:00",
+  "actuator_url": "http://127.0.0.1:8084",
+  "circuitbreakers_http_status": 200,
+  "circuitbreakers": {
+    "circuitBreakers": {
+      "sim-a": {
+        "bufferedCalls": 34,
+        "failedCalls": 0,
+        "failureRate": "-1.0%",
+        "failureRateThreshold": "100.0%",
+        "notPermittedCalls": 0,
+        "slowCallRate": "-1.0%",
+        "slowCallRateThreshold": "100.0%",
+        "slowCalls": 0,
+        "slowFailedCalls": 0,
+        "state": "CLOSED"
+      },
+      "sim-b": {
+        "bufferedCalls": 34,
+        "failedCalls": 20,
+        "failureRate": "-1.0%",
+        "failureRateThreshold": "100.0%",
+        "notPermittedCalls": 0,
+        "slowCallRate": "-1.0%",
+        "slowCallRateThreshold": "100.0%",
+        "slowCalls": 0,
+        "slowFailedCalls": 0,
+        "state": "CLOSED"
+      },
+      "sim-c": {
+        "bufferedCalls": 34,
+        "failedCalls": 0,
+        "failureRate": "-1.0%",
+        "failureRateThreshold": "100.0%",
+        "notPermittedCalls": 0,
+        "slowCallRate": "-1.0%",
+        "slowCallRateThreshold": "100.0%",
+        "slowCalls": 0,
+        "slowFailedCalls": 0,
+        "state": "CLOSED"
+      }
+    }
+  },
+  "circuitbreakerevents_http_status": 200,
+  "circuitbreakerevents": {
+    "circuitBreakerEvents": [
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-21T03:00:02.925532056Z[Etc/UTC]",
+        "durationInMs": 94,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-21T03:00:02.925542151Z[Etc/UTC]",
+        "durationInMs": 94,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-21T03:00:02.926745303Z[Etc/UTC]",
+        "durationInMs": 95,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-21T03:00:02.926751018Z[Etc/UTC]",
+        "durationInMs": 95,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-c",
+        "creationTime": "2026-12-21T03:00:02.926767219Z[Etc/UTC]",
+        "durationInMs": 95,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-c",
+        "creationTime": "2026-12-21T03:00:02.926767547Z[Etc/UTC]",
+        "durationInMs": 95,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-21T03:00:04.207186055Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-c",
+        "creationTime": "2026-12-21T03:00:04.207227413Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-c",
+        "creationTime": "2026-12-21T03:00:04.207239576Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-21T03:00:04.207252045Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-21T03:00:04.207672727Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-21T03:00:04.207998656Z[Etc/UTC]",
+        "durationInMs": 4,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-c",
+        "creationTime": "2026-12-21T03:00:04.405862451Z[Etc/UTC]",
+        "durationInMs": 2,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-c",
+        "creationTime": "2026-12-21T03:00:04.405862491Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-21T03:00:04.405862708Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-21T03:00:04.405863101Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-21T03:00:04.406174958Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-21T03:00:04.406299791Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-21T03:00:04.588504351Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-21T03:00:04.588513371Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-21T03:00:04.588553343Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-c",
+        "creationTime": "2026-12-21T03:00:04.588554962Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-21T03:00:04.588554963Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-c",
+        "creationTime": "2026-12-21T03:00:04.588555903Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-21T03:00:04.787004451Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-21T03:00:04.787027058Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-21T03:00:04.787065163Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-c",
+        "creationTime": "2026-12-21T03:00:04.787065174Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-c",
+        "creationTime": "2026-12-21T03:00:04.787065743Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-21T03:00:04.787070104Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-21T03:00:04.967205566Z[Etc/UTC]",
+        "durationInMs": 2,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-c",
+        "creationTime": "2026-12-21T03:00:04.967258246Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-c",
+        "creationTime": "2026-12-21T03:00:04.967259036Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-21T03:00:04.967289948Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-21T03:00:04.967402370Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-21T03:00:04.967497950Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-c",
+        "creationTime": "2026-12-21T03:00:05.162612174Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-c",
+        "creationTime": "2026-12-21T03:00:05.162627971Z[Etc/UTC]",
+        "durationInMs": 2,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-21T03:00:05.162655860Z[Etc/UTC]",
+        "durationInMs": 2,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-21T03:00:05.162672166Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-21T03:00:05.169280115Z[Etc/UTC]",
+        "durationInMs": 9,
+        "errorMessage": "com.interwallets.integration.domain.port.ProviderUnavailableException: sim-b answered 503",
+        "stateTransition": null,
+        "type": "ERROR"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-21T03:00:05.169286126Z[Etc/UTC]",
+        "durationInMs": 9,
+        "errorMessage": "com.interwallets.integration.domain.port.ProviderUnavailableException: sim-b answered 503",
+        "stateTransition": null,
+        "type": "ERROR"
+      },
+      {
+        "circuitBreakerName": "sim-c",
+        "creationTime": "2026-12-21T03:00:05.374411206Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-21T03:00:05.374412937Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-21T03:00:05.374428884Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-c",
+        "creationTime": "2026-12-21T03:00:05.374646262Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-21T03:00:05.375811885Z[Etc/UTC]",
+        "durationInMs": 4,
+        "errorMessage": "com.interwallets.integration.domain.port.ProviderUnavailableException: sim-b answered 503",
+        "stateTransition": null,
+        "type": "ERROR"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-21T03:00:05.377228499Z[Etc/UTC]",
+        "durationInMs": 6,
+        "errorMessage": "com.interwallets.integration.domain.port.ProviderUnavailableException: sim-b answered 503",
+        "stateTransition": null,
+        "type": "ERROR"
+      },
+      {
+        "circuitBreakerName": "sim-c",
+        "creationTime": "2026-12-21T03:00:05.563475081Z[Etc/UTC]",
+        "durationInMs": 2,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-c",
+        "creationTime": "2026-12-21T03:00:05.563475101Z[Etc/UTC]",
+        "durationInMs": 2,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-21T03:00:05.563475112Z[Etc/UTC]",
+        "durationInMs": 2,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-21T03:00:05.563475711Z[Etc/UTC]",
+        "durationInMs": 2,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-21T03:00:05.563831941Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": "com.interwallets.integration.domain.port.ProviderUnavailableException: sim-b answered 503",
+        "stateTransition": null,
+        "type": "ERROR"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-21T03:00:05.563953035Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": "com.interwallets.integration.domain.port.ProviderUnavailableException: sim-b answered 503",
+        "stateTransition": null,
+        "type": "ERROR"
+      },
+      {
+        "circuitBreakerName": "sim-c",
+        "creationTime": "2026-12-21T03:00:05.761215482Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-21T03:00:05.761215483Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-21T03:00:05.761215493Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-c",
+        "creationTime": "2026-12-21T03:00:05.761295615Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-21T03:00:05.761633744Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": "com.interwallets.integration.domain.port.ProviderUnavailableException: sim-b answered 503",
+        "stateTransition": null,
+        "type": "ERROR"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-21T03:00:05.761634Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": "com.interwallets.integration.domain.port.ProviderUnavailableException: sim-b answered 503",
+        "stateTransition": null,
+        "type": "ERROR"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-21T03:00:05.942981601Z[Etc/UTC]",
+        "durationInMs": 2,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-21T03:00:05.942985106Z[Etc/UTC]",
+        "durationInMs": 2,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-c",
+        "creationTime": "2026-12-21T03:00:05.942990489Z[Etc/UTC]",
+        "durationInMs": 2,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-c",
+        "creationTime": "2026-12-21T03:00:05.943114444Z[Etc/UTC]",
+        "durationInMs": 2,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-21T03:00:05.943706251Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": "com.interwallets.integration.domain.port.ProviderUnavailableException: sim-b answered 503",
+        "stateTransition": null,
+        "type": "ERROR"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-21T03:00:05.943727471Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": "com.interwallets.integration.domain.port.ProviderUnavailableException: sim-b answered 503",
+        "stateTransition": null,
+        "type": "ERROR"
+      },
+      {
+        "circuitBreakerName": "sim-c",
+        "creationTime": "2026-12-21T03:00:06.154254440Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-21T03:00:06.154254491Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-21T03:00:06.154410124Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": "com.interwallets.integration.domain.port.ProviderUnavailableException: sim-b answered 503",
+        "stateTransition": null,
+        "type": "ERROR"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-21T03:00:06.154410165Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": "com.interwallets.integration.domain.port.ProviderUnavailableException: sim-b answered 503",
+        "stateTransition": null,
+        "type": "ERROR"
+      },
+      {
+        "circuitBreakerName": "sim-c",
+        "creationTime": "2026-12-21T03:00:06.154459065Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-21T03:00:06.154795394Z[Etc/UTC]",
+        "durationInMs": 4,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-21T03:00:06.336009418Z[Etc/UTC]",
+        "durationInMs": 2,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-c",
+        "creationTime": "2026-12-21T03:00:06.336009448Z[Etc/UTC]",
+        "durationInMs": 2,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-c",
+        "creationTime": "2026-12-21T03:00:06.336009477Z[Etc/UTC]",
+        "durationInMs": 2,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-21T03:00:06.336009486Z[Etc/UTC]",
+        "durationInMs": 2,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-21T03:00:06.336529719Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": "com.interwallets.integration.domain.port.ProviderUnavailableException: sim-b answered 503",
+        "stateTransition": null,
+        "type": "ERROR"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-21T03:00:06.336529731Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": "com.interwallets.integration.domain.port.ProviderUnavailableException: sim-b answered 503",
+        "stateTransition": null,
+        "type": "ERROR"
+      },
+      {
+        "circuitBreakerName": "sim-c",
+        "creationTime": "2026-12-21T03:00:06.516823290Z[Etc/UTC]",
+        "durationInMs": 2,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-c",
+        "creationTime": "2026-12-21T03:00:06.516823340Z[Etc/UTC]",
+        "durationInMs": 2,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-21T03:00:06.516825889Z[Etc/UTC]",
+        "durationInMs": 2,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-21T03:00:06.516830190Z[Etc/UTC]",
+        "durationInMs": 2,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-21T03:00:06.517539767Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": "com.interwallets.integration.domain.port.ProviderUnavailableException: sim-b answered 503",
+        "stateTransition": null,
+        "type": "ERROR"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-21T03:00:06.517969511Z[Etc/UTC]",
+        "durationInMs": 4,
+        "errorMessage": "com.interwallets.integration.domain.port.ProviderUnavailableException: sim-b answered 503",
+        "stateTransition": null,
+        "type": "ERROR"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-21T03:00:06.700204260Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-21T03:00:06.700204280Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-c",
+        "creationTime": "2026-12-21T03:00:06.700204300Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-c",
+        "creationTime": "2026-12-21T03:00:06.700205180Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-21T03:00:06.700463177Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": "com.interwallets.integration.domain.port.ProviderUnavailableException: sim-b answered 503",
+        "stateTransition": null,
+        "type": "ERROR"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-21T03:00:06.701424323Z[Etc/UTC]",
+        "durationInMs": 4,
+        "errorMessage": "com.interwallets.integration.domain.port.ProviderUnavailableException: sim-b answered 503",
+        "stateTransition": null,
+        "type": "ERROR"
+      },
+      {
+        "circuitBreakerName": "sim-c",
+        "creationTime": "2026-12-21T03:00:06.881372833Z[Etc/UTC]",
+        "durationInMs": 2,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-c",
+        "creationTime": "2026-12-21T03:00:06.881372834Z[Etc/UTC]",
+        "durationInMs": 2,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-21T03:00:06.881381824Z[Etc/UTC]",
+        "durationInMs": 2,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-21T03:00:06.881387174Z[Etc/UTC]",
+        "durationInMs": 2,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-21T03:00:06.881670851Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": "com.interwallets.integration.domain.port.ProviderUnavailableException: sim-b answered 503",
+        "stateTransition": null,
+        "type": "ERROR"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-21T03:00:06.881751733Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": "com.interwallets.integration.domain.port.ProviderUnavailableException: sim-b answered 503",
+        "stateTransition": null,
+        "type": "ERROR"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-21T03:00:07.075767334Z[Etc/UTC]",
+        "durationInMs": 2,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-c",
+        "creationTime": "2026-12-21T03:00:07.075767345Z[Etc/UTC]",
+        "durationInMs": 2,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-21T03:00:07.075767385Z[Etc/UTC]",
+        "durationInMs": 2,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-c",
+        "creationTime": "2026-12-21T03:00:07.075855822Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-21T03:00:07.076042891Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-21T03:00:07.076045009Z[Etc/UTC]",
+        "durationInMs": 3,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      }
+    ]
+  }
+}

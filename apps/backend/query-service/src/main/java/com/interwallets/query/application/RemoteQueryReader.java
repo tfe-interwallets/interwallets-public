@@ -75,8 +75,8 @@ public class RemoteQueryReader implements QueryReader {
     public BalanceSnapshot balances(CallContext context) {
         long deadline = deadline();
         List<LinkedAccount> accounts = consent.activeAccounts(context);
-        List<Optional<List<Balance>>> reads = fanOut(accounts,
-                account -> providers.balances(context, account.providerCode(), account.externalAccountId()),
+        List<Optional<BalanceRead>> reads = fanOut(accounts,
+                account -> readBalance(context, account),
                 deadline);
         Instant now = now();
         Instant staleBefore = now.minus(properties.staleAfter());
@@ -84,21 +84,24 @@ public class RemoteQueryReader implements QueryReader {
         Map<String, ProviderBalances> byProvider = new LinkedHashMap<>();
         for (int index = 0; index < accounts.size(); index++) {
             LinkedAccount account = accounts.get(index);
-            Optional<List<Balance>> read = reads.get(index);
+            Optional<BalanceRead> read = reads.get(index);
             AccountBalance balance = read
-                    .flatMap(list -> list.stream().findFirst())
+                    .flatMap(BalanceRead::value)
                     .map(found -> known(account, found, staleBefore))
                     .orElseGet(() -> unknown(account));
             ProviderBalances current = byProvider.computeIfAbsent(account.providerCode(), code -> new ProviderBalances(
                     code, account.providerName(), ProviderAvailability.OK, new ArrayList<>()));
             current.accounts().add(balance);
-            if (read.isEmpty() || read.get().isEmpty()) {
-                // A missing read takes priority over incomplete data when both occur.
-                boolean incomplete = read.isPresent()
-                        && (current.status() == ProviderAvailability.OK || current.reason() != null);
+            if (read.flatMap(BalanceRead::value).isEmpty()) {
+                // Only report a specific cause when all failed reads agree.
+                String reason = read.map(BalanceRead::reason).orElse(null);
+                if (current.status() == ProviderAvailability.UNAVAILABLE
+                        && !java.util.Objects.equals(current.reason(), reason)) {
+                    reason = null;
+                }
                 byProvider.put(account.providerCode(), new ProviderBalances(
                         current.providerId(), current.name(), ProviderAvailability.UNAVAILABLE, current.accounts(),
-                        incomplete ? "incomplete_response" : null));
+                        reason));
             }
         }
         List<ProviderBalances> result = byProvider.values().stream()
@@ -180,6 +183,18 @@ public class RemoteQueryReader implements QueryReader {
         } finally {
             // Never wait for the stragglers: the answer goes out with what arrived.
             executor.shutdownNow();
+        }
+    }
+
+    private record BalanceRead(Optional<Balance> value, String reason) {}
+
+    private BalanceRead readBalance(CallContext context, LinkedAccount account) {
+        try {
+            Optional<Balance> value = providers.balances(context, account.providerCode(), account.externalAccountId())
+                    .stream().findFirst();
+            return new BalanceRead(value, value.isEmpty() ? "incomplete_response" : null);
+        } catch (ProviderReadException.CircuitOpen rejected) {
+            return new BalanceRead(Optional.empty(), "circuit_open");
         }
     }
 

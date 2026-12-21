@@ -92,6 +92,26 @@ class IntegrationServiceClientTests {
     }
 
     @Test
+    void onlyRecognizesAnExplicitCircuitRejectionOn503() {
+        String url = BASE + "/internal/integration/providers/sim-b/accounts/B10001/balances";
+        String body = """
+                {"type":"urn:interwallets:integration:circuit_open","status":503}
+                """;
+        server.expect(requestTo(url)).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE)
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON).body(body));
+        server.expect(requestTo(url)).andRespond(withStatus(HttpStatus.BAD_GATEWAY)
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON).body(body));
+        server.expect(requestTo(url)).andRespond(withServiceUnavailable());
+        assertThatThrownBy(() -> client.balances(CONTEXT, "sim-b", "B10001"))
+                .isExactlyInstanceOf(ProviderReadException.CircuitOpen.class);
+        for (int i = 0; i < 2; i++) {
+            assertThatThrownBy(() -> client.balances(CONTEXT, "sim-b", "B10001"))
+                    .isExactlyInstanceOf(ProviderReadException.class);
+        }
+        server.verify();
+    }
+
+    @Test
     void distinguishesIncompleteBalancesFromGenericBadGateway() {
         server.expect(requestTo(BASE + "/internal/integration/providers/sim-b/accounts/B10001/balances"))
                 .andRespond(withStatus(HttpStatus.BAD_GATEWAY).contentType(MediaType.APPLICATION_PROBLEM_JSON)

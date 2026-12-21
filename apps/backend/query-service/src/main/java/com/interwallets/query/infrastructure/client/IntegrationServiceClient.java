@@ -47,21 +47,25 @@ public class IntegrationServiceClient implements ProviderReads {
         try {
             return readBalances(context, providerCode, externalAccountId);
         } catch (ProviderReadException ex) {
-            if (ex.getCause() instanceof HttpServerErrorException failure && isIncomplete(failure)) {
-                // An empty balance list signals a response without usable data, unlike a transport failure.
-                return List.of();
+            if (ex.getCause() instanceof HttpServerErrorException failure) {
+                if (hasProblem(failure, 503, "circuit_open")) {
+                    throw new ProviderReadException.CircuitOpen(ex);
+                }
+                if (hasProblem(failure, 502, "incomplete_response")) {
+                    return List.of();
+                }
             }
             throw ex;
         }
     }
 
-    private static boolean isIncomplete(HttpServerErrorException failure) {
-        if (failure.getStatusCode().value() != 502) {
+    private static boolean hasProblem(HttpServerErrorException failure, int status, String code) {
+        if (failure.getStatusCode().value() != status) {
             return false;
         }
         try {
             ProblemDetail problem = failure.getResponseBodyAs(ProblemDetail.class);
-            return problem != null && java.net.URI.create("urn:interwallets:integration:incomplete_response").equals(problem.getType());
+            return problem != null && java.net.URI.create("urn:interwallets:integration:" + code).equals(problem.getType());
         } catch (RestClientException | IllegalStateException invalidBody) {
             return false;
         }

@@ -89,7 +89,9 @@ export function WalletBalances({
                       <p className="text-xs leading-4 font-medium text-error-text md:text-[13px] md:leading-4.25">
                         {provider.reason === "incomplete_response"
                           ? "Respuesta incompleta"
-                          : "Sin respuesta"}
+                          : provider.reason === "circuit_open"
+                            ? "Consulta pausada temporalmente"
+                            : "Sin respuesta"}
                       </p>
                     )}
                   </div>

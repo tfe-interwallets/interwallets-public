@@ -123,6 +123,23 @@ describe("BalanceSummary", () => {
     expect(html).toContain("Última consulta");
   });
 
+  it("explains paused reads without claiming the wallet failed to answer", () => {
+    const snapshot = {
+      ...partial,
+      providers: [simA, { ...simB, reason: "circuit_open" as const }],
+    };
+    const html = summary({ snapshot });
+    expect(html).toContain(
+      "Las consultas a Simulador B están pausadas temporalmente",
+    );
+    expect(html).not.toContain("no respondió");
+    expect(
+      renderToStaticMarkup(
+        <WalletBalances snapshot={snapshot} loading={false} />,
+      ),
+    ).toContain("Consulta pausada temporalmente");
+  });
+
   it("names the providers that did not answer and marks the partial totals", () => {
     const html = summary({ snapshot: partial });
 

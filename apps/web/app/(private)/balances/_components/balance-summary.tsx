@@ -178,10 +178,15 @@ function BalanceNotice({
   const incomplete = unavailable.filter(
     (p) => p.reason === "incomplete_response",
   );
-  const missing = unavailable.filter((p) => p.reason !== "incomplete_response");
+  const paused = unavailable.filter((p) => p.reason === "circuit_open");
+  const missing = unavailable.filter(
+    (p) => p.reason !== "incomplete_response" && p.reason !== "circuit_open",
+  );
   const warnings = [
     missing.length &&
       `${names.format(missing.map((p) => p.name))} ${missing.length === 1 ? "no respondió" : "no respondieron"}`,
+    paused.length &&
+      `Las consultas a ${names.format(paused.map((p) => p.name))} están pausadas temporalmente`,
     incomplete.length &&
       `${names.format(incomplete.map((p) => p.name))} ${incomplete.length === 1 ? "devolvió" : "devolvieron"} información incompleta`,
   ]

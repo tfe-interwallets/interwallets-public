@@ -102,7 +102,8 @@ class ResilientProviderAdapterTests {
         // while open: rejected by CB without calling the provider
         assertThatThrownBy(() -> adapter.balances("A-0001"))
                 .isInstanceOf(ProviderUnavailableException.class)
-                .hasMessageContaining("Circuit open");
+                .hasMessageContaining("Circuit open")
+                .extracting(error -> ((ProviderUnavailableException) error).code()).isEqualTo("circuit_open");
         verify(delegate, times(4)).balances("A-0001");
 
         // half-open probe succeeds and closes the circuit

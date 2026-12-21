@@ -24,12 +24,25 @@ class ResilienceTests(unittest.TestCase):
         sample = Path(__file__).resolve().parents[2] / "docs/results/oe6/2026-12-20-extra-ae9feb6/incomplete.json"
         data = json.loads(sample.read_text(encoding="utf-8"))
         scenario = "E8-respuesta-incompleta"
-        self.assertEqual("incorrecta", runner.classify_balances(200, data, scenario)[0])
+        def classify(calls, opened=False):
+            return runner.classify_balances(200, data, scenario, balance_calls=calls, circuit_open=opened)[0]
+
+        self.assertEqual("incorrecta", classify(2))
+        self.assertEqual("incorrecta", classify(0, True))
         provider = next(p for p in data["providers"] if p["providerId"] == "sim-b")
         provider["reason"] = "incomplete_response"
-        self.assertEqual("parcial", runner.classify_balances(200, data, scenario)[0])
+        self.assertEqual("parcial", classify(2))
+        self.assertEqual("incorrecta", classify(0, True))
+        self.assertEqual("incorrecta", classify(1))
+        provider["reason"] = "circuit_open"
+        self.assertEqual("incorrecta", classify(0))
+        self.assertEqual("incorrecta", classify(None, True))
+        self.assertEqual("incorrecta", classify(2, True))
+        self.assertEqual("parcial", classify(0, True))
         provider["accounts"][0]["cents"] = 0
-        self.assertEqual("incorrecta", runner.classify_balances(200, data, scenario)[0])
+        self.assertEqual("incorrecta", classify(0, True))
+        provider["reason"] = "incomplete_response"
+        self.assertEqual("incorrecta", classify(2))
 
     def test_historical_totals_including_stale_accounts_are_incorrect(self):
         self.assertEqual("incorrecta", self.classify())

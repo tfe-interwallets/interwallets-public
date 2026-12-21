@@ -19,7 +19,7 @@ export type ProviderBalances = {
   providerId: string;
   name: string;
   status: "ok" | "unavailable";
-  reason?: "incomplete_response";
+  reason?: "incomplete_response" | "circuit_open";
   accounts: AccountBalance[];
 };
 

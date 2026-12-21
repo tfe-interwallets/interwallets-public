@@ -202,7 +202,8 @@ def valid_stale_scenario(payload, providers):
     return len(providers) == 2
 
 
-def classify_balances(status: int, payload: Any, scenario: str = "") -> tuple[str, list[str], bool, bool, str]:
+def classify_balances(status: int, payload: Any, scenario: str = "", *,
+                      balance_calls: int | None = None, circuit_open: bool = False) -> tuple[str, list[str], bool, bool, str]:
     """Return (clasificacion, missing_providers, valores_correctos, sim_a_presente_correcto, detalle)."""
     if status == 0:
         return "fallida", [], False, False, "timeout/connection error"
@@ -286,15 +287,20 @@ def classify_balances(status: int, payload: Any, scenario: str = "") -> tuple[st
     if scenario == "E8-respuesta-incompleta":
         affected = [p for p in providers if isinstance(p, dict) and p.get("providerId") == "sim-b"]
         accounts = affected[0].get("accounts") if len(affected) == 1 else None
+        reason = affected[0].get("reason") if len(affected) == 1 else None
+        # Historical single-response fixtures have no call counters. Live runs pass -1 if unavailable.
+        # An open circuit is not an incomplete response. Require independent evidence.
+        explained = ((reason == "incomplete_response" and balance_calls in (None, 2))
+                     or (reason == "circuit_open" and balance_calls == 0 and circuit_open))
         valid = (sim_a_ok and missing == ["sim-b"] and isinstance(accounts, list) and len(accounts) == 2
                  and affected[0].get("status") == "unavailable"
-                 and affected[0].get("reason") == "incomplete_response"
+                 and explained
                  and all(isinstance(a, dict) and "cents" in a and a["cents"] is None
                          and a.get("balanceType") is None and a.get("updatedAt") is None for a in accounts)
                  and {a.get("currency") for a in accounts} == {"EUR", "USD"})
         if not valid:
             return "incorrecta", missing, False, sim_a_ok, detalle + ";invalid_incomplete_response"
-        return "parcial", missing, True, sim_a_ok, detalle + ";incomplete_response"
+        return "parcial", missing, True, sim_a_ok, detalle + f";{reason}"
     if scenario == "E7-datos-desactualizados":
         if not values_ok or missing or not valid_stale_scenario(payload, providers):
             return "incorrecta", missing, False, sim_a_ok, detalle + ";invalid_stale_totals"
@@ -489,10 +495,19 @@ def run_scenario_once(args: argparse.Namespace, profile: str, scenario: str, rep
     for i in range(1, n_obs + 1):
         t_start = now_iso()
         status, payload, body, dt_ms, refreshed = observe_once(args.gateway_url, token_mgr, timeout=args.request_timeout)
-        clasif, missing, values_ok, sim_a_ok, detalle = classify_balances(status, payload, scenario)
         total_b, bal_b, counts = read_sim_b_attempts(args.sim_b_admin)
         delta_total = sum(max(0, counts.get(k,0)-prev_counts.get(k,0)) for k in counts.keys()|prev_counts.keys()) if prev_counts else None
         delta_bal = sum(max(0, counts.get(k,0)-prev_counts.get(k,0)) for k in counts.keys()|prev_counts.keys() if k.startswith('GET ') and ('/balance' in k or '/wallets/' in k)) if prev_counts else None
+        circuit_open = False
+        if scenario == "E8-respuesta-incompleta" and profile == "full" and delta_bal == 0:
+            snapshot = cb_snapshot(token_mgr, args.integration_actuator_url)
+            breakers = (snapshot.get("circuitbreakers") or {}).get("circuitBreakers", {})
+            circuit_open = breakers.get("sim-b", {}).get("state") == "OPEN"
+        clasif, missing, values_ok, sim_a_ok, detalle = classify_balances(
+            status, payload, scenario, balance_calls=delta_bal if delta_bal is not None else -1,
+            circuit_open=circuit_open)
+        if scenario == "E8-respuesta-incompleta":
+            detalle += f";open_verified={circuit_open}"
         prev_counts_snapshot = dict(prev_counts)
         prev_counts = counts
         rows.append({

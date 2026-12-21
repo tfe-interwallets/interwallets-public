@@ -9,6 +9,12 @@ package com.interwallets.query.application;
  */
 public class ProviderReadException extends RuntimeException {
 
+    public static final class CircuitOpen extends ProviderReadException {
+        public CircuitOpen(ProviderReadException cause) {
+            super(cause.getMessage(), cause);
+        }
+    }
+
     public ProviderReadException(String message, Throwable cause) {
         super(message, cause);
     }

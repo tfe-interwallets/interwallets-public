@@ -87,7 +87,9 @@ public final class QueryResponses {
             boolean stale) {
     }
 
-    /** Balances of one provider; {@code status} says whether it answered. */
+    /** Balances of one provider. Optional reason for unavailable balances:
+     * {@code incomplete_response} for missing data or {@code circuit_open} for rejected reads.
+     * Omitted for generic or mixed failures. */
     public record ProviderBalances(
             String providerId,
             String name,
