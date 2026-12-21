@@ -1,0 +1,1218 @@
+{
+  "captured_at": "2026-12-20T18:56:34.793437+00:00",
+  "actuator_url": "http://127.0.0.1:8084",
+  "circuitbreakers_http_status": 200,
+  "circuitbreakers": {
+    "circuitBreakers": {
+      "sim-a": {
+        "bufferedCalls": 20,
+        "failedCalls": 0,
+        "failureRate": "0.0%",
+        "failureRateThreshold": "50.0%",
+        "notPermittedCalls": 0,
+        "slowCallRate": "0.0%",
+        "slowCallRateThreshold": "100.0%",
+        "slowCalls": 0,
+        "slowFailedCalls": 0,
+        "state": "CLOSED"
+      },
+      "sim-b": {
+        "bufferedCalls": 20,
+        "failedCalls": 10,
+        "failureRate": "50.0%",
+        "failureRateThreshold": "50.0%",
+        "notPermittedCalls": 50,
+        "slowCallRate": "0.0%",
+        "slowCallRateThreshold": "100.0%",
+        "slowCalls": 0,
+        "slowFailedCalls": 0,
+        "state": "OPEN"
+      },
+      "sim-c": {
+        "bufferedCalls": 0,
+        "failedCalls": 0,
+        "failureRate": "-1.0%",
+        "failureRateThreshold": "50.0%",
+        "notPermittedCalls": 0,
+        "slowCallRate": "-1.0%",
+        "slowCallRateThreshold": "100.0%",
+        "slowCalls": 0,
+        "slowFailedCalls": 0,
+        "state": "CLOSED"
+      }
+    }
+  },
+  "circuitbreakerevents_http_status": 200,
+  "circuitbreakerevents": {
+    "circuitBreakerEvents": [
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:16.351911592Z[Etc/UTC]",
+        "durationInMs": 74,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:16.351914562Z[Etc/UTC]",
+        "durationInMs": 74,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:16.353036644Z[Etc/UTC]",
+        "durationInMs": 75,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:16.353038083Z[Etc/UTC]",
+        "durationInMs": 75,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:17.751254431Z[Etc/UTC]",
+        "durationInMs": 8,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:17.751265501Z[Etc/UTC]",
+        "durationInMs": 8,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:17.751341690Z[Etc/UTC]",
+        "durationInMs": 8,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:17.752571069Z[Etc/UTC]",
+        "durationInMs": 8,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:17.966723926Z[Etc/UTC]",
+        "durationInMs": 8,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:17.966725244Z[Etc/UTC]",
+        "durationInMs": 8,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:17.966841683Z[Etc/UTC]",
+        "durationInMs": 8,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:17.966854593Z[Etc/UTC]",
+        "durationInMs": 8,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:18.180581163Z[Etc/UTC]",
+        "durationInMs": 10,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:18.180630910Z[Etc/UTC]",
+        "durationInMs": 10,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:18.180831116Z[Etc/UTC]",
+        "durationInMs": 10,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:18.182769084Z[Etc/UTC]",
+        "durationInMs": 12,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:18.380998919Z[Etc/UTC]",
+        "durationInMs": 6,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:18.380998929Z[Etc/UTC]",
+        "durationInMs": 6,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:18.381080892Z[Etc/UTC]",
+        "durationInMs": 6,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:18.381191393Z[Etc/UTC]",
+        "durationInMs": 6,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:18.575128662Z[Etc/UTC]",
+        "durationInMs": 6,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:18.575128672Z[Etc/UTC]",
+        "durationInMs": 6,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:18.575219515Z[Etc/UTC]",
+        "durationInMs": 6,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:18.575220046Z[Etc/UTC]",
+        "durationInMs": 6,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:18.775100988Z[Etc/UTC]",
+        "durationInMs": 5,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:18.775101057Z[Etc/UTC]",
+        "durationInMs": 5,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:20.772108160Z[Etc/UTC]",
+        "durationInMs": 2002,
+        "errorMessage": "com.interwallets.integration.domain.port.ProviderUnavailableException: sim-b did not answer",
+        "stateTransition": null,
+        "type": "ERROR"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:20.772874817Z[Etc/UTC]",
+        "durationInMs": 2003,
+        "errorMessage": "com.interwallets.integration.domain.port.ProviderUnavailableException: sim-b did not answer",
+        "stateTransition": null,
+        "type": "ERROR"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:21.007608765Z[Etc/UTC]",
+        "durationInMs": 5,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:21.007608795Z[Etc/UTC]",
+        "durationInMs": 5,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:23.002976312Z[Etc/UTC]",
+        "durationInMs": 2001,
+        "errorMessage": "com.interwallets.integration.domain.port.ProviderUnavailableException: sim-b did not answer",
+        "stateTransition": null,
+        "type": "ERROR"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:23.003272333Z[Etc/UTC]",
+        "durationInMs": 2001,
+        "errorMessage": "com.interwallets.integration.domain.port.ProviderUnavailableException: sim-b did not answer",
+        "stateTransition": null,
+        "type": "ERROR"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:23.204567064Z[Etc/UTC]",
+        "durationInMs": 5,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:23.204567065Z[Etc/UTC]",
+        "durationInMs": 5,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:25.200974190Z[Etc/UTC]",
+        "durationInMs": 2001,
+        "errorMessage": "com.interwallets.integration.domain.port.ProviderUnavailableException: sim-b did not answer",
+        "stateTransition": null,
+        "type": "ERROR"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:25.201394363Z[Etc/UTC]",
+        "durationInMs": 2002,
+        "errorMessage": "com.interwallets.integration.domain.port.ProviderUnavailableException: sim-b did not answer",
+        "stateTransition": null,
+        "type": "ERROR"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:25.399935717Z[Etc/UTC]",
+        "durationInMs": 7,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:25.399935790Z[Etc/UTC]",
+        "durationInMs": 7,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:27.392867113Z[Etc/UTC]",
+        "durationInMs": 2001,
+        "errorMessage": "com.interwallets.integration.domain.port.ProviderUnavailableException: sim-b did not answer",
+        "stateTransition": null,
+        "type": "ERROR"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:27.393375511Z[Etc/UTC]",
+        "durationInMs": 2002,
+        "errorMessage": "com.interwallets.integration.domain.port.ProviderUnavailableException: sim-b did not answer",
+        "stateTransition": null,
+        "type": "ERROR"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:27.588584519Z[Etc/UTC]",
+        "durationInMs": 5,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:27.588584529Z[Etc/UTC]",
+        "durationInMs": 5,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:29.584276779Z[Etc/UTC]",
+        "durationInMs": 2001,
+        "errorMessage": "com.interwallets.integration.domain.port.ProviderUnavailableException: sim-b did not answer",
+        "stateTransition": null,
+        "type": "ERROR"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:29.593290988Z[Etc/UTC]",
+        "durationInMs": 2010,
+        "errorMessage": "com.interwallets.integration.domain.port.ProviderUnavailableException: sim-b did not answer",
+        "stateTransition": null,
+        "type": "ERROR"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:29.593885226Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "FAILURE_RATE_EXCEEDED"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:29.597287692Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": "State transition from CLOSED to OPEN",
+        "type": "STATE_TRANSITION"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:29.812045055Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:29.812048195Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:29.818057703Z[Etc/UTC]",
+        "durationInMs": 6,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:29.818169151Z[Etc/UTC]",
+        "durationInMs": 6,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:30.005201447Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:30.005217193Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:30.010028098Z[Etc/UTC]",
+        "durationInMs": 4,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:30.010034767Z[Etc/UTC]",
+        "durationInMs": 4,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:30.230299609Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:30.230299630Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:30.238322659Z[Etc/UTC]",
+        "durationInMs": 8,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:30.241096393Z[Etc/UTC]",
+        "durationInMs": 10,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:30.453247746Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:30.460179221Z[Etc/UTC]",
+        "durationInMs": 7,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:30.465261180Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:30.476086407Z[Etc/UTC]",
+        "durationInMs": 10,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:30.677785081Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:30.678081931Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:30.684732167Z[Etc/UTC]",
+        "durationInMs": 6,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:30.684737238Z[Etc/UTC]",
+        "durationInMs": 6,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:30.871683723Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:30.871684026Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:30.876534455Z[Etc/UTC]",
+        "durationInMs": 4,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:30.876534466Z[Etc/UTC]",
+        "durationInMs": 4,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:31.064520035Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:31.064520154Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:31.072567443Z[Etc/UTC]",
+        "durationInMs": 8,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:31.072574389Z[Etc/UTC]",
+        "durationInMs": 7,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:31.278152152Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:31.278152302Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:31.285769826Z[Etc/UTC]",
+        "durationInMs": 7,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:31.285769838Z[Etc/UTC]",
+        "durationInMs": 7,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:31.480995609Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:31.481132838Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:31.485434872Z[Etc/UTC]",
+        "durationInMs": 4,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:31.485434889Z[Etc/UTC]",
+        "durationInMs": 4,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:31.686621801Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:31.686678774Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:31.692894695Z[Etc/UTC]",
+        "durationInMs": 6,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:31.692898893Z[Etc/UTC]",
+        "durationInMs": 6,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:31.878047198Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:31.878048737Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:31.882793455Z[Etc/UTC]",
+        "durationInMs": 4,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:31.882793465Z[Etc/UTC]",
+        "durationInMs": 4,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:32.067592607Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:32.067603667Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:32.074725009Z[Etc/UTC]",
+        "durationInMs": 7,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:32.075057477Z[Etc/UTC]",
+        "durationInMs": 7,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:32.261444839Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:32.261445159Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:32.266471626Z[Etc/UTC]",
+        "durationInMs": 5,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:32.266620118Z[Etc/UTC]",
+        "durationInMs": 5,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:32.482406554Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:32.482406693Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:32.489006209Z[Etc/UTC]",
+        "durationInMs": 6,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:32.489006228Z[Etc/UTC]",
+        "durationInMs": 6,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:32.674796986Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:32.674796991Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:32.679396333Z[Etc/UTC]",
+        "durationInMs": 4,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:32.679421395Z[Etc/UTC]",
+        "durationInMs": 4,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:32.863775422Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:32.863785271Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:32.869788368Z[Etc/UTC]",
+        "durationInMs": 6,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:32.869932120Z[Etc/UTC]",
+        "durationInMs": 6,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:33.056735665Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:33.056735786Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:33.062345549Z[Etc/UTC]",
+        "durationInMs": 5,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:33.062345919Z[Etc/UTC]",
+        "durationInMs": 5,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:33.268287738Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:33.268289087Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:33.273239297Z[Etc/UTC]",
+        "durationInMs": 4,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:33.273239322Z[Etc/UTC]",
+        "durationInMs": 4,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:33.455797571Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:33.455797763Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:33.461583494Z[Etc/UTC]",
+        "durationInMs": 5,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:33.461583503Z[Etc/UTC]",
+        "durationInMs": 5,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:33.666889171Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:33.666889351Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:33.672188316Z[Etc/UTC]",
+        "durationInMs": 5,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:33.672188336Z[Etc/UTC]",
+        "durationInMs": 5,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:33.871553679Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:33.871553691Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:33.878789714Z[Etc/UTC]",
+        "durationInMs": 7,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:33.878789764Z[Etc/UTC]",
+        "durationInMs": 7,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:34.063280391Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:34.063280535Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:34.068749096Z[Etc/UTC]",
+        "durationInMs": 5,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:34.068749136Z[Etc/UTC]",
+        "durationInMs": 5,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:34.252104351Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:34.252104450Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:34.257690642Z[Etc/UTC]",
+        "durationInMs": 5,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:34.257690658Z[Etc/UTC]",
+        "durationInMs": 5,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:34.438284770Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:34.438284825Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:34.444649305Z[Etc/UTC]",
+        "durationInMs": 6,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:34.444649330Z[Etc/UTC]",
+        "durationInMs": 6,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:34.626723941Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-b",
+        "creationTime": "2026-12-20T18:56:34.626723942Z[Etc/UTC]",
+        "durationInMs": null,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "NOT_PERMITTED"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:34.631428870Z[Etc/UTC]",
+        "durationInMs": 4,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      },
+      {
+        "circuitBreakerName": "sim-a",
+        "creationTime": "2026-12-20T18:56:34.631428873Z[Etc/UTC]",
+        "durationInMs": 4,
+        "errorMessage": null,
+        "stateTransition": null,
+        "type": "SUCCESS"
+      }
+    ]
+  }
+}

@@ -3,6 +3,7 @@ package com.interwallets.integration.infrastructure.adapter;
 import com.interwallets.integration.domain.port.ProviderAdapter;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import io.github.resilience4j.retry.RetryRegistry;
+import io.micrometer.observation.ObservationRegistry;
 import java.net.http.HttpClient;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -31,10 +32,11 @@ public class ProviderAdapterConfiguration {
     ProviderAdapterConfiguration(
             ProviderProperties properties,
             ObjectProvider<RestClient.Builder> restClients,
+            ObservationRegistry observations,
             RetryRegistry retries,
             CircuitBreakerRegistry circuitBreakers) {
         this.properties = properties;
-        this.restClients = restClients.getIfAvailable(RestClient::builder);
+        this.restClients = restClients.getIfAvailable(RestClient::builder).clone().observationRegistry(observations);
         // B-11: the registries come from resilience4j-spring-boot (bound to resilience4j.*). Injecting them directly
         // makes a missing/incomplete configuration stop the application at startup instead of silently falling back
         // to defaults (getIfAvailable(RetryRegistry::ofDefaults)).

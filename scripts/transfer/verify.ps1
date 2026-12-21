@@ -3,11 +3,21 @@ param(
     [ValidateSet('Smoke','All')][string]$Scenario = 'Smoke',
     [switch]$PackagedOtp,
     [switch]$Concurrency,
-    [switch]$Demo
+    [switch]$Demo,
+    [string]$TimingsPath
 )
 $ErrorActionPreference = 'Stop'
 if ($Concurrency -and ($Demo -or $Scenario -ne 'All')) {
     throw 'La prueba de concurrencia requiere -Scenario All sin -Demo.'
+}
+if ($TimingsPath) {
+    if ($Demo -or $Concurrency -or $Scenario -ne 'All') {
+        throw 'La medición requiere -Scenario All sin Demo ni Concurrency.'
+    }
+    $TimingsPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($TimingsPath)
+    if ((Test-Path -LiteralPath $TimingsPath) -or !(Test-Path -LiteralPath (Split-Path $TimingsPath) -PathType Container)) {
+        throw 'Usá un archivo nuevo en un directorio existente.'
+    }
 }
 $project = 'iwverify' + [guid]::NewGuid().ToString('N').Substring(0,10)
 $root = (Resolve-Path "$PSScriptRoot/../..").Path
@@ -102,9 +112,19 @@ try {
     $response = Invoke-WebRequest "$env:WEB_PUBLIC_URL/api/bff/transfers/accounts" -SkipHttpErrorCheck
     if ($response.StatusCode -ne 401) { throw 'La ruta de cuentas debe exigir autenticación' }
     $options = if ($Concurrency) { 'concurrency' } else { 'standard' }
-    $ids = @(node "$PSScriptRoot/transfer-flow.js" $Scenario $options)
+    $previousTimings = $env:IW_TRANSFER_TIMINGS
+    $tempTimings = Join-Path ([IO.Path]::GetTempPath()) "$project.json"
+    try {
+        $env:IW_TRANSFER_TIMINGS = if ($TimingsPath) { $tempTimings } else { $null }
+        $ids = @(node "$PSScriptRoot/transfer-flow.js" $Scenario $options)
+    } finally {
+        $env:IW_TRANSFER_TIMINGS = $previousTimings
+    }
     if ($LASTEXITCODE -ne 0) { throw 'Falló el recorrido del navegador' }
     if ($ids.Count -ne $(if($Scenario -eq 'All'){6}else{1})) { throw 'Faltan operaciones' }
+    if ($TimingsPath -and @($ids | Sort-Object -Unique).Count -ne 6) {
+        throw 'Las mediciones requieren seis órdenes distintas.'
+    }
     foreach ($value in $ids) {
         if ($value -eq 'DEMO') {
             $found = Read-Database transfer 'SELECT count(*) FROM transfer_order'
@@ -150,6 +170,11 @@ try {
         }
         Write-Host 'RF-30 verificado. Dos órdenes, un único débito y crédito de USD 300, saldos USD 180 y USD 10176,54.'
     }
+    if ($TimingsPath) {
+        $samples = Get-Content -LiteralPath $tempTimings -Raw | ConvertFrom-Json
+        if ($samples.Count -ne 6) { throw 'Medición incompleta' }
+        [IO.File]::Copy($tempTimings, $TimingsPath, $false)
+    }
 } catch {
     foreach ($name in 'web','keycloak','transfer-service','integration-service','audit-service','consent-service','api-gateway') {
         $messages = docker logs "$project-$name-1" 2>&1 | Select-String 'Caused by:|ERROR|WARN|refused:|Connection refused|Unable to resolve' | Select-Object -Last 6
@@ -160,5 +185,11 @@ try {
     }
     throw
 } finally {
-    Invoke-Stack down --volumes --remove-orphans
+    try {
+        Invoke-Stack down --volumes --remove-orphans
+    } finally {
+        if ($TimingsPath -and $tempTimings -and (Test-Path -LiteralPath $tempTimings)) {
+            Remove-Item -LiteralPath $tempTimings
+        }
+    }
 }

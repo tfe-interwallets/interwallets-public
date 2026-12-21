@@ -2,6 +2,7 @@ const { chromium } = require(process.env.IW_PLAYWRIGHT);
 const { createHmac, randomUUID } = require("node:crypto");
 const assert = require("node:assert/strict");
 const base = process.env.WEB_PUBLIC_URL;
+const timings = [];
 
 function otp(secret) {
   const counter = Buffer.alloc(8);
@@ -252,6 +253,21 @@ async function run(page) {
     );
     assert.equal(retry.status(), 200, "idempotent retry");
     assert.equal((await retry.json()).transfer.id, transfer.id);
+    if (process.env.IW_TRANSFER_TIMINGS) {
+      // Chromium records the original POST, excluding the form and the idempotent replay.
+      const { requestStart, responseEnd } = response.request().timing();
+      assert.ok(
+        requestStart >= 0 && responseEnd > requestStart,
+        "HTTP timing unavailable",
+      );
+      const provider = (id) => accounts.find((item) => item.id === id).providerCode;
+      timings.push({
+        sample: timings.length + 1,
+        source: provider(source),
+        destination: provider(destination),
+        durationMs: Number((responseEnd - requestStart).toFixed(3)),
+      });
+    }
     console.log(transfer.id);
   }
   if (process.argv[3] === "concurrency") {
@@ -272,6 +288,13 @@ async function run(page) {
         console.error("HTTP", r.status(), new URL(r.url()).pathname);
     });
     await run(page);
+    if (process.env.IW_TRANSFER_TIMINGS) {
+      require("node:fs").writeFileSync(
+        process.env.IW_TRANSFER_TIMINGS,
+        JSON.stringify(timings, null, 2) + "\n",
+        { flag: "wx" },
+      );
+    }
   } finally {
     await browser.close();
   }

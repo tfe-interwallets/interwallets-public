@@ -3,6 +3,7 @@ package com.interwallets.query.infrastructure.client;
 import com.interwallets.query.application.QueryProperties;
 import com.interwallets.query.application.QueryReader;
 import com.interwallets.query.application.RemoteQueryReader;
+import io.micrometer.observation.ObservationRegistry;
 import java.net.http.HttpClient;
 import java.time.Clock;
 import java.time.Duration;
@@ -41,8 +42,8 @@ public class QueryReaderConfiguration {
     /** Only for the downstream calls ({@code lb://} names); injected with the {@code @LoadBalanced} qualifier. */
     @Bean
     @LoadBalanced
-    RestClient.Builder loadBalancedRestClientBuilder() {
-        return RestClient.builder();
+    RestClient.Builder loadBalancedRestClientBuilder(ObservationRegistry registry) {
+        return RestClient.builder().observationRegistry(registry);
     }
 
     @Bean

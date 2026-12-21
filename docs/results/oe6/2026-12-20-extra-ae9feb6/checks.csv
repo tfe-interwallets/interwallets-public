@@ -1,0 +1,58 @@
+suite,case,status
+IntegrationServiceClientTests,mapsDownstreamHttpAndTransportFailuresToProviderReadExceptionWithoutAccountId(),OK
+IntegrationServiceClientTests,propagates401And403AndDoesNotWrapDeserializationErrors(),OK
+IntegrationServiceClientTests,deserializesBalancesAndMovementsWithJacksonAndRelaysHeaders(),OK
+IntegrationServiceClientTests,relaysTheDateRangeAsQueryParameters(),OK
+ConsentServiceClientTests,maps5xxAndTimeoutsToDownstreamUnavailable(),OK
+ConsentServiceClientTests,deserializesLinkedAccountsAndRelaysHeaders(),OK
+ConsentServiceClientTests,propagates401And403InsteadOfTurningThemInto503(),OK
+ConsentServiceClientTests,doesNotMaskMalformedJsonAsServiceUnavailable(),OK
+ResilientProviderAdapterTests,circuitBreakerOpensRejectsWithoutCallingProviderAndHalfOpens(),OK
+ResilientProviderAdapterTests,retriesReadsAndSucceedsWithinMaxAttempts(),OK
+ResilientProviderAdapterTests,neverRetriesExecuteWrites(),OK
+ResilientProviderAdapterTests,doesNotRetryBeyondMaxAttempts(),OK
+TransferAuditTests,deduplicatesOutOfOrderEvents(),OK
+apps/web/lib/balances/types.test.ts,summarizeBalances > counts every provider when all answered,OK
+apps/web/lib/balances/types.test.ts,summarizeBalances > marks the query partial when a provider did not answer,OK
+apps/web/lib/balances/types.test.ts,summarizeBalances > is empty without a snapshot,OK
+apps/web/lib/balances/types.test.ts,recoveredProviders > lists the providers that answer again,OK
+apps/web/lib/balances/types.test.ts,recoveredProviders > is empty on the first load or when nothing changed,OK
+apps/web/lib/balances/types.test.ts,formatInstant > says «Hoy» for the same day in Buenos Aires,OK
+apps/web/lib/balances/types.test.ts,formatInstant > shows the date for another day,OK
+apps/web/app/(private)/balances/_components/balances-components.test.tsx,BalanceSummary > shows skeletons and no notice while the first query runs,OK
+apps/web/app/(private)/balances/_components/balances-components.test.tsx,BalanceSummary > shows the headline total of a complete query,OK
+apps/web/app/(private)/balances/_components/balances-components.test.tsx,BalanceSummary > names the providers that did not answer and marks the partial totals,OK
+apps/web/app/(private)/balances/_components/balances-components.test.tsx,BalanceSummary > names the providers that answered again,OK
+apps/web/app/(private)/balances/_components/balances-components.test.tsx,BalanceSummary > keeps old balances out of the headline without inventing a zero,OK
+apps/web/app/(private)/balances/_components/balances-components.test.tsx,BalanceSummary > explains stale and unavailable balances together,OK
+apps/web/app/(private)/balances/_components/balances-components.test.tsx,BalanceSummary > explains an empty account list,OK
+apps/web/app/(private)/balances/_components/balances-components.test.tsx,BalanceSummary > says the totals are incomplete when no provider is missing but a total is,OK
+apps/web/app/(private)/balances/_components/balances-components.test.tsx,BalanceSummary > keeps the last amount while refreshing,OK
+apps/web/app/(private)/balances/_components/balances-components.test.tsx,BalanceSummary > shows the refreshing notice before there is any snapshot,OK
+apps/web/app/(private)/balances/_components/balances-components.test.tsx,BalanceSummary > shows an error when the query failed,OK
+apps/web/app/(private)/balances/_components/balances-components.test.tsx,WalletBalances > shows placeholder rows while loading,OK
+apps/web/app/(private)/balances/_components/balances-components.test.tsx,WalletBalances > invites to link a wallet when there are no providers,OK
+apps/web/app/(private)/balances/_components/balances-components.test.tsx,"WalletBalances > lists every account with its balance type, instant and stale mark",OK
+apps/web/app/(private)/balances/_components/balances-components.test.tsx,WalletBalances > never shows an unknown amount as zero,OK
+apps/web/app/(private)/transfers/_components/integrated-transfers.test.tsx,integrated transfers > warns against a second transfer until verification settles,OK
+apps/web/app/(private)/transfers/_components/integrated-transfers.test.tsx,integrated transfers > announces the reason when the provider rejects the debit,OK
+apps/web/app/(private)/transfers/_components/integrated-transfers.test.tsx,"integrated transfers > filters destinations, validates cents and sends the reviewed intent once",OK
+apps/web/app/(private)/transfers/_components/integrated-transfers.test.tsx,"integrated transfers > restores a review, supports cancellation and clears another owner's data",OK
+apps/web/app/(private)/transfers/_components/integrated-transfers.test.tsx,integrated transfers > keeps the key after HTTP 400,OK
+apps/web/app/(private)/transfers/_components/integrated-transfers.test.tsx,integrated transfers > keeps the key after HTTP 409,OK
+apps/web/app/(private)/transfers/_components/integrated-transfers.test.tsx,integrated transfers > keeps the key after HTTP 503,OK
+apps/web/app/(private)/transfers/_components/integrated-transfers.test.tsx,integrated transfers > shows safe feedback for insufficient_funds without leaking upstream text,OK
+apps/web/app/(private)/transfers/_components/integrated-transfers.test.tsx,integrated transfers > shows safe feedback for account_unavailable without leaking upstream text,OK
+apps/web/app/(private)/transfers/_components/integrated-transfers.test.tsx,integrated transfers > shows safe feedback for currency_mismatch without leaking upstream text,OK
+apps/web/app/(private)/transfers/_components/integrated-transfers.test.tsx,integrated transfers > shows safe feedback for same_account without leaking upstream text,OK
+apps/web/app/(private)/transfers/_components/integrated-transfers.test.tsx,integrated transfers > shows safe feedback for unsupported_provider without leaking upstream text,OK
+apps/web/app/(private)/transfers/_components/integrated-transfers.test.tsx,integrated transfers > shows safe feedback for balance_unavailable without leaking upstream text,OK
+apps/web/app/(private)/transfers/_components/integrated-transfers.test.tsx,integrated transfers > shows safe feedback for private_details without leaking upstream text,OK
+apps/web/app/(private)/transfers/_components/integrated-transfers.test.tsx,integrated transfers > requests step-up and preserves the review on 403,OK
+apps/web/app/(private)/transfers/_components/integrated-transfers.test.tsx,integrated transfers > does not suggest a new payment when a status check returns 400,OK
+apps/web/app/(private)/transfers/_components/integrated-transfers.test.tsx,integrated transfers > does not suggest a new payment when a status check returns 409,OK
+apps/web/app/(private)/transfers/_components/integrated-transfers.test.tsx,integrated transfers > does not suggest a new payment when a status check returns 503,OK
+apps/web/app/(private)/transfers/_components/integrated-transfers.test.tsx,integrated transfers > distinguishes a failed review from an unconfirmed payment,OK
+apps/web/app/(private)/transfers/_components/integrated-transfers.test.tsx,"integrated transfers > can reauthorize the same order, then query its status manually",OK
+apps/web/app/(private)/transfers/_components/integrated-transfers.test.tsx,integrated transfers > refreshes a pending transfer and stops polling when it settles,OK
+apps/web/app/(private)/transfers/_components/integrated-transfers.test.tsx,integrated transfers > shows both rejection reasons even if the account catalog is unavailable,OK

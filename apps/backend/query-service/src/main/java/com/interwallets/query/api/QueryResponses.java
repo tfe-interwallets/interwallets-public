@@ -92,7 +92,12 @@ public final class QueryResponses {
             String providerId,
             String name,
             ProviderAvailability status,
-            List<AccountBalance> accounts) {
+            List<AccountBalance> accounts,
+            @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+            String reason) {
+        public ProviderBalances(String providerId, String name, ProviderAvailability status, List<AccountBalance> accounts) {
+            this(providerId, name, status, accounts, null);
+        }
     }
 
     /** Sum of current amounts per currency and type. Missing or stale contributions make it partial.

@@ -283,6 +283,18 @@ def classify_balances(status: int, payload: Any, scenario: str = "") -> tuple[st
         sim_a_ok = False
     detalle = (f"missing={missing};unavailable_marked={unavailable_marked};"
                f"stale_count={stale_count};provider_statuses={provider_statuses}")
+    if scenario == "E8-respuesta-incompleta":
+        affected = [p for p in providers if isinstance(p, dict) and p.get("providerId") == "sim-b"]
+        accounts = affected[0].get("accounts") if len(affected) == 1 else None
+        valid = (sim_a_ok and missing == ["sim-b"] and isinstance(accounts, list) and len(accounts) == 2
+                 and affected[0].get("status") == "unavailable"
+                 and affected[0].get("reason") == "incomplete_response"
+                 and all(isinstance(a, dict) and "cents" in a and a["cents"] is None
+                         and a.get("balanceType") is None and a.get("updatedAt") is None for a in accounts)
+                 and {a.get("currency") for a in accounts} == {"EUR", "USD"})
+        if not valid:
+            return "incorrecta", missing, False, sim_a_ok, detalle + ";invalid_incomplete_response"
+        return "parcial", missing, True, sim_a_ok, detalle + ";incomplete_response"
     if scenario == "E7-datos-desactualizados":
         if not values_ok or missing or not valid_stale_scenario(payload, providers):
             return "incorrecta", missing, False, sim_a_ok, detalle + ";invalid_stale_totals"

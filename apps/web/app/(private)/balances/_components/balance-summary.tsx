@@ -175,7 +175,18 @@ function BalanceNotice({
   recovered,
 }: Omit<BalanceSummaryProps, "loading"> & { complete: boolean }) {
   const { unavailable, expected, hasStale } = summarizeBalances(snapshot);
-  const missing = names.format(unavailable.map(({ name }) => name));
+  const incomplete = unavailable.filter(
+    (p) => p.reason === "incomplete_response",
+  );
+  const missing = unavailable.filter((p) => p.reason !== "incomplete_response");
+  const warnings = [
+    missing.length &&
+      `${names.format(missing.map((p) => p.name))} ${missing.length === 1 ? "no respondió" : "no respondieron"}`,
+    incomplete.length &&
+      `${names.format(incomplete.map((p) => p.name))} ${incomplete.length === 1 ? "devolvió" : "devolvieron"} información incompleta`,
+  ]
+    .filter(Boolean)
+    .join(". ");
   const back = names.format(recovered.map(({ name }) => name));
   const notice = failed
     ? {
@@ -214,7 +225,7 @@ function BalanceNotice({
             icon: TriangleAlert,
             tone: "bg-warning text-warning-foreground",
             title: unavailable.length
-              ? `${missing} ${unavailable.length === 1 ? "no respondió" : "no respondieron"}`
+              ? warnings
               : hasStale
                 ? "Hay saldos antiguos"
                 : "Saldos incompletos",

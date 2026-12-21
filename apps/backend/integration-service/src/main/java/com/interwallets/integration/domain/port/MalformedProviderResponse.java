@@ -11,6 +11,14 @@ public final class MalformedProviderResponse extends ProviderReadException {
     }
 
     public MalformedProviderResponse(String providerCode, String detail, Throwable cause) {
-        super(providerCode, "malformed_response", providerCode + " answered a malformed payload: " + detail, cause);
+        this(providerCode, "malformed_response", detail, cause);
+    }
+
+    public static MalformedProviderResponse incomplete(String providerCode, String field) {
+        return new MalformedProviderResponse(providerCode, "incomplete_response", "missing " + field, null);
+    }
+
+    private MalformedProviderResponse(String providerCode, String code, String detail, Throwable cause) {
+        super(providerCode, code, providerCode + " answered a malformed payload: " + detail, cause);
     }
 }

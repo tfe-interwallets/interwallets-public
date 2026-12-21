@@ -92,6 +92,17 @@ class IntegrationServiceClientTests {
     }
 
     @Test
+    void distinguishesIncompleteBalancesFromGenericBadGateway() {
+        server.expect(requestTo(BASE + "/internal/integration/providers/sim-b/accounts/B10001/balances"))
+                .andRespond(withStatus(HttpStatus.BAD_GATEWAY).contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                        .body("""
+                                {"type":"urn:interwallets:integration:incomplete_response","status":502}
+                                """));
+        assertThat(client.balances(CONTEXT, "sim-b", "B10001")).isEmpty();
+        server.verify();
+    }
+
+    @Test
     void mapsDownstreamHttpAndTransportFailuresToProviderReadExceptionWithoutAccountId() {
         server.expect(requestTo(BASE + "/internal/integration/providers/sim-a/accounts/A-0001/balances"))
                 .andRespond(withResourceNotFound());

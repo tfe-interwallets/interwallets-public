@@ -262,3 +262,12 @@ Verificación pendiente: el punto 2 (`/internal/**` denegado por el gateway, 403
 - 1.2.0 · Avance: fases 5–7 implementadas; bulkhead sin dependencia [?].
 - 1.1.0 · Avance: fases 0–4 implementadas; nota sobre el catálogo de cuentas por prop.
 - 1.0.0 · Plan aprobado: opción C, seeds como están, nombres del backend, sim-c fuera hasta OE7.
+
+## Saldos parciales por respuesta incompleta (OE6)
+
+**[SPEC]**
+Cuando falta un campo obligatorio, integración devuelve HTTP 502 con tipo `urn:interwallets:integration:incomplete_response`. Consultas conserva `status: "unavailable"` y añade `reason: "incomplete_response"` al proveedor si la lectura devolvió una lista vacía o esta causa concreta. Si además hubo indisponibilidad en otra cuenta del mismo proveedor, prevalece la indisponibilidad. La ausencia de `reason` mantiene el contrato anterior. Los importes desconocidos siguen siendo nulos. El cliente muestra la causa sin presentar mensajes internos.
+
+```json
+{"providerId":"sim-b","name":"Simulador B","status":"unavailable","reason":"incomplete_response","accounts":[{"accountId":"synthetic","maskedRef":"****0001","currency":"USD","balanceType":null,"cents":null,"updatedAt":null,"stale":false}]}
+```

@@ -1,0 +1,105 @@
+profile,scenario,association,service,trace,span,parent,operation,start_ns,end_ns,otel_status
+baseline,1,trace,api-gateway,90679ca40dde454890a968834530f5fb,a84892d09f65cfb2,49d44c40f7914366,http get,1797797121651186121,1797797121715818885,0
+baseline,1,trace,api-gateway,90679ca40dde454890a968834530f5fb,428df474a0443b05,d7223c020a9c9e9b,HTTP GET,1797797121659420480,1797797121713374775,0
+baseline,1,trace,query-service,90679ca40dde454890a968834530f5fb,b64f85f5e9514f65,428df474a0443b05,http get /api/queries/balances,1797797121661948095,1797797121711664042,0
+baseline,1,time_only,consent-service,ab0d5795e4162b563b1ab660543b706e,97a05ec3e69be56d,,http get /internal/consent/accounts,1797797121670193201,1797797121684500023,0
+baseline,1,time_only,integration-service,300e92541a154d905d8e51efd2e4dc32,71211e0a80c7957a,,http get /internal/integration/providers/{providerCode}/accounts/{accountId}/balances,1797797121691769809,1797797121707814317,0
+baseline,1,time_only,integration-service,ef05d42e055fb035bb51f6613c8839b0,4c25ca4e739d5c00,,http get /internal/integration/providers/{providerCode}/accounts/{accountId}/balances,1797797121691769957,1797797121708045283,0
+baseline,1,time_only,integration-service,306613c9ee2d4f118c3aa9ef2a681240,4ffed44d999ccd48,,http get /internal/integration/providers/{providerCode}/accounts/{accountId}/balances,1797797121691769959,1797797121707806816,0
+baseline,1,time_only,integration-service,93c59d48904cc4c3750601ee518cf37b,6c31e42399933846,,http get /internal/integration/providers/{providerCode}/accounts/{accountId}/balances,1797797121691770727,1797797121707943059,0
+baseline,1,time_only,sim-b,3975c89f3b30d533b1502aafe45df9f9,b2ae2976f734f6af,,http get /v1/wallets/{acct}/balance,1797797121700223348,1797797121703933670,0
+baseline,1,time_only,sim-b,2e19fa403173e36606afaee213c8ba97,9c4715492cbb1f13,,http get /v1/wallets/{acct}/balance,1797797121700223348,1797797121703888488,0
+baseline,1,time_only,sim-a,2c7a0fd7ef4919f37859ffd0a625ed52,afd1287aba0d4e67,,http get /accounts/{accountId}/balance,1797797121700321688,1797797121704292259,0
+baseline,1,time_only,sim-a,8647af8c717201254b7134f6b1160a51,8ea36c9adc2a8558,,http get /accounts/{accountId}/balance,1797797121700321810,1797797121704137031,0
+baseline,5,trace,api-gateway,bad4ed1e63da40a68b67f02554ac0947,29fae44467bfc4e9,1637457565384329,http get,1797797124781117118,1797797124881634048,0
+baseline,5,trace,api-gateway,bad4ed1e63da40a68b67f02554ac0947,2d083d8b668371ed,db6ed5bf99d1e0c1,HTTP GET,1797797124788743728,1797797124879343452,0
+baseline,5,trace,query-service,bad4ed1e63da40a68b67f02554ac0947,6b634e93ff6a5639,2d083d8b668371ed,http get /api/queries/balances,1797797124791297364,1797797124877968067,0
+baseline,5,time_only,consent-service,402974efd068ea1d871d624720520e46,5635546f9396c370,,http get /internal/consent/accounts,1797797124799920928,1797797124815463752,0
+baseline,5,time_only,integration-service,b8b4646bfd3455574d09b50929227202,030412538edeb76d,,http get /internal/integration/providers/{providerCode}/accounts/{accountId}/balances,1797797124821996196,1797797124870387115,0
+baseline,5,time_only,integration-service,7e9041bae5943150473b5b79cb0067c5,56ae114d2c72f57b,,http get /internal/integration/providers/{providerCode}/accounts/{accountId}/balances,1797797124821996256,1797797124870371328,0
+baseline,5,time_only,integration-service,172f697c3c1172d1c38fdcf6c344fe72,9661232921bff64b,,http get /internal/integration/providers/{providerCode}/accounts/{accountId}/balances,1797797124821996284,1797797124836496615,0
+baseline,5,time_only,integration-service,ec019a4531be666112986235cae1439c,ba0baece07d868ff,,http get /internal/integration/providers/{providerCode}/accounts/{accountId}/balances,1797797124822055328,1797797124836428975,0
+baseline,5,time_only,sim-a,b6077228337276148534a6b3e0ca2fa9,397bc04c28755d02,,http get /accounts/{accountId}/balance,1797797124829113564,1797797124832997775,0
+baseline,5,time_only,sim-a,27359156992303e4b2262b4f20e26ce6,a47067eadcedf192,,http get /accounts/{accountId}/balance,1797797124829115579,1797797124833000520,0
+baseline,5,time_only,sim-b,441f4a4dd0a55181676819242e0f2532,1420499600763d5d,,http get,1797797124829168834,1797797124830232230,0
+baseline,5,time_only,sim-b,4eb1925d4f973ab728219f7632bf868a,07c006f02915232d,,http get,1797797124829170745,1797797124830221801,0
+retry,1,trace,api-gateway,20022725add24bd5bd8dfd73faf4aaee,baf1df979e4bdb3e,00c91f00debd46ac,http get,1797797199165790820,1797797199232535038,0
+retry,1,trace,api-gateway,20022725add24bd5bd8dfd73faf4aaee,d39e551e88c7e20e,f03ee55e2b57ceb6,HTTP GET,1797797199173554439,1797797199229912791,0
+retry,1,trace,query-service,20022725add24bd5bd8dfd73faf4aaee,cfb001e35a1b6533,d39e551e88c7e20e,http get /api/queries/balances,1797797199176059023,1797797199227878238,0
+retry,1,time_only,consent-service,6c98098cbe125df679110d8b6acfb57e,1013253c689b9095,,http get /internal/consent/accounts,1797797199184263229,1797797199201278908,0
+retry,1,time_only,integration-service,02860aed2c08dd2176e5dea164eeca28,7f49c716a92931de,,http get /internal/integration/providers/{providerCode}/accounts/{accountId}/balances,1797797199207653297,1797797199223734693,0
+retry,1,time_only,integration-service,1f22684aedfc56719149ad44beefa4ee,df6e468271ee70cc,,http get /internal/integration/providers/{providerCode}/accounts/{accountId}/balances,1797797199207653441,1797797199223762514,0
+retry,1,time_only,integration-service,4c2a8e9aa10b76b61181df612925e816,690fb635798aa482,,http get /internal/integration/providers/{providerCode}/accounts/{accountId}/balances,1797797199207653591,1797797199223718112,0
+retry,1,time_only,integration-service,5294024177ab5eb9c615b6d1624f449a,e06f427c2479e93d,,http get /internal/integration/providers/{providerCode}/accounts/{accountId}/balances,1797797199207653651,1797797199223730822,0
+retry,1,time_only,sim-b,95514a228f697291fe91f164f1e3eedb,c80944e9508dc704,,http get /v1/wallets/{acct}/balance,1797797199216778214,1797797199219702819,0
+retry,1,time_only,sim-b,d9451b67263d9b0d74a2f88bce20ef05,0b916894acfdbcfb,,http get /v1/wallets/{acct}/balance,1797797199216778274,1797797199219932076,0
+retry,1,time_only,sim-a,1f1c7f7ed9a377863495797e89930210,7eab799c3997bd64,,http get /accounts/{accountId}/balance,1797797199217351859,1797797199220641479,0
+retry,1,time_only,sim-a,dda69cccf67783b1cdfb03ea708133d6,d07be058ad51b655,,http get /accounts/{accountId}/balance,1797797199217351875,1797797199220722856,0
+retry,5,trace,api-gateway,0ee2da1d1c9d4a7ab7e1124bc57c664f,40530df81b7086d3,b2d8fcff57204f5a,http get,1797797202260327295,1797797203245786262,0
+retry,5,trace,api-gateway,0ee2da1d1c9d4a7ab7e1124bc57c664f,00f92391e2fadb8f,4b0dfd0a5e3a0577,HTTP GET,1797797202267452370,1797797203244105208,0
+retry,5,trace,query-service,0ee2da1d1c9d4a7ab7e1124bc57c664f,25b154de976a2bd3,00f92391e2fadb8f,http get /api/queries/balances,1797797202270191972,1797797203242249205,0
+retry,5,time_only,consent-service,3b156eaf0866d63d7ac12845f8f29309,31d0e21e86edfe1d,,http get /internal/consent/accounts,1797797202278699560,1797797202292107374,0
+retry,5,time_only,integration-service,048bcc606e4409a1759811b5864da07e,afc7256c79653266,,http get /internal/integration/providers/{providerCode}/accounts/{accountId}/balances,1797797202297544965,1797797203239210800,0
+retry,5,time_only,integration-service,0552a724bfcb92014dc7699e13557325,954812995ddf52a5,,http get /internal/integration/providers/{providerCode}/accounts/{accountId}/balances,1797797202297545146,1797797203239198470,0
+retry,5,time_only,integration-service,a97d3d06f397ccd130fef1019fca7ddb,8c4e4f57500c09b6,,http get /internal/integration/providers/{providerCode}/accounts/{accountId}/balances,1797797202297545275,1797797202309893936,0
+retry,5,time_only,integration-service,b7e77b886279a7f0451fa5e9141e7da8,a244381988ad7b1a,,http get /internal/integration/providers/{providerCode}/accounts/{accountId}/balances,1797797202297688050,1797797202309910928,0
+retry,5,time_only,sim-b,a37cb9497514335fe48d3bd7edd27e8f,dd0c4029f899b4ef,,http get,1797797202304350753,1797797202304819725,0
+retry,5,time_only,sim-b,d9e5b089a66de27ce1c40d33c5b9c19a,ea539e629a025628,,http get,1797797202304350783,1797797202304819567,0
+retry,5,time_only,sim-a,e4c3c23339ccfb1c8809b4a5c768af04,8666dffafae079d0,,http get /accounts/{accountId}/balance,1797797202304403054,1797797202307058262,0
+retry,5,time_only,sim-a,0db01f6f68260c736aec7bc1a7455cbf,9ffbc06b0ab64592,,http get /accounts/{accountId}/balance,1797797202304403185,1797797202307048335,0
+retry,5,time_only,sim-b,c2d597550fe029b80ec343455c7f3d95,e04988b45c1be736,,http get,1797797202616520795,1797797202616847774,0
+retry,5,time_only,sim-b,25877257ea550c38b8f5b9a4d24b4a62,6bf08ea55e817731,,http get,1797797202616521135,1797797202616857554,0
+retry,5,time_only,sim-b,623c152d85e4e72996acfb3e1d689d4c,fbfe8b8efe6b7385,,http get,1797797203222803763,1797797203223542332,0
+retry,5,time_only,sim-b,a338312bde6868113ad515d3fb329173,660ed3bba6ae333b,,http get,1797797203222828469,1797797203223195499,0
+cb,1,trace,api-gateway,272bb322a28a44f1b8a7d0fff2983071,ee68da3abfee1aff,048b4c40eabc4d74,http get,1797797277323468997,1797797277377601194,0
+cb,1,trace,api-gateway,272bb322a28a44f1b8a7d0fff2983071,330b35e2de62366f,e482bb63718bcb3c,HTTP GET,1797797277330894500,1797797277374744605,0
+cb,1,trace,query-service,272bb322a28a44f1b8a7d0fff2983071,e7b2cd896ded6f53,330b35e2de62366f,http get /api/queries/balances,1797797277332951173,1797797277372929978,0
+cb,1,time_only,consent-service,44fd4fee59cdc9d5f00525337f26769f,2536d51ad1fa3ca9,,http get /internal/consent/accounts,1797797277340330195,1797797277352328602,0
+cb,1,time_only,integration-service,d700ac9dd0641d60f829fd4a84d039f5,56d7a835ea9aefaf,,http get /internal/integration/providers/{providerCode}/accounts/{accountId}/balances,1797797277357180047,1797797277369396814,0
+cb,1,time_only,integration-service,4b93a70f605870ea7b25e6c384f14c9c,4dd1d7e722ffe317,,http get /internal/integration/providers/{providerCode}/accounts/{accountId}/balances,1797797277357180452,1797797277369783313,0
+cb,1,time_only,integration-service,7f6d749411c9db55990c6fb6f6f6cc30,e9347f36cac234db,,http get /internal/integration/providers/{providerCode}/accounts/{accountId}/balances,1797797277357180491,1797797277369333593,0
+cb,1,time_only,integration-service,2b7b5c642ae219ef63bd64caad757de8,3726fdda40973918,,http get /internal/integration/providers/{providerCode}/accounts/{accountId}/balances,1797797277357185123,1797797277369622795,0
+cb,1,time_only,sim-b,f83e3c705b5f8fd013fd6657542a616d,f3848d80b8736c99,,http get /v1/wallets/{acct}/balance,1797797277363877590,1797797277366902049,0
+cb,1,time_only,sim-b,206cf98c6e03f54455d2fa62fe996b0a,8a2bf993f9fcbc43,,http get /v1/wallets/{acct}/balance,1797797277363877846,1797797277366310791,0
+cb,1,time_only,sim-a,b1c4af2d55ed7b9ee3d9c860fcdf7d8e,9692f5d9ab78c1e8,,http get /accounts/{accountId}/balance,1797797277364095465,1797797277366565496,0
+cb,1,time_only,sim-a,8c910de17c0ef6a0fd2a856f2dec256d,77ec7e33c063f3ed,,http get /accounts/{accountId}/balance,1797797277364114305,1797797277366610928,0
+cb,5,trace,api-gateway,1152da3de34c4e74b5064ccbe2e2ec5e,175424089984c3db,7016e6f6eb4449ed,http get,1797797280450772545,1797797280520164655,0
+cb,5,trace,api-gateway,1152da3de34c4e74b5064ccbe2e2ec5e,6cfbda4732ec169e,a500fe799f13018c,HTTP GET,1797797280457599844,1797797280515823594,0
+cb,5,trace,query-service,1152da3de34c4e74b5064ccbe2e2ec5e,5071b66b188c5abd,6cfbda4732ec169e,http get /api/queries/balances,1797797280459359036,1797797280514340937,0
+cb,5,time_only,consent-service,bbff314bf79362ce11b16046873bff7f,414d4ae35bd1fb8a,,http get /internal/consent/accounts,1797797280466514191,1797797280477886309,0
+cb,5,time_only,integration-service,620cad91b86193e0469a4fa9fc73aff0,9f9e4deb8a07086f,,http get /internal/integration/providers/{providerCode}/accounts/{accountId}/balances,1797797280482473073,1797797280493000459,0
+cb,5,time_only,integration-service,cfae5cfb501c3931856bf1233767cae8,83cb28beb144d5fc,,http get /internal/integration/providers/{providerCode}/accounts/{accountId}/balances,1797797280482473094,1797797280508611972,0
+cb,5,time_only,integration-service,03cf59a96444165a849c285b53f9a0d6,df60e469956e8505,,http get /internal/integration/providers/{providerCode}/accounts/{accountId}/balances,1797797280482473229,1797797280492847033,0
+cb,5,time_only,integration-service,61b396b1608f30336412931d449ddbde,6b72fe38f3d9f130,,http get /internal/integration/providers/{providerCode}/accounts/{accountId}/balances,1797797280482478314,1797797280508461119,0
+cb,5,time_only,sim-b,84c27ca8333273b445bc8e6d76b13bf6,b7e42e935c765d33,,http get,1797797280488050245,1797797280488477415,0
+cb,5,time_only,sim-b,b9a9062b369c1e0c1006eb9b0e0605f9,74462a92148f3a8f,,http get,1797797280488069414,1797797280488412233,0
+cb,5,time_only,sim-a,5317c195e693b2406a5aedf64636a978,3afafd054fc0a546,,http get /accounts/{accountId}/balance,1797797280488109506,1797797280490360183,0
+cb,5,time_only,sim-a,08a916bd5d2600bfadf1d36b43ebae7f,d087e73b7fe96c53,,http get /accounts/{accountId}/balance,1797797280488117784,1797797280490325631,0
+full,1,trace,api-gateway,a92e9d3168d64b4a9a867a0e997f28e3,1cb1676a40dbe6dc,913f940606bd4fc0,http get,1797797354366903288,1797797354443345315,0
+full,1,trace,api-gateway,a92e9d3168d64b4a9a867a0e997f28e3,82cac4ca66eea9de,118840276480a92f,HTTP GET,1797797354373405426,1797797354441472894,0
+full,1,trace,query-service,a92e9d3168d64b4a9a867a0e997f28e3,382a46808efdf512,82cac4ca66eea9de,http get /api/queries/balances,1797797354375437685,1797797354440426857,0
+full,1,time_only,consent-service,cd62d2c52cf98e40617fd0e58e6baf39,99bd1107b359463c,,http get /internal/consent/accounts,1797797354382361019,1797797354420784602,0
+full,1,time_only,integration-service,f989ef2e47a8c5b747a74ab4dac895f6,6cafd00a8879f45b,,http get /internal/integration/providers/{providerCode}/accounts/{accountId}/balances,1797797354425824977,1797797354436695784,0
+full,1,time_only,integration-service,45bcab9031f9f32c8e008f2bc29487bb,ebea1a63fde1a409,,http get /internal/integration/providers/{providerCode}/accounts/{accountId}/balances,1797797354425825067,1797797354436705948,0
+full,1,time_only,integration-service,c6e527720262228e45f54b533aa84e64,ddfaa53500974543,,http get /internal/integration/providers/{providerCode}/accounts/{accountId}/balances,1797797354425825077,1797797354436920788,0
+full,1,time_only,integration-service,a10e69c59cba911b89df5f73d18657a7,3a4ee76003c2106f,,http get /internal/integration/providers/{providerCode}/accounts/{accountId}/balances,1797797354425825158,1797797354436955643,0
+full,1,time_only,sim-b,118c9e561fa54c297c13ed954726f767,d55da63032372595,,http get /v1/wallets/{acct}/balance,1797797354431603132,1797797354434035006,0
+full,1,time_only,sim-b,1057f3a6968326593e66b10ac7c1dc49,784ff9dcb1dbdbd6,,http get /v1/wallets/{acct}/balance,1797797354431603536,1797797354433954753,0
+full,1,time_only,sim-a,6ff16a1cbf3af8ad77ad779c65c82ed2,d9c5609f49922223,,http get /accounts/{accountId}/balance,1797797354431834337,1797797354433987784,0
+full,1,time_only,sim-a,48437f7ebe99dce868460c930ce34892,f6618c49aae9c569,,http get /accounts/{accountId}/balance,1797797354431834568,1797797354433983904,0
+full,5,trace,api-gateway,5735b552c62544dd9a6067b6ff23fce9,6c16ff999b02a5b5,84933a40b0154e19,http get,1797797357471830915,1797797358451221074,0
+full,5,trace,api-gateway,5735b552c62544dd9a6067b6ff23fce9,b5bdcdcdeb96b0ac,cd4ec5a9e197817b,HTTP GET,1797797357478370304,1797797358449213255,0
+full,5,trace,query-service,5735b552c62544dd9a6067b6ff23fce9,424bd96b6d7a64cf,b5bdcdcdeb96b0ac,http get /api/queries/balances,1797797357480764738,1797797358448051844,0
+full,5,time_only,consent-service,506c6d75480ddbd4a6b89b307e111229,c7e9d65344fdab56,,http get /internal/consent/accounts,1797797357487849986,1797797357499276670,0
+full,5,time_only,integration-service,892839c9b451266bf147e2ca1970b9d7,8c7199a06679a0c3,,http get /internal/integration/providers/{providerCode}/accounts/{accountId}/balances,1797797357504290353,1797797357515670177,0
+full,5,time_only,integration-service,ca0ca12874ea1aaf277a3d971ef1a7ee,adf07beb50be2c43,,http get /internal/integration/providers/{providerCode}/accounts/{accountId}/balances,1797797357504290535,1797797357515723579,0
+full,5,time_only,integration-service,45934541ef845cffeb2aa256fc456b87,5e2e31d58cd8e052,,http get /internal/integration/providers/{providerCode}/accounts/{accountId}/balances,1797797357504290583,1797797358444764946,0
+full,5,time_only,integration-service,f610d2f057ec185693c6712cfeb40469,e82c7ca6b2460a15,,http get /internal/integration/providers/{providerCode}/accounts/{accountId}/balances,1797797357504290625,1797797358444700284,0
+full,5,time_only,sim-b,0e249362e4ebf1594a9dfb3658c42c4e,6bf6513f98b09de7,,http get,1797797357510420318,1797797357510785918,0
+full,5,time_only,sim-b,8f08419478d1f35ed880ce046f1a563a,78931d3f6b180107,,http get,1797797357510420445,1797797357510778215,0
+full,5,time_only,sim-a,5d74853b66a184f8d3ee3e3afec3807e,ed027b9b562b6494,,http get /accounts/{accountId}/balance,1797797357510557840,1797797357512943414,0
+full,5,time_only,sim-a,7d523b0fa10a89dfd0b0eac848a89ec5,b5b76b4d5c420362,,http get /accounts/{accountId}/balance,1797797357510558001,1797797357513021432,0
+full,5,time_only,sim-b,b847656dd41c398c0b71126289c917bd,fb8a12d35f61da2f,,http get,1797797357822766741,1797797357823094880,0
+full,5,time_only,sim-b,c0737c2996e2f29e84752cb683dee4c6,dd12d7af8c6abe47,,http get,1797797357822990692,1797797357823216208,0
+full,5,time_only,sim-b,0ef825653e538791a920b97535042e23,7ccf1f66203a68dc,,http get,1797797358428846950,1797797358429205959,0
+full,5,time_only,sim-b,43397257e833684c6f2807261ab8d057,2a2f4de54a6b3e58,,http get,1797797358428847293,1797797358429178472,0

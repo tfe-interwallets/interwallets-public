@@ -1,0 +1,14 @@
+[extend]
+useDefault = true
+
+# Docker devolvió este ID para quay.io/keycloak/keycloak:26.8.2.
+# Solo se admite este hash en los inventarios de los ensayos originales de OE6.
+[[rules]]
+id = "generic-api-key"
+
+[[rules.allowlists]]
+description = "Identificador de imagen de Keycloak verificado en la serie OE6"
+condition = "AND"
+paths = ['''^docs/results/oe6/(2026-12-20-0111-4dd0e84a/(images|piloto/resources|recheck/resources)|2026-12-20-1807-8972d8f/final/resources)\.txt$''']
+regexTarget = "secret"
+regexes = ['''^b12c63c23040beff917078db3d32acfefae21383dc96362cd4b47dd7a9e3ec43$''']

@@ -335,6 +335,32 @@ class RemoteQueryReaderTests {
         }
     }
 
+    @Test
+    void propagatesTheCallingContextToEachParallelRead() {
+        var local = new ThreadLocal<String>();
+        String key = "query-test-context";
+        var registry = io.micrometer.context.ContextRegistry.getInstance();
+        registry.registerThreadLocalAccessor(key, local);
+        try {
+            local.set("first");
+            var seen = new java.util.concurrent.ConcurrentLinkedQueue<String>();
+            var service = reader(List.of(A_ARS, B_USD), new StubReads() {
+                @Override
+                public List<Balance> balances(CallContext context, String providerCode, String externalAccountId) {
+                    seen.add(local.get());
+                    return super.balances(context, providerCode, externalAccountId);
+                }
+            });
+            service.balances(CONTEXT);
+            local.set("second");
+            service.balances(CONTEXT);
+            assertThat(seen).containsExactly("first", "first", "second", "second");
+        } finally {
+            local.remove();
+            registry.removeThreadLocalAccessor(key);
+        }
+    }
+
     private static class StubReads implements ProviderReads {
 
         @Override

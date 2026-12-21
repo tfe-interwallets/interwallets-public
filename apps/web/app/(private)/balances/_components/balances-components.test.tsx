@@ -132,6 +132,17 @@ describe("BalanceSummary", () => {
     expect(html).toContain("Simulador B no respondió");
   });
 
+  it("distinguishes incomplete data from an unanswered request", () => {
+    const html = summary({
+      snapshot: {
+        ...partial,
+        providers: [simA, { ...simB, reason: "incomplete_response" }],
+      },
+    });
+    expect(html).toContain("Simulador B devolvió información incompleta");
+    expect(html).not.toContain("no respondió");
+  });
+
   it("names the providers that answered again", () => {
     const twoProviders = {
       ...complete,

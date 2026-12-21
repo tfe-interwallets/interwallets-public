@@ -83,7 +83,7 @@ final class ProviderReads {
 
     <T> T required(T value, String field) {
         if (value == null || (value instanceof String text && text.isBlank())) {
-            throw malformed("missing " + field);
+            throw MalformedProviderResponse.incomplete(providerCode, field);
         }
         return value;
     }

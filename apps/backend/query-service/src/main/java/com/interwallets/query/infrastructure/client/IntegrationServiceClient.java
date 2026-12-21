@@ -12,6 +12,8 @@ import java.util.function.Supplier;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
+import org.springframework.http.ProblemDetail;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
@@ -42,6 +44,30 @@ public class IntegrationServiceClient implements ProviderReads {
 
     @Override
     public List<Balance> balances(CallContext context, String providerCode, String externalAccountId) {
+        try {
+            return readBalances(context, providerCode, externalAccountId);
+        } catch (ProviderReadException ex) {
+            if (ex.getCause() instanceof HttpServerErrorException failure && isIncomplete(failure)) {
+                // An empty balance list signals a response without usable data, unlike a transport failure.
+                return List.of();
+            }
+            throw ex;
+        }
+    }
+
+    private static boolean isIncomplete(HttpServerErrorException failure) {
+        if (failure.getStatusCode().value() != 502) {
+            return false;
+        }
+        try {
+            ProblemDetail problem = failure.getResponseBodyAs(ProblemDetail.class);
+            return problem != null && java.net.URI.create("urn:interwallets:integration:incomplete_response").equals(problem.getType());
+        } catch (RestClientException | IllegalStateException invalidBody) {
+            return false;
+        }
+    }
+
+    private List<Balance> readBalances(CallContext context, String providerCode, String externalAccountId) {
         List<Balance> balances = execute(providerCode, () -> rest.get()
                 .uri(ACCOUNT + "/balances", providerCode, externalAccountId)
                 .headers(headers -> DownstreamHeaders.relay(headers, context))

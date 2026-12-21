@@ -13,6 +13,7 @@ import com.interwallets.query.api.QueryResponses.ProviderAvailability;
 import com.interwallets.query.api.QueryResponses.ProviderBalances;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import io.micrometer.context.ContextSnapshotFactory;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -91,14 +92,18 @@ public class RemoteQueryReader implements QueryReader {
             ProviderBalances current = byProvider.computeIfAbsent(account.providerCode(), code -> new ProviderBalances(
                     code, account.providerName(), ProviderAvailability.OK, new ArrayList<>()));
             current.accounts().add(balance);
-            if (read.isEmpty() && ProviderAvailability.OK.equals(current.status())) {
+            if (read.isEmpty() || read.get().isEmpty()) {
+                // A missing read takes priority over incomplete data when both occur.
+                boolean incomplete = read.isPresent()
+                        && (current.status() == ProviderAvailability.OK || current.reason() != null);
                 byProvider.put(account.providerCode(), new ProviderBalances(
-                        current.providerId(), current.name(), ProviderAvailability.UNAVAILABLE, current.accounts()));
+                        current.providerId(), current.name(), ProviderAvailability.UNAVAILABLE, current.accounts(),
+                        incomplete ? "incomplete_response" : null));
             }
         }
         List<ProviderBalances> result = byProvider.values().stream()
                 .map(provider -> new ProviderBalances(
-                        provider.providerId(), provider.name(), provider.status(), List.copyOf(provider.accounts())))
+                        provider.providerId(), provider.name(), provider.status(), List.copyOf(provider.accounts()), provider.reason()))
                 .toList();
         return new BalanceSnapshot(now, result, BalanceTotals.of(result));
     }
@@ -156,10 +161,16 @@ public class RemoteQueryReader implements QueryReader {
             log.warn("Query budget exhausted before reading {} provider account(s)", accounts.size());
             return Collections.nCopies(accounts.size(), Optional.empty());
         }
+        // Capture once per query. Restore the caller's observation only for the lifetime of each task.
+        var snapshot = ContextSnapshotFactory.builder().build().captureAll();
         ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
         try {
             List<Future<T>> futures = accounts.stream()
-                    .map(account -> executor.submit(() -> read.apply(account)))
+                    .map(account -> executor.submit(() -> {
+                        try (var scope = snapshot.setThreadLocals()) {
+                            return read.apply(account);
+                        }
+                    }))
                     .toList();
             List<Optional<T>> results = new ArrayList<>(futures.size());
             for (int index = 0; index < futures.size(); index++) {

@@ -87,7 +87,9 @@ export function WalletBalances({
                     </p>
                     {unavailable && (
                       <p className="text-xs leading-4 font-medium text-error-text md:text-[13px] md:leading-4.25">
-                        Sin respuesta
+                        {provider.reason === "incomplete_response"
+                          ? "Respuesta incompleta"
+                          : "Sin respuesta"}
                       </p>
                     )}
                   </div>

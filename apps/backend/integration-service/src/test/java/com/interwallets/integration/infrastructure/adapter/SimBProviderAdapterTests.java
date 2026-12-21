@@ -91,7 +91,9 @@ class SimBProviderAdapterTests {
 
         assertThatThrownBy(() -> adapter.balances("B10001"))
                 .isInstanceOf(MalformedProviderResponse.class)
-                .hasMessageContaining("missing ledger_minor");
+                .hasMessageContaining("missing ledger_minor")
+                .extracting(error -> ((MalformedProviderResponse) error).code())
+                .isEqualTo("incomplete_response");
         assertThatThrownBy(() -> adapter.movements("B10001", null, null))
                 .isInstanceOf(MalformedProviderResponse.class)
                 .hasMessageContaining("invalid kind");

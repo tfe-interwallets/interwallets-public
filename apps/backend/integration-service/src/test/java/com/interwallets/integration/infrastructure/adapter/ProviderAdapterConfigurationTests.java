@@ -54,7 +54,8 @@ class ProviderAdapterConfigurationTests {
         DefaultListableBeanFactory beans = new DefaultListableBeanFactory();
         beans.registerSingleton("restClientBuilder", RestClient.builder());
         return new ProviderAdapterConfiguration(
-                properties, beans.getBeanProvider(RestClient.Builder.class), retries, circuitBreakers);
+                properties, beans.getBeanProvider(RestClient.Builder.class),
+                io.micrometer.observation.ObservationRegistry.NOOP, retries, circuitBreakers);
     }
 
     private static ProviderProperties.Provider provider(String baseUrl, String instance) {

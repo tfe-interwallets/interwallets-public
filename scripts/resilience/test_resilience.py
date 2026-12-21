@@ -20,6 +20,17 @@ class ResilienceTests(unittest.TestCase):
     def classify(self):
         return runner.classify_balances(200, self.snapshot, "E7-datos-desactualizados")[0]
 
+    def test_e8_requires_a_specific_reason_and_null_amounts(self):
+        sample = Path(__file__).resolve().parents[2] / "docs/results/oe6/2026-12-20-extra-ae9feb6/incomplete.json"
+        data = json.loads(sample.read_text(encoding="utf-8"))
+        scenario = "E8-respuesta-incompleta"
+        self.assertEqual("incorrecta", runner.classify_balances(200, data, scenario)[0])
+        provider = next(p for p in data["providers"] if p["providerId"] == "sim-b")
+        provider["reason"] = "incomplete_response"
+        self.assertEqual("parcial", runner.classify_balances(200, data, scenario)[0])
+        provider["accounts"][0]["cents"] = 0
+        self.assertEqual("incorrecta", runner.classify_balances(200, data, scenario)[0])
+
     def test_historical_totals_including_stale_accounts_are_incorrect(self):
         self.assertEqual("incorrecta", self.classify())
 
