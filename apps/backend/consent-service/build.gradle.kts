@@ -1,3 +1,6 @@
+import java.security.SecureRandom
+import java.util.HexFormat
+
 plugins {
     id("org.springframework.boot")
 }
@@ -22,10 +25,17 @@ dependencies {
     implementation("org.springframework.cloud:spring-cloud-starter-netflix-eureka-client")
     implementation("org.springframework.cloud:spring-cloud-starter-stream-kafka")
     // Boot 4 ships tracing/OTel auto-configuration in a dedicated starter.
-    implementation("org.springframework.boot:spring-boot-starter-opentelemetry")
+    implementation(project(":backend:common-tracing"))
 
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
     testImplementation("org.testcontainers:testcontainers-postgresql")
     // Architecture rules (P6 #20): protects the hexagonal layering of this reference service.
     testImplementation("com.tngtech.archunit:archunit-junit5:1.5.1")
+}
+
+// Each test process uses disposable databases and an independent key.
+tasks.test {
+    doFirst {
+        environment("CONSENT_REFERENCE_KEY", HexFormat.of().formatHex(SecureRandom().generateSeed(32)))
+    }
 }

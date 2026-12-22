@@ -116,7 +116,7 @@ public final class QueryResponses {
     /**
      * One movement.
      *
-     * @param id {@code <providerId>:<provider movement id>}
+     * @param id opaque public movement identifier, stable for the same link and provider
      */
     public record Movement(
             String id,

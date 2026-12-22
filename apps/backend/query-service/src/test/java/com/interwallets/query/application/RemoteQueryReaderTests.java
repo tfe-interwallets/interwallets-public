@@ -30,6 +30,7 @@ import org.springframework.http.converter.HttpMessageConversionException;
 import org.springframework.web.server.ResponseStatusException;
 
 class RemoteQueryReaderTests {
+    private static final MovementIds IDS = new MovementIds(System.getenv("QUERY_MOVEMENT_KEY"));
 
     private static final Instant NOW = Instant.parse("2026-12-12T12:00:00Z");
     private static final CallContext CONTEXT = new CallContext("token", "corr-1");
@@ -162,8 +163,8 @@ class RemoteQueryReaderTests {
                         com.interwallets.query.api.QueryResponses.Movement::cents,
                         com.interwallets.query.api.QueryResponses.Movement::kind)
                 .containsExactly(
-                        org.assertj.core.groups.Tuple.tuple("sim-b:B-TXN-0002", -52_000L, MovementKind.DEBIT),
-                        org.assertj.core.groups.Tuple.tuple("sim-a:A-MOV-0001", 50_000L, MovementKind.CREDIT));
+                        org.assertj.core.groups.Tuple.tuple(IDS.publicId(B_USD, "B-TXN-0002"), -52_000L, MovementKind.DEBIT),
+                        org.assertj.core.groups.Tuple.tuple(IDS.publicId(A_ARS, "A-MOV-0001"), 50_000L, MovementKind.CREDIT));
         assertThat(history.movements().getFirst().accountId()).isEqualTo("uuid-b1");
         assertThat(history.movements().get(1).title()).isEqualTo("Crédito");
         assertThat(history.accounts()).hasSize(2);
@@ -204,7 +205,7 @@ class RemoteQueryReaderTests {
                 return super.balances(context, providerCode, externalAccountId);
             }
         };
-        RemoteQueryReader reader = new RemoteQueryReader(slowConsent, reads, properties(Duration.ofMillis(350)), clock());
+        RemoteQueryReader reader = new RemoteQueryReader(slowConsent, reads, properties(Duration.ofMillis(350)), clock(), IDS);
         long start = System.nanoTime();
 
         BalanceSnapshot snapshot = reader.balances(CONTEXT);
@@ -228,7 +229,7 @@ class RemoteQueryReaderTests {
                 return super.balances(context, providerCode, externalAccountId);
             }
         };
-        RemoteQueryReader reader = new RemoteQueryReader(slowConsent, reads, properties(Duration.ofMillis(60)), clock());
+        RemoteQueryReader reader = new RemoteQueryReader(slowConsent, reads, properties(Duration.ofMillis(60)), clock(), IDS);
 
         BalanceSnapshot snapshot = reader.balances(CONTEXT);
 
@@ -269,7 +270,7 @@ class RemoteQueryReaderTests {
         ConsentAccounts down = context -> {
             throw new DownstreamUnavailableException("down", null);
         };
-        RemoteQueryReader reader = new RemoteQueryReader(down, working(), properties(Duration.ofSeconds(1)), clock());
+        RemoteQueryReader reader = new RemoteQueryReader(down, working(), properties(Duration.ofSeconds(1)), clock(), IDS);
 
         assertThatThrownBy(() -> reader.balances(CONTEXT)).isInstanceOf(DownstreamUnavailableException.class);
     }
@@ -308,11 +309,11 @@ class RemoteQueryReaderTests {
                 URI.create("http://consent"), URI.create("http://integration"), 2);
 
         MovementHistory history =
-                new RemoteQueryReader(context -> List.of(A_ARS), many, capped, clock()).movements(CONTEXT, null, null);
+                new RemoteQueryReader(context -> List.of(A_ARS), many, capped, clock(), IDS).movements(CONTEXT, null, null);
 
         assertThat(history.movements())
                 .extracting(com.interwallets.query.api.QueryResponses.Movement::id)
-                .containsExactly("sim-a:A-MOV-2", "sim-a:A-MOV-3");
+                .containsExactly(IDS.publicId(A_ARS, "A-MOV-2"), IDS.publicId(A_ARS, "A-MOV-3"));
     }
 
     @Test
@@ -335,7 +336,7 @@ class RemoteQueryReaderTests {
     }
 
     private static RemoteQueryReader reader(List<LinkedAccount> accounts, ProviderReads reads, Duration budget) {
-        return new RemoteQueryReader(context -> accounts, reads, properties(budget), clock());
+        return new RemoteQueryReader(context -> accounts, reads, properties(budget), clock(), IDS);
     }
 
     private static QueryProperties properties(Duration budget) {

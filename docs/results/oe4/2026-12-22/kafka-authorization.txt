@@ -1,0 +1,21 @@
+T-12 denied user=audit topic=gateway.access
+T-12 denied user=audit topic=audit.events
+T-12 denied user=audit topic=transfer.events
+T-12 denied user=consent topic=gateway.access
+T-12 denied user=consent topic=transfer.events
+T-12 denied user=transfer topic=gateway.access
+T-12 denied user=transfer topic=audit.events
+T-12 denied user=gateway topic=audit.events
+T-12 denied user=gateway topic=transfer.events
+T-12 rejected=9 partitionsUnchanged=7
+T-12 authorized=3 readBack=3 unexpected=0
+T-12 logged user=audit topic=audit.events operation=WRITE request=Produce
+T-12 logged user=gateway topic=audit.events operation=DESCRIBE request=Metadata
+T-12 logged user=transfer topic=audit.events operation=DESCRIBE request=Metadata
+T-12 logged user=audit topic=gateway.access operation=WRITE request=Produce
+T-12 logged user=transfer topic=gateway.access operation=DESCRIBE request=Metadata
+T-12 logged user=consent topic=gateway.access operation=DESCRIBE request=Metadata
+T-12 logged user=audit topic=transfer.events operation=WRITE request=Produce
+T-12 logged user=gateway topic=transfer.events operation=DESCRIBE request=Metadata
+T-12 logged user=consent topic=transfer.events operation=DESCRIBE request=Metadata
+T-12 logged=9 recoveredAfterReplacement=9 mode=600

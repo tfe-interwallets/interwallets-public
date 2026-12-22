@@ -34,8 +34,10 @@ spring:
           issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/interwallets}
   cloud:
     function:
-      # Empty by default: the consumer bean is conditional on this property, so no Kafka
-      # connection is attempted at startup. Set KAFKA_FUNCTIONS=auditEvents to activate it.
+      # Empty by default, so no Kafka connection is attempted at startup. Each consumer bean is
+      # created by its own property and bound when listed here:
+      #   transferEvents: APP_TRANSFER_INTEGRATED=true + KAFKA_FUNCTIONS=transferEvents
+      #   both:           APP_AUDIT_EVENTS_ENABLED=true + KAFKA_FUNCTIONS=transferEvents;auditEvents
       definition: ${KAFKA_FUNCTIONS:}
     stream:
       kafka:
@@ -49,11 +51,14 @@ spring:
           consumer:
             max-attempts: 2147483647
             back-off-max-interval: 30000
-        # TODO: implement the auditEvents consumer (append-only insert + hash chain).
+        # auditEvents: append-only insert with masked resource_ref (C2); hash chain pending (C5).
         auditEvents-in-0:
           destination: audit.events
           group: audit-service
           content-type: application/json
+          consumer:
+            max-attempts: 2147483647
+            back-off-max-interval: 30000
   jackson:
     deserialization:
       fail-on-unknown-properties: false
@@ -73,7 +78,7 @@ management:
         include: health,info
   endpoint:
     health:
-      show-details: when_authorized
+      show-details: never
   tracing:
     sampling:
       probability: ${TRACING_SAMPLE_RATE:1.0}

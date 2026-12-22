@@ -32,10 +32,25 @@ spring:
       # connection is attempted at startup. Set KAFKA_FUNCTIONS=userDeleted to activate it.
       definition: ${KAFKA_FUNCTIONS:}
     stream:
+      binding-retry-interval: 0
       kafka:
         binder:
           brokers: ${KAFKA_BROKERS:localhost:29092}
+          required-acks: all
+        bindings:
+          auditEvents-out-0:
+            producer:
+              sync: true
+              message-key-expression: "headers['auditKey']"
+              configuration:
+                enable.idempotence: true
+                max.block.ms: 5000
+                request.timeout.ms: 5000
+                delivery.timeout.ms: 15000
       bindings:
+        auditEvents-out-0:
+          destination: audit.events
+          content-type: application/json
         # TODO: implement the userDeleted consumer (revoke links, delete credentials).
         userDeleted-in-0:
           destination: user.events
@@ -60,7 +75,7 @@ management:
         include: health,info
   endpoint:
     health:
-      show-details: when_authorized
+      show-details: never
   tracing:
     sampling:
       probability: ${TRACING_SAMPLE_RATE:1.0}

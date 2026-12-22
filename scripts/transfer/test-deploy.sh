@@ -13,6 +13,16 @@ expect_rejection() {
 
 compose_files=(compose.yml compose.production.yml)
 TRANSFER_MODE=off
+CONSENT_REFERENCE_KEY=$(openssl rand -hex 32)
+TRANSFER_REFERENCE_KEY=$(openssl rand -hex 32)
+QUERY_MOVEMENT_KEY=$(openssl rand -hex 32)
+QUERY_MOVEMENT_KEY= expect_rejection "missing movement key"
+QUERY_MOVEMENT_KEY=bad expect_rejection "malformed movement key"
+QUERY_MOVEMENT_KEY="${CONSENT_REFERENCE_KEY^^}" expect_rejection "movement key reused from consent"
+QUERY_MOVEMENT_KEY="${TRANSFER_REFERENCE_KEY^^}" expect_rejection "movement key reused from transfer"
+CONSENT_REFERENCE_KEY= expect_rejection "missing reference key"
+TRANSFER_REFERENCE_KEY=bad expect_rejection "malformed reference key"
+TRANSFER_REFERENCE_KEY="${CONSENT_REFERENCE_KEY^^}" expect_rejection "reused reference key"
 configure_transfers
 [[ ${#compose_files[@]} == 2 ]]
 TRANSFER_MODE=prepare
@@ -32,12 +42,18 @@ unset IW_BROKER_ADMIN
 expect_rejection "missing credentials"
 IW_BROKER_ADMIN=$(openssl rand -hex 32)
 IW_BROKER_TRANSFER=$(openssl rand -hex 32)
+IW_BROKER_CONSENT=$(openssl rand -hex 32)
+IW_BROKER_GATEWAY=$(openssl rand -hex 32)
 IW_BROKER_AUDIT=$(openssl rand -hex 32)
 TRANSFER_CLIENT_SECRET=$(openssl rand -hex 32)
 TRANSFER_GRANT_PRIVATE_KEY=$(openssl genpkey -algorithm ED25519 -outform DER | openssl base64 -A)
 TRANSFER_GRANT_PUBLIC_KEY=$(printf '%s' "$TRANSFER_GRANT_PRIVATE_KEY" | openssl base64 -d -A |
   openssl pkey -inform DER -pubout -outform DER | openssl base64 -A)
 IW_BROKER_AUDIT="$IW_BROKER_ADMIN" expect_rejection "credential reuse"
+IW_BROKER_CONSENT="$IW_BROKER_TRANSFER" expect_rejection "consent credential reuse"
+IW_BROKER_CONSENT= expect_rejection "missing consent credential"
+IW_BROKER_GATEWAY="$IW_BROKER_AUDIT" expect_rejection "gateway credential reuse"
+IW_BROKER_GATEWAY= expect_rejection "missing gateway credential"
 TRANSFER_GRANT_PUBLIC_KEY=invalid expect_rejection "wrong public key"
 TRANSFER_GRANT_PRIVATE_KEY=invalid expect_rejection "wrong private key"
 

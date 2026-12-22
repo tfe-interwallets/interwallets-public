@@ -1,0 +1,47 @@
+# HTTPS edge for InterWallets. Caddy obtains and renews the Let's Encrypt
+# certificates automatically and redirects HTTP to HTTPS.
+# Domains come from deploy/.env through the Compose environment.
+
+(common) {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+	log {
+		output stdout
+		format console
+	}
+}
+
+# Web app and BFF. The API gateway is never published: Next.js calls it on the
+# internal network, so the browser only sees same-origin requests (no CORS).
+{$APP_DOMAIN} {
+	import common
+	header X-Frame-Options "DENY"
+	reverse_proxy https://web:3443 {
+		transport http {
+			tls_trust_pool file /run/ca.crt
+		}
+	}
+}
+
+# Keycloak. Login, token and JWKS endpoints are public; the admin console is
+# only reachable from ADMIN_ALLOWED_CIDRS (default: nobody from outside).
+{$AUTH_DOMAIN} {
+	import common
+
+	@admin {
+		path /admin /admin/*
+		not remote_ip {$ADMIN_ALLOWED_CIDRS:127.0.0.1/32}
+	}
+	respond @admin 404
+
+	reverse_proxy https://keycloak:{$IW_KEYCLOAK_TLS_PORT:8443} {
+		transport http {
+			tls_trust_pool file /run/ca.crt
+		}
+	}
+}

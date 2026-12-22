@@ -8,6 +8,7 @@ include(
     "backend:keycloak-otp",
     "backend:common-model",
     "backend:common-security",
+    "backend:common-tracing",
     "backend:eureka-server",
     "backend:api-gateway",
     "backend:consent-service",
@@ -25,6 +26,7 @@ include(
 project(":backend:keycloak-otp").projectDir = file("apps/backend/keycloak-otp")
 project(":backend:common-model").projectDir = file("apps/backend/common-model")
 project(":backend:common-security").projectDir = file("apps/backend/common-security")
+project(":backend:common-tracing").projectDir = file("apps/backend/common-tracing")
 project(":backend:eureka-server").projectDir = file("apps/backend/eureka-server")
 project(":backend:api-gateway").projectDir = file("apps/backend/api-gateway")
 project(":backend:consent-service").projectDir = file("apps/backend/consent-service")

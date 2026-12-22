@@ -1,0 +1,34 @@
+services:
+  eureka-server:
+    healthcheck:
+      test: ["CMD", "curl", "--cacert", "/run/ca.crt", "-fsS", "--max-time", "4", "-o", "/dev/null", "https://eureka-server:8761/actuator/health"]
+  api-gateway:
+    healthcheck:
+      test: ["CMD", "curl", "--cacert", "/run/ca.crt", "-fsS", "--max-time", "4", "-o", "/dev/null", "https://api-gateway:8080/actuator/health"]
+  consent-service:
+    healthcheck:
+      test: ["CMD", "curl", "--cacert", "/run/ca.crt", "-fsS", "--max-time", "4", "-o", "/dev/null", "https://consent-service:8082/actuator/health"]
+  transfer-service:
+    healthcheck:
+      test: ["CMD", "curl", "--cacert", "/run/ca.crt", "-fsS", "--max-time", "4", "-o", "/dev/null", "https://transfer-service:8083/actuator/health"]
+  integration-service:
+    healthcheck:
+      test: ["CMD", "curl", "--cacert", "/run/ca.crt", "-fsS", "--max-time", "4", "-o", "/dev/null", "https://integration-service:8084/actuator/health"]
+  query-service:
+    healthcheck:
+      test: ["CMD", "curl", "--cacert", "/run/ca.crt", "-fsS", "--max-time", "4", "-o", "/dev/null", "https://query-service:8085/actuator/health"]
+  audit-service:
+    healthcheck:
+      test: ["CMD", "curl", "--cacert", "/run/ca.crt", "-fsS", "--max-time", "4", "-o", "/dev/null", "https://audit-service:8086/actuator/health"]
+  sim-a:
+    healthcheck:
+      test: ["CMD", "curl", "--cacert", "/run/ca.crt", "-fsS", "--max-time", "4", "-o", "/dev/null", "https://sim-a:9101/health"]
+  sim-b:
+    healthcheck:
+      test: ["CMD", "curl", "--cacert", "/run/ca.crt", "-fsS", "--max-time", "4", "-o", "/dev/null", "https://sim-b:9102/health"]
+  sim-c:
+    healthcheck:
+      test: ["CMD", "curl", "--cacert", "/run/ca.crt", "-fsS", "--max-time", "4", "-o", "/dev/null", "https://sim-c:9103/health"]
+  caddy:
+    volumes:
+      - "${IW_TLS_DIR:-./tls}/ca.crt:/run/ca.crt:ro"

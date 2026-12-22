@@ -1,4 +1,4 @@
-﻿# InterWallets · Backend
+# InterWallets · Backend
 
 Esqueleto del backend de InterWallets: esqueleto compilable, configuración, modelos de datos,
 migraciones y seguridad base. **No contiene lógica de negocio**: los casos de uso están marcados
@@ -332,7 +332,7 @@ Decisiones:
   (`ProviderCatalog`), detrás de `ProviderAccountsPort`. Todos los usuarios ven las mismas cuentas
   hasta que integration-service exponga sus endpoints.
 
-- La auditoría es provisional: un log estructurado `interwallets.audit.consent` marcado `[AUDITORIA-PENDIENTE]`.
+- La vinculación, renovación, revocación y detección de vencimiento guardan un evento en la misma transacción. El mensaje `interwallets.audit.consent` se emite tras la confirmación.
 
 Pendientes de consent-service: ver `docs/implementation/consent-ms-build1/consent-service-v1-review.md` §7.
 
@@ -352,7 +352,7 @@ Flyway corre al arrancar cada servicio con `spring.jpa.hibernate.ddl-auto=valida
 
 | Servicio | Tablas |
 | --- | --- |
-| consent | `provider_link`, `consent`, `linked_account`, `provider_credential` |
+| consent | `provider_link`, `consent`, `linked_account`, `provider_credential`, `consent_audit_event`, `consent_audit_delivery` |
 | transfer | `transfer_order`, `transfer_leg`, `idempotency_record`, `outbox_event` |
 | integration | `provider`, `provider_capability` (+ semilla sim-a/b/c) |
 | audit | `audit_event` |
@@ -374,21 +374,24 @@ La migración revoca `UPDATE`, `DELETE` y `TRUNCATE` sobre `audit_event` para `a
 restricción la impone PostgreSQL, no solo la aplicación. El password del rol llega por el
 placeholder Flyway `audit_app_password` (`AUDIT_APP_DB_PASSWORD`), nunca desde el repositorio.
 
-## 11. Eventos (solo declarados)
+## 11. Eventos y auditoría
 
 | Tópico | Productor / consumidor | Binding |
 | --- | --- | --- |
 | `transfer.events` | transfer-service (outbox) | `transferEvents-out-0` |
-| `audit.events` | audit-service | `auditEvents-in-0` |
+| `audit.events` | consent-service → audit-service | `auditEvents-out-0` → `auditEvents-in-0` |
 | `user.events` | consent-service (`UserDeleted`) | `userDeleted-in-0` |
 
-Las funciones están implementadas como stubs. Para activarlas, definir `KAFKA_FUNCTIONS` con el
-nombre exacto de la función (`auditEvents` o `userDeleted`) en el servicio correspondiente. Por
-defecto queda vacío y el bean consumidor ni siquiera se registra, así que el esqueleto arranca sin
-intentar conectarse a Kafka.
+`userDeleted` sigue siendo un stub: para activarlo, definir `KAFKA_FUNCTIONS=userDeleted` en
+consent-service. En audit-service, `auditEvents` guarda los eventos con `resource_ref` enmascarado
+(C2). Su bean se crea con `APP_AUDIT_EVENTS_ENABLED=true`, como `transferEvents` con
+`APP_TRANSFER_INTEGRATED=true`, y se conecta agregándolo a `KAFKA_FUNCTIONS`
+(`transferEvents;auditEvents`). Por defecto `KAFKA_FUNCTIONS` queda vacío y el bean no se
+registra, así que el servicio arranca sin intentar conectarse a Kafka.
 
-El publicador de outbox (`OutboxPublisher`) está programado pero vacío (`TODO`): no publica ni
-marca `published_at` todavía.
+El perfil integrado activa `APP_CONSENT_AUDIT_PUBLISH`. Cada evento pendiente se envía a Kafka con su propio identificador. Tras el acuse se guarda un recibo en `consent_audit_delivery`. El consumidor conserva una sola fila por identificador aunque se repita el envío. Sin Kafka queda el historial local en PostgreSQL.
+
+Los accesos se consultan en Keycloak y los rechazos HTTP en el registro `interwallets.audit.access` del gateway. Consultá el [contrato y la guía de verificación](../../docs/implementation/consent-access-audit.md).
 
 ## 12. Simuladores
 
@@ -456,7 +459,7 @@ Los valores son provisionales (`TODO`: ajustar tras la corrida piloto). El retry
   consent-service; quedan sus pendientes de la sección 9.)
 - Reemplazar el catálogo local de cuentas de consent-service por un cliente de integration-service.
 - Implementar el consumidor `UserDeleted` (revocar vínculos y borrar credenciales).
-- Implementar la cadena de hash de auditoría y el enmascaramiento de `resource_ref`.
+- Evaluar la cadena de hashes como refuerzo de la auditoría.
 - Completar los clientes de query-service (RestClient load-balanced, propagación de Bearer y
   correlation id).
 - Contratos de API (OpenAPI) y tests de contrato entre servicios/simuladores.

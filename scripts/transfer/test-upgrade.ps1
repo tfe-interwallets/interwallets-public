@@ -54,13 +54,21 @@ VALUES (gen_random_uuid(), 'test', gen_random_uuid(), gen_random_uuid(), 100, 'A
 SELECT count(*) = 1 FROM transfer_order
 WHERE amount = 100 AND status = 'COMPLETED' AND NOT credit_reconfirmation_required;
 '@
+    $link = @'
+INSERT INTO provider_link(id, user_sub, provider_code, status, linked_at)
+VALUES (gen_random_uuid(), 'existing-user', 'sim-a', 'LINKED', now());
+'@
+    Test-Upgrade 'consent-service' 2 $link @'
+SELECT count(*) = 1 AND NOT EXISTS (SELECT FROM consent_audit_event)
+FROM provider_link WHERE user_sub = 'existing-user' AND status = 'LINKED';
+'@
     $event = @'
 INSERT INTO audit_event(id, occurred_at, action, outcome, hash)
 VALUES (gen_random_uuid(), now(), 'test', 'OK', 'test');
 '@
     Test-Upgrade 'audit-service' 1 $event @'
 SELECT count(*) = 1 AND NOT has_table_privilege('audit_app','audit_event','UPDATE')
-FROM audit_event WHERE event_sequence IS NULL;
+FROM audit_event WHERE event_sequence IS NULL AND actor_sub IS NULL;
 '@
 } finally {
     docker stop $project | Out-Null

@@ -4,9 +4,18 @@ param(
     [switch]$PackagedOtp,
     [switch]$Concurrency,
     [switch]$Demo,
+    [switch]$AuditEvidence,
+    [switch]$PrivacyEvidence,
     [string]$TimingsPath
 )
 $ErrorActionPreference = 'Stop'
+if ($PrivacyEvidence) {
+    if ($Scenario -ne 'All') { throw 'T-05 requiere -Scenario All' }
+    $AuditEvidence = $true
+}
+if ($AuditEvidence -and ($Demo -or $Concurrency)) {
+    throw 'La verificación de auditoría requiere transferencias integradas sin concurrencia.'
+}
 if ($Concurrency -and ($Demo -or $Scenario -ne 'All')) {
     throw 'La prueba de concurrencia requiere -Scenario All sin -Demo.'
 }
@@ -33,6 +42,7 @@ $overrides = @('-f', 'deploy/scripts/compose-tests/compose.transfer-test.yml')
 if (!$Demo) {
     $overrides += @('-f', 'deploy/compose.transfer-kafka.yml', '-f', 'deploy/compose.transfer.yml')
 }
+$overrides += @('-f', 'deploy/compose.tls.yml')
 
 function Invoke-Stack {
     $model | docker compose --project-directory $root -p $project -f - @overrides @args
@@ -44,10 +54,66 @@ function Read-Database([string]$db,[string]$query) {
     return $answer
 }
 
+function Test-Transport {
+    $js = Get-Content "$PSScriptRoot/check-transport.cjs" -Raw
+    $mode = if ($Demo) { 'demo' } else { 'active' }
+    docker exec "$project-web-1" node -e $js $env:KEYCLOAK_PORT $mode
+    if ($LASTEXITCODE) { throw 'Falló la comprobación TLS de la red de aplicación' }
+    if (!$Demo) {
+        docker run --rm --network "${project}_transfer-events" --mount "type=bind,source=$env:IW_TLS_DIR/ca.crt,target=/run/ca.crt,readonly" --entrypoint /usr/local/bin/node iwtransferverify-web:latest -e $js private
+        if ($LASTEXITCODE) { throw 'Falló TLS en el broker privado' }
+    }
+    $channels = Read-Database consent "SELECT count(*),count(*) FILTER (WHERE ssl),count(DISTINCT datname) FROM pg_stat_ssl JOIN pg_stat_activity USING(pid) WHERE client_addr IS NOT NULL"
+    $minimum = if ($Demo) { 5 } else { 8 }
+    if ($channels -notmatch '^(\d+)\|(\d+)\|(\d+)$' -or $Matches[1] -ne $Matches[2] -or [int]$Matches[3] -lt $minimum) {
+        throw 'Falta cobertura TLS en PostgreSQL'
+    }
+    $summary = "RNF04 postgresTCP=$($Matches[1]) encrypted=$($Matches[2]) databases=$($Matches[3])"
+    $denial = docker exec "$project-postgres-1" psql 'host=postgres user=postgres dbname=postgres sslmode=disable' -w -At -c 'SELECT 1' 2>&1
+    if (!$LASTEXITCODE -or ($denial -join ' ') -notmatch 'pg_hba.conf rejects connection') {
+        throw 'No se confirmó el rechazo de PostgreSQL sin TLS'
+    }
+    Write-Host "$summary postgresPlainRejected=true"
+}
+
+function Test-GatewayArchive {
+    # Read only this disposable project's topic, as the audit principal. Never echo the records.
+    $broker = "$project-transfer-kafka-1"
+    $topic = docker exec $broker /opt/kafka/bin/kafka-configs.sh --bootstrap-server transfer-kafka:9092 --command-config /tmp/admin.properties --entity-type topics --entity-name gateway.access --describe
+    if ($LASTEXITCODE -or ($topic -join ' ') -notmatch 'retention.ms=2592000000\b' -or
+        ($topic -join ' ') -notmatch 'cleanup.policy=delete') { throw 'Retención del archivo incorrecta' }
+    $offset = docker exec $broker /opt/kafka/bin/kafka-get-offsets.sh --bootstrap-server transfer-kafka:9092 --command-config /tmp/admin.properties --topic gateway.access --time latest
+    if ($LASTEXITCODE -or $offset -notmatch '^gateway\.access:0:(\d+)$') { throw 'Falta el archivo del gateway' }
+    $size = [int]$Matches[1]
+    if ($size -lt 1) { throw 'El gateway no archivó el rechazo' }
+    docker restart "$project-api-gateway-1" | Out-Null
+    if ($LASTEXITCODE) { throw 'Falló el reinicio del gateway' }
+    $reader = @'
+set -eu
+umask 077
+cfg=$(mktemp)
+trap 'rm -f "$cfg"' EXIT
+printf 'security.protocol=SASL_SSL\nsasl.mechanism=PLAIN\nsasl.jaas.config=org.apache.kafka.common.security.plain.PlainLoginModule required username="audit" password="%s";\n' "$IW_BROKER_AUDIT" > "$cfg"
+/opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server transfer-kafka:9092 --consumer.config "$cfg" --group audit-gateway-v1 --topic gateway.access --from-beginning --consumer-property enable.auto.commit=false --max-messages "$1" --timeout-ms 15000
+'@
+    $records = @(docker exec -e IW_BROKER_AUDIT $broker bash -ec ($reader.Replace("`r","")) bash $size)
+    if ($LASTEXITCODE -or $records.Count -ne $size) { throw 'No se pudo recuperar el archivo tras el reinicio' }
+    if (@($records -notmatch '^access_audit at=\S+ sub=(unknown|[a-f0-9-]{36}) method=[A-Z]+ area=[a-z]+ status=40[13] request=[a-zA-Z0-9-]+$').Count) {
+        throw 'Formato inesperado en los rechazos archivados'
+    }
+    if (!($records -match 'status=401 ') -or ($Scenario -eq 'All' -and !($records -match 'status=403 '))) {
+        throw 'No se encontraron los rechazos previstos'
+    }
+    Write-Host "OE4 gatewayArchive=$size retentionDays=30 recoveredAfterRestart=true"
+}
+
 $env:WEB_PORT = New-LoopbackPort
 $env:KEYCLOAK_PORT = New-LoopbackPort
-$env:WEB_PUBLIC_URL = "http://localhost:$env:WEB_PORT"
-$env:KEYCLOAK_PUBLIC_URL = "http://keycloak:$env:KEYCLOAK_PORT"
+$env:WEB_PUBLIC_URL = "https://localhost:$env:WEB_PORT"
+$env:KEYCLOAK_PUBLIC_URL = "https://keycloak:$env:KEYCLOAK_PORT"
+$env:IW_KEYCLOAK_TLS_PORT = $env:KEYCLOAK_PORT
+$env:IW_TLS_DIR = Join-Path ([IO.Path]::GetTempPath()) $project
+$env:IW_TLS_WEB_MODULE = (Resolve-Path deploy/scripts/web-tls.cjs).Path
 $env:IW_REALM_DIR = "$root/apps/backend/docker/transfer-realm"
 $realm = Get-Content -Raw "$env:IW_REALM_DIR/realm-interwallets.json" | ConvertFrom-Json
 $env:TRANSFER_PRIMARY_SUBJECT = ($realm.users | Where-Object username -eq 'wallet.user').id
@@ -55,9 +121,13 @@ $env:TRANSFER_SECONDARY_SUBJECT = ($realm.users | Where-Object username -eq 'wal
 $env:TRANSFER_READER_SUBJECT = ($realm.users | Where-Object username -eq 'wallet.reader').id
 $env:TRANSFER_INTEGRATED = (!$Demo).ToString().ToLowerInvariant()
 $env:KAFKA_FUNCTIONS = ''
+$env:CONSENT_REFERENCE_KEY = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+$env:QUERY_MOVEMENT_KEY = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+$env:TRANSFER_REFERENCE_KEY = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+$env:ACCESS_RETENTION_MS = '2592000000'
 $env:IW_PLAYWRIGHT = Join-Path (npm root -g) '@playwright/cli/node_modules/playwright'
 foreach ($name in 'AUTH_SECRET','TRANSFER_CLIENT_SECRET','KEYCLOAK_ADMIN_PASSWORD','INTERWALLETS_WEB_CLIENT_SECRET',
-        'INTERWALLETS_TEST_USER_PASSWORD','IW_BROKER_ADMIN','IW_BROKER_TRANSFER','IW_BROKER_AUDIT') {
+        'INTERWALLETS_TEST_USER_PASSWORD','IW_BROKER_ADMIN','IW_BROKER_TRANSFER','IW_BROKER_CONSENT','IW_BROKER_GATEWAY','IW_BROKER_AUDIT') {
     [Environment]::SetEnvironmentVariable($name,[guid]::NewGuid().ToString('N'),'Process')
 }
 $keys = node -e "const k=require('crypto').generateKeyPairSync('ed25519');for(const [n,type] of [['privateKey','pkcs8'],['publicKey','spki']])console.log(k[n].export({format:'der',type}).toString('base64'))"
@@ -104,23 +174,52 @@ foreach ($name in $config.services.Keys) {
         }
     }
 }
+$traced = @('api-gateway','consent-service','query-service','integration-service','transfer-service','audit-service','sim-a','sim-b','sim-c')
+if ($PrivacyEvidence) {
+    foreach ($name in $traced) {
+        $settings = $config.services[$name].environment
+        $settings.TRACING_EXPORT_ENABLED = 'true'
+        $settings.TRACING_SAMPLE_RATE = '1.0'
+        $settings.MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT = "https://web:4318/v1/traces/$name"
+        $settings.MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_SCHEDULEDELAY = '1s'
+    }
+}
 $model = ($config | ConvertTo-Json -Depth 60 -Compress)
 Write-Host "Proyecto aislado $project"
 try {
+    New-Item -ItemType Directory -Path $env:IW_TLS_DIR -ErrorAction Stop | Out-Null
+    (Get-Content deploy/scripts/issue-tls.sh -Raw).Replace("`r","") | docker run -i --rm --network none --tmpfs /tmp -e APP_DOMAIN=localhost -e AUTH_DOMAIN=keycloak --mount "type=bind,source=$env:IW_TLS_DIR,target=/out" eclipse-temurin:25.0.5.1_2-jre-noble bash -s
+    if ($LASTEXITCODE) { throw 'Falló la emisión de certificados efímeros' }
+    $env:NODE_EXTRA_CA_CERTS = Join-Path $env:IW_TLS_DIR 'ca.crt'
     Invoke-Stack up -d --no-build --wait --wait-timeout 360
+    if ($PrivacyEvidence) {
+        $privacyScript = Get-Content "$PSScriptRoot/privacy-check.js" -Raw
+        docker exec -d "$project-web-1" node -e $privacyScript traces
+        if ($LASTEXITCODE) { throw 'Falló el inicio del receptor de trazas T-05' }
+    }
     Start-Sleep -Seconds 22
-    $response = Invoke-WebRequest "$env:WEB_PUBLIC_URL/api/bff/transfers/accounts" -SkipHttpErrorCheck
-    if ($response.StatusCode -ne 401) { throw 'La ruta de cuentas debe exigir autenticación' }
+    Test-Transport
+    if ($PrivacyEvidence) {
+        Invoke-Stack exec -T web node -e "fetch('https://sim-c:9003/api/cuentas/10001/saldo').then(r=>process.exit(r.ok?0:1))"
+    }
+    node -e "fetch(process.env.WEB_PUBLIC_URL+'/api/bff/transfers/accounts').then(r=>process.exit(r.status===401?0:1))"
+    if ($LASTEXITCODE) { throw 'La ruta de cuentas debe exigir autenticación' }
+    if ($AuditEvidence) {
+        $probe = "fetch('https://api-gateway:8080/api/transfers/accounts').then(r=>process.exit(r.status===401?0:1))"
+        Invoke-Stack exec -T web node -e $probe
+    }
     $options = if ($Concurrency) { 'concurrency' } else { 'standard' }
     $previousTimings = $env:IW_TRANSFER_TIMINGS
     $tempTimings = Join-Path ([IO.Path]::GetTempPath()) "$project.json"
     try {
         $env:IW_TRANSFER_TIMINGS = if ($TimingsPath) { $tempTimings } else { $null }
-        $ids = @(node "$PSScriptRoot/transfer-flow.js" $Scenario $options)
+        $auditMode = if ($PrivacyEvidence) { 'privacy' } elseif ($AuditEvidence) { 'audit' } else { 'normal' }
+        $ids = @(node "$PSScriptRoot/transfer-flow.js" $Scenario $options $auditMode)
     } finally {
         $env:IW_TRANSFER_TIMINGS = $previousTimings
     }
-    if ($LASTEXITCODE -ne 0) { throw 'Falló el recorrido del navegador' }
+    $responseFinding = $PrivacyEvidence -and $LASTEXITCODE -eq 5
+    if ($LASTEXITCODE -ne 0 -and !$responseFinding) { throw 'Falló el recorrido del navegador' }
     if ($ids.Count -ne $(if($Scenario -eq 'All'){6}else{1})) { throw 'Faltan operaciones' }
     if ($TimingsPath -and @($ids | Sort-Object -Unique).Count -ne 6) {
         throw 'Las mediciones requieren seis órdenes distintas.'
@@ -155,7 +254,84 @@ try {
             Start-Sleep -Seconds 2
         } while ((Get-Date) -lt $deadline)
         if ($sequences -ne '1,2,3') { throw 'Auditoría incompleta' }
+        if ($AuditEvidence) {
+            $actor = [guid]::Parse($env:TRANSFER_PRIMARY_SUBJECT)
+            $owner = Read-Database transfer "SELECT count(*) FROM transfer_order WHERE id='$id' AND user_sub='$actor' AND correlation_id='$correlation'"
+            if ($owner -ne 1) { throw 'La orden no se atribuye al usuario de la sesión' }
+            $timeline = Read-Database audit "SELECT string_agg(action || ':' || outcome, ',' ORDER BY event_sequence) FROM audit_event WHERE resource_ref='$id' AND trace_id='$correlation' AND occurred_at IS NOT NULL"
+            if ($timeline -ne 'TransferCreated:CREATED,TransferDebited:DEBITED,TransferCompleted:COMPLETED') {
+                throw 'Acciones o resultados de auditoría inesperados'
+            }
+            $outboxIds = Read-Database transfer "SELECT string_agg(id::text, ',' ORDER BY id) FROM outbox_event WHERE aggregate_id='$id'"
+            $auditIds = Read-Database audit "SELECT string_agg(id::text, ',' ORDER BY id) FROM audit_event WHERE resource_ref='$id'"
+            if (!$outboxIds -or $outboxIds -ne $auditIds) { throw 'Eventos de outbox y auditoría distintos' }
+        }
         Write-Host "Orden $id verificada con débito, crédito y tres eventos"
+    }
+    if ($AuditEvidence) {
+        $loginCount = Read-Database keycloak "SELECT count(*) FROM event_entity WHERE type='LOGIN' AND user_id='$actor'"
+        if ([int]$loginCount -lt 1) { throw 'Keycloak no conservó el inicio de sesión del actor' }
+        $failed = Read-Database keycloak "SELECT count(*) FROM event_entity WHERE type='LOGIN_ERROR' AND error='invalid_user_credentials' AND (user_id='$actor' OR details_json::jsonb->>'username'='wallet.user')"
+        $logout = Read-Database keycloak "SELECT count(*) FROM event_entity WHERE type='LOGOUT' AND user_id='$actor'"
+        Write-Host "OE4 loginErrors=$failed logouts=$logout"
+        if ([int]$failed -lt 1 -or [int]$logout -lt 1) { throw 'Falta un evento de autenticación fallida o cierre' }
+        $sourceEvents = Read-Database consent "SELECT string_agg(id || ':' || actor_sub || ':' || action || ':' || link_id || ':' || outcome, ',' ORDER BY id) FROM consent_audit_event"
+        if (!$sourceEvents) { throw 'Falta la auditoría transaccional de consentimientos' }
+        $deadline = (Get-Date).AddSeconds(90)
+        do {
+            $storedEvents = Read-Database audit "SELECT string_agg(id || ':' || actor_sub || ':' || action || ':' || substring(resource_ref from 6) || ':' || outcome, ',' ORDER BY id) FROM audit_event WHERE action LIKE 'consent.%' AND resource_ref LIKE 'link:%'"
+            if ($sourceEvents -ceq $storedEvents) { break }
+            Start-Sleep -Seconds 2
+        } while ((Get-Date) -lt $deadline)
+        if ($sourceEvents -cne $storedEvents) { throw 'Los eventos de consentimiento no coinciden con auditoría' }
+        Write-Host "OE4 consentEvents=$(@($sourceEvents.Split(',')).Count) verified=true"
+        $credentials = Read-Database consent 'SELECT count(*) FROM provider_credential'
+        $externalRefs = Read-Database consent "SELECT count(*) FROM linked_account a WHERE to_jsonb(a)::text ~ 'A-000[123]|B1000[123]|A-[12]001|B1[12]001'"
+        $protected = Read-Database consent "SELECT count(*) FROM linked_account WHERE octet_length(reference_ciphertext)>28 AND length(reference_index)=64"
+        $accounts = Read-Database consent 'SELECT count(*) FROM linked_account'
+        $cleared = Read-Database transfer 'SELECT count(*) FROM transfer_intent WHERE consumed_by IS NOT NULL AND source_mac IS NULL AND destination_mac IS NULL'
+        $intentRefs = Read-Database transfer "SELECT count(*) FROM transfer_intent t WHERE to_jsonb(t)::text ~ 'A-000[123]|B1000[123]|A-[12]001|B1[12]001'"
+        $accountReaders = Read-Database consent "SELECT string_agg(rolname, ',') FROM pg_roles WHERE rolcanlogin AND NOT rolsuper AND (has_table_privilege(rolname,'linked_account','SELECT') OR has_table_privilege(rolname,'provider_credential','SELECT'))"
+        $intentReaders = Read-Database transfer "SELECT string_agg(rolname, ',') FROM pg_roles WHERE rolcanlogin AND NOT rolsuper AND has_table_privilege(rolname,'transfer_intent','SELECT')"
+        if ($accountReaders -ne 'consent' -or $intentReaders -ne 'transfer') { throw 'Lectores de referencias inesperados' }
+        $orderHits = Read-Database transfer "SELECT count(*) FROM transfer_order t WHERE to_jsonb(t)::text ~ 'A-000[123]|B1000[123]'"
+        $outboxHits = Read-Database transfer "SELECT count(*) FROM outbox_event WHERE payload::text ~ 'A-000[123]|B1000[123]'"
+        $auditHits = Read-Database audit "SELECT count(*) FROM audit_event t WHERE to_jsonb(t)::text ~ 'A-000[123]|B1000[123]'"
+        if ([int]$orderHits -or [int]$outboxHits -or [int]$auditHits) { throw 'Referencias en órdenes o eventos' }
+        Write-Host "RNF38 readers=$accountReaders,$intentReaders orderMarkers=$orderHits outboxMarkers=$outboxHits auditMarkers=$auditHits"
+        Write-Host "RNF38 accounts=$accounts protected=$protected consumedCleared=$cleared intentMarkers=$intentRefs"
+        if ([int]$externalRefs -or [int]$intentRefs -or [int]$credentials -or [int]$accounts -lt 1 -or
+            $protected -ne $accounts -or [int]$cleared -ne $ids.Count) { throw 'Referencias de proveedor sin proteger' }
+        $links = Read-Database consent "SELECT count(DISTINCT provider_code) FROM provider_link WHERE user_sub='$actor' AND status='LINKED'"
+        $markers = 'A-000[123]|B1000[123]|A-[12]001|B1[12]001|(?i:Bearer\s+eyJ|access_token[" ]*[:=][" ]*eyJ)'
+        $hits = 0
+        $consentLines = 0
+        foreach ($service in 'web','api-gateway','consent-service','transfer-service','integration-service','audit-service','query-service') {
+            $lines = @(docker logs "$project-$service-1" 2>&1 | ForEach-Object { $_.ToString() })
+            if ($LASTEXITCODE -ne 0 -or !$lines.Count) { throw "Sin registros de $service" }
+            $hits += @($lines -match $markers).Count
+            if ($service -eq 'consent-service') {
+                $consentLines = @($lines -match "consent_audit action=link sub=$actor .*outcome=").Count
+            }
+        }
+        Write-Host "OE4 orders=$($ids.Count) loginRows=$loginCount linkedProviders=$links consentLogs=$consentLines credentialRows=$credentials plaintextSampleRefs=$externalRefs logMarkers=$hits"
+        if ($hits -or !$consentLines -or $links -lt 2) { throw 'Revisar los controles de registros y consentimientos' }
+        Test-GatewayArchive
+        # Run last, in the disposable realm only. Pass ephemeral credentials via stdin.
+        $fixture = @{password=$env:KEYCLOAK_ADMIN_PASSWORD; user=$config.services.keycloak.environment.KC_BOOTSTRAP_ADMIN_USERNAME} | ConvertTo-Json -Compress
+        $fixture | docker exec -i "$project-web-1" node -e (Get-Content "$PSScriptRoot/session-check.js" -Raw)
+        if ($LASTEXITCODE) { throw 'Falló la verificación de sesiones o bloqueo temporal' }
+        if ($PrivacyEvidence) {
+            $clean = !$responseFinding
+            foreach ($name in $traced + @('web','keycloak','caddy','eureka-server','postgres','redis','kafka','transfer-kafka')) {
+                $records = @(docker logs "$project-$name-1" 2>&1 | ForEach-Object { $_.ToString() })
+                if ($LASTEXITCODE -or !$records.Count) { throw "Sin registros de $name" }
+                $records | node "$PSScriptRoot/privacy-check.js" logs $name
+                if ($LASTEXITCODE) { $clean = $false }
+            }
+            docker exec "$project-web-1" node -e $privacyScript summary @traced
+            if ($LASTEXITCODE -or !$clean) { throw 'Revisar los resultados de T-05' }
+        }
     }
     if ($Concurrency) {
         # The six round trips above leave the initial USD balances unchanged.
@@ -188,6 +364,11 @@ try {
     try {
         Invoke-Stack down --volumes --remove-orphans
     } finally {
+        $expected = [IO.Path]::GetFullPath((Join-Path ([IO.Path]::GetTempPath()) $project))
+        if ($project -match '^iwverify[0-9a-f]{10}$' -and (Test-Path -LiteralPath $expected) -and
+            (Resolve-Path -LiteralPath $env:IW_TLS_DIR).Path -eq $expected) {
+            Remove-Item -LiteralPath $expected -Recurse -Force
+        }
         if ($TimingsPath -and $tempTimings -and (Test-Path -LiteralPath $tempTimings)) {
             Remove-Item -LiteralPath $tempTimings
         }

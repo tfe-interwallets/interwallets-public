@@ -6,8 +6,24 @@ x-events: &events
       condition: service_completed_successfully
 
 services:
-  consent-service:
+  api-gateway:
+    <<: *events
     environment:
+      EUREKA_INSTANCE_PREFERIPADDRESS: "false"
+      EUREKA_INSTANCE_HOSTNAME: api-gateway
+      APP_GATEWAY_AUDIT_ARCHIVE: "true"
+      KAFKA_BROKERS: transfer-kafka:9092
+      IW_BROKER_GATEWAY: ${IW_BROKER_GATEWAY:?}
+  consent-service:
+    <<: *events
+    environment:
+      EUREKA_INSTANCE_PREFERIPADDRESS: "false"
+      EUREKA_INSTANCE_HOSTNAME: consent-service
+      APP_CONSENT_AUDIT_PUBLISH: "true"
+      KAFKA_BROKERS: transfer-kafka:9092
+      SPRING_CLOUD_STREAM_KAFKA_BINDER_AUTO_CREATE_TOPICS: "false"
+      SPRING_APPLICATION_JSON: >-
+        {"spring.cloud.stream.kafka.binder.configuration":{"security.protocol":"SASL_SSL","sasl.mechanism":"PLAIN","sasl.jaas.config":"org.apache.kafka.common.security.plain.PlainLoginModule required username=\"consent\" password=\"${IW_BROKER_CONSENT:?}\";"}}
       APP_TRANSFER_INTEGRATED: "true"
       CONSENT_MOCK_ENABLED: "false"
       TRANSFER_PRIMARY_SUBJECT: ${TRANSFER_PRIMARY_SUBJECT:?}
@@ -40,7 +56,7 @@ services:
       INTEGRATION_SERVICE_URL: http://integration-service:8084
       SPRING_CLOUD_STREAM_KAFKA_BINDER_AUTO_CREATE_TOPICS: "false"
       SPRING_APPLICATION_JSON: >-
-        {"spring.cloud.stream.kafka.binder.configuration":{"security.protocol":"SASL_PLAINTEXT","sasl.mechanism":"PLAIN","sasl.jaas.config":"org.apache.kafka.common.security.plain.PlainLoginModule required username=\"transfer\" password=\"${IW_BROKER_TRANSFER:?}\";"}}
+        {"spring.cloud.stream.kafka.binder.configuration":{"security.protocol":"SASL_SSL","sasl.mechanism":"PLAIN","sasl.jaas.config":"org.apache.kafka.common.security.plain.PlainLoginModule required username=\"transfer\" password=\"${IW_BROKER_TRANSFER:?}\";"}}
   audit-service:
     <<: *events
     environment:
@@ -49,7 +65,8 @@ services:
       EUREKA_INSTANCE_HOSTNAME: audit-service
       APP_TRANSFER_INTEGRATED: "true"
       KAFKA_BROKERS: transfer-kafka:9092
-      KAFKA_FUNCTIONS: transferEvents
+      APP_AUDIT_EVENTS_ENABLED: "true"
+      KAFKA_FUNCTIONS: "transferEvents;auditEvents"
       SPRING_CLOUD_STREAM_KAFKA_BINDER_AUTO_CREATE_TOPICS: "false"
       SPRING_APPLICATION_JSON: >-
-        {"spring.cloud.stream.kafka.binder.configuration":{"security.protocol":"SASL_PLAINTEXT","sasl.mechanism":"PLAIN","sasl.jaas.config":"org.apache.kafka.common.security.plain.PlainLoginModule required username=\"audit\" password=\"${IW_BROKER_AUDIT:?}\";"}}
+        {"spring.cloud.stream.kafka.binder.configuration":{"security.protocol":"SASL_SSL","sasl.mechanism":"PLAIN","sasl.jaas.config":"org.apache.kafka.common.security.plain.PlainLoginModule required username=\"audit\" password=\"${IW_BROKER_AUDIT:?}\";"}}

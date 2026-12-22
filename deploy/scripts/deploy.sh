@@ -37,6 +37,15 @@ compose=(docker compose)
 IFS=, read -r -a compose_files <<<"${DEPLOY_COMPOSE_FILES:-compose.yml}"
 source "$deploy_dir/scripts/transfer-config.sh"
 configure_transfers
+if [[ ",${DEPLOY_COMPOSE_FILES:-}," != *,compose.local.yml,* ]]; then
+  export IW_EDGE_CONFIG=./Caddyfile.tls
+  if [[ ",${DEPLOY_COMPOSE_FILES:-}," == *,compose.production.yml,* ]]; then
+    export IW_EDGE_CONFIG=./Caddyfile.tunnel
+  fi
+  compose_files+=(compose.tls.yml compose.tls-health.yml)
+  test -s "${IW_TLS_DIR:-./tls}/ca.crt" || { echo "Provision internal TLS before deploying" >&2; exit 1; }
+  bash scripts/check-tls.sh
+fi
 for file in "${compose_files[@]}"; do
   compose+=(--file "$file")
 done

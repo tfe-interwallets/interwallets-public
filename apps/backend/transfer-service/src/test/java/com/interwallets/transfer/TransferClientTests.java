@@ -6,8 +6,15 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withServiceUnavailable;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.interwallets.transfer.api.TransferController;
+import com.interwallets.transfer.application.PersistentTransferOperations;
+import com.interwallets.transfer.application.TransferIntentService;
 import com.interwallets.transfer.application.TransferValidationException;
 import com.interwallets.transfer.application.TransferValidationException.Reason;
 import com.interwallets.transfer.application.port.TransferAccounts.Account;
@@ -18,9 +25,14 @@ import com.interwallets.transfer.infrastructure.client.ConsentAccounts;
 import com.interwallets.transfer.infrastructure.client.IntegrationProvider;
 import com.interwallets.transfer.infrastructure.client.OperationGrantIssuer;
 import com.interwallets.transfer.infrastructure.client.ServiceIdentity;
+import com.interwallets.transfer.infrastructure.persistence.TransferIntentRepository;
+import com.interwallets.transfer.infrastructure.persistence.TransferOrderRepository;
+import com.interwallets.transfer.security.TransferAssurance;
 import java.math.BigDecimal;
 import java.security.KeyPairGenerator;
+import java.time.Clock;
 import java.util.Base64;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -32,7 +44,9 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
 import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.client.RestClient;
 
 class TransferClientTests {
@@ -54,6 +68,32 @@ class TransferClientTests {
         var user = Jwt.withTokenValue("user").header("alg", "RS256")
                 .subject("owner").claim("azp", clientId).build();
         SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(user));
+    }
+
+    @Test
+    void persistentCatalogRecoversAfterConsentOutageAndOnlyReturnsMaskedAccounts() throws Exception {
+        authenticate("web");
+        var operations = new PersistentTransferOperations(accounts, mock(TransferIntentService.class),
+                mock(TransferOrderRepository.class), mock(TransferIntentRepository.class), Optional.of(accounts),
+                mock(TransferAssurance.class), Clock.systemUTC());
+        var controller = new TransferController(Optional.empty(), Optional.empty(), Optional.of(operations));
+        var mvc = MockMvcBuilders.standaloneSetup(controller)
+                .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver()).build();
+        var url = "http://internal/internal/consent/accounts?scope=TRANSFER";
+        var id = UUID.randomUUID();
+        server.expect(requestTo(url)).andExpect(header("Authorization", "Bearer user"))
+                .andRespond(withServiceUnavailable());
+        server.expect(requestTo(url)).andExpect(header("Authorization", "Bearer user"))
+                .andRespond(withSuccess("""
+                        [{"id":"%s","providerCode":"sim-a","externalAccountId":"A-0001",
+                          "maskedRef":"****0001","currency":"ARS"}]
+                        """.formatted(id), MediaType.APPLICATION_JSON));
+
+        mvc.perform(get("/api/transfers/accounts")).andExpect(status().isServiceUnavailable());
+        mvc.perform(get("/api/transfers/accounts")).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(id.toString()))
+                .andExpect(jsonPath("$[0].maskedRef").value("****0001"))
+                .andExpect(jsonPath("$[0].externalAccountId").doesNotExist());
     }
 
     @Test

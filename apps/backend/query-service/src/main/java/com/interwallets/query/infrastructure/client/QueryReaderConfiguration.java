@@ -1,5 +1,6 @@
 package com.interwallets.query.infrastructure.client;
 
+import com.interwallets.query.application.MovementIds;
 import com.interwallets.query.application.QueryProperties;
 import com.interwallets.query.application.QueryReader;
 import com.interwallets.query.application.RemoteQueryReader;
@@ -7,6 +8,7 @@ import io.micrometer.observation.ObservationRegistry;
 import java.net.http.HttpClient;
 import java.time.Clock;
 import java.time.Duration;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.cloud.client.loadbalancer.LoadBalanced;
@@ -61,8 +63,9 @@ public class QueryReaderConfiguration {
 
     @Bean
     QueryReader remoteQueryReader(
-            ConsentServiceClient consent, IntegrationServiceClient integration, QueryProperties properties) {
-        return new RemoteQueryReader(consent, integration, properties, Clock.systemUTC());
+            ConsentServiceClient consent, IntegrationServiceClient integration, QueryProperties properties,
+            @Value("${QUERY_MOVEMENT_KEY:}") String movementKey) {
+        return new RemoteQueryReader(consent, integration, properties, Clock.systemUTC(), new MovementIds(movementKey));
     }
 
     private static RestClient client(RestClient.Builder builder, String baseUrl, QueryProperties properties) {

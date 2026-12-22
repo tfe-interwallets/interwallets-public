@@ -1,9 +1,24 @@
-# Broker privado para Transfer y Audit. El Kafka general queda intacto.
+# Broker privado de transferencias, consentimientos y accesos. El Kafka general queda intacto.
 networks:
   transfer-events:
     internal: true
 volumes:
   transfer-events-data:
+configs:
+  broker-authorization-log:
+    # Override only Kafka's authorization appender. Keep files directly in the persistent
+    # volume, outside partition directories, and bound storage independently of topic retention.
+    content: |
+      <Configuration>
+        <Appenders>
+          <RollingFile name="AuthorizerAppender" fileName="/var/lib/kafka/data/authorization.log"
+                       filePattern="/var/lib/kafka/data/authorization.log.%i" filePermissions="rw-------">
+            <PatternLayout pattern="%d{ISO8601}{UTC}Z %p %m%n"/>
+            <SizeBasedTriggeringPolicy size="10 MB"/>
+            <DefaultRolloverStrategy max="5"/>
+          </RollingFile>
+        </Appenders>
+      </Configuration>
 services:
   transfer-kafka:
     image: apache/kafka:4.0.0
@@ -11,9 +26,21 @@ services:
     networks: [transfer-events]
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
+    configs:
+      - source: broker-authorization-log
+        target: /run/authorization.xml
     volumes:
       - transfer-events-data:/var/lib/kafka/data
+      - "${IW_TLS_DIR:-./tls}/transfer-kafka:/run/identity:ro"
+      - "${IW_TLS_DIR:-./tls}/ca.crt:/run/ca.crt:ro"
+      - "${IW_TLS_DIR:-./tls}/trust.jks:/run/trust.jks:ro"
     environment:
+      KAFKA_LOG4J_OPTS: "-Dlog4j2.configurationFile=/opt/kafka/config/log4j2.yaml,/run/authorization.xml"
+      KAFKA_SSL_KEYSTORE_TYPE: PEM
+      KAFKA_SSL_KEYSTORE_LOCATION: /run/identity/broker.pem
+      KAFKA_SSL_TRUSTSTORE_TYPE: PEM
+      KAFKA_SSL_TRUSTSTORE_LOCATION: /run/ca.crt
+      JAVA_TOOL_OPTIONS: "-Djavax.net.ssl.trustStore=/run/trust.jks -Djavax.net.ssl.trustStorePassword=changeit"
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
@@ -25,7 +52,7 @@ services:
       KAFKA_HEAP_OPTS: -Xms128m -Xmx384m
       KAFKA_LISTENERS: CONTROLLER://:9093,CLIENT://:9092
       KAFKA_ADVERTISED_LISTENERS: CLIENT://transfer-kafka:9092
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:SASL_PLAINTEXT,CLIENT:SASL_PLAINTEXT
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:SASL_SSL,CLIENT:SASL_SSL
       KAFKA_INTER_BROKER_LISTENER_NAME: CLIENT
       KAFKA_SASL_ENABLED_MECHANISMS: PLAIN
       KAFKA_SASL_MECHANISM_INTER_BROKER_PROTOCOL: PLAIN
@@ -36,6 +63,7 @@ services:
       KAFKA_LISTENER_NAME_CLIENT_PLAIN_SASL_JAAS_CONFIG: >-
         org.apache.kafka.common.security.plain.PlainLoginModule required
         username="admin" password="${IW_BROKER_ADMIN:?}" user_admin="${IW_BROKER_ADMIN:?}"
+        user_gateway="${IW_BROKER_GATEWAY:?}" user_consent="${IW_BROKER_CONSENT:?}"
         user_transfer="${IW_BROKER_TRANSFER:?}" user_audit="${IW_BROKER_AUDIT:?}";
       KAFKA_AUTHORIZER_CLASS_NAME: org.apache.kafka.metadata.authorizer.StandardAuthorizer
       KAFKA_SUPER_USERS: User:admin
@@ -47,14 +75,16 @@ services:
         - CMD-SHELL
         - >-
           umask 077 &&
-          printf 'security.protocol=SASL_PLAINTEXT\nsasl.mechanism=PLAIN\nsasl.jaas.config=org.apache.kafka.common.security.plain.PlainLoginModule required username="admin" password="%s";\n'
+          printf 'security.protocol=SASL_SSL\nsasl.mechanism=PLAIN\nsasl.jaas.config=org.apache.kafka.common.security.plain.PlainLoginModule required username="admin" password="%s";\n'
           "$$BROKER_PASSWORD" > /tmp/admin.properties &&
-          /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --command-config /tmp/admin.properties --list
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server transfer-kafka:9092 --command-config /tmp/admin.properties --list
       timeout: 25s
       interval: 10s
       retries: 18
 
   kafka-init:
+    volumes:
+      - "${IW_TLS_DIR:-./tls}/trust.jks:/run/trust.jks:ro"
     image: apache/kafka:4.0.0
     networks: [transfer-events]
     security_opt: [no-new-privileges:true]
@@ -63,14 +93,24 @@ services:
       transfer-kafka:
         condition: service_healthy
     environment:
+      JAVA_TOOL_OPTIONS: "-Djavax.net.ssl.trustStore=/run/trust.jks -Djavax.net.ssl.trustStorePassword=changeit"
+      ACCESS_RETENTION_MS: ${ACCESS_RETENTION_MS:-2592000000}
       BROKER_PASSWORD: ${IW_BROKER_ADMIN:?}
     entrypoint: ["/bin/bash", "-ec"]
     command:
       - |
         umask 077
-        printf 'security.protocol=SASL_PLAINTEXT\nsasl.mechanism=PLAIN\nsasl.jaas.config=org.apache.kafka.common.security.plain.PlainLoginModule required username="admin" password="%s";\n' "$$BROKER_PASSWORD" > /tmp/admin.properties
+        printf 'security.protocol=SASL_SSL\nsasl.mechanism=PLAIN\nsasl.jaas.config=org.apache.kafka.common.security.plain.PlainLoginModule required username="admin" password="%s";\n' "$$BROKER_PASSWORD" > /tmp/admin.properties
         cd /opt/kafka/bin
         args="--bootstrap-server transfer-kafka:9092 --command-config /tmp/admin.properties"
+        [[ "$$ACCESS_RETENTION_MS" =~ ^[1-9][0-9]{0,11}$ ]] || exit 1
+        ./kafka-topics.sh $$args --create --if-not-exists --topic gateway.access --partitions 1 --replication-factor 1
+        ./kafka-configs.sh $$args --alter --entity-type topics --entity-name gateway.access --add-config "cleanup.policy=delete,retention.ms=$$ACCESS_RETENTION_MS,retention.bytes=-1,segment.ms=3600000,message.timestamp.type=LogAppendTime"
+        ./kafka-acls.sh $$args --add --allow-principal User:gateway --operation Write --operation Describe --topic gateway.access
+        ./kafka-acls.sh $$args --add --allow-principal User:audit --operation Read --operation Describe --topic gateway.access --group audit-gateway-v1
+        ./kafka-topics.sh $$args --create --if-not-exists --topic audit.events --partitions 3 --replication-factor 1
+        ./kafka-acls.sh $$args --add --allow-principal User:consent --operation Write --operation Describe --topic audit.events
+        ./kafka-acls.sh $$args --add --allow-principal User:audit --operation Read --operation Describe --topic audit.events --group audit-service
         ./kafka-topics.sh $$args --create --if-not-exists --topic transfer.events --partitions 3 --replication-factor 1
         ./kafka-acls.sh $$args --add --allow-principal User:transfer --operation Write --operation Describe --topic transfer.events
         ./kafka-acls.sh $$args --add --allow-principal User:audit --operation Read --operation Describe --topic transfer.events --group audit-transfer-v1

@@ -58,11 +58,26 @@ jobs:
         # ("Resolution of the configuration ... was attempted without an exclusive lock").
         run: ./gradlew --no-daemon --no-parallel dependencyCheckAggregate
 
+      - name: Require all three non-empty reports
+        if: always()
+        shell: bash
+        run: |
+          for format in html json sarif; do
+            file="build/reports/dependency-check/dependency-check-report.$format"
+            if [[ ! -s "$file" ]]; then
+              echo "::error::Missing or empty report: $file"
+              exit 1
+            fi
+          done
+
       - name: Upload report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: dependency-check-report
-          path: build/reports/dependency-check-report.*
-          if-no-files-found: ignore
+          path: |
+            build/reports/dependency-check/dependency-check-report.html
+            build/reports/dependency-check/dependency-check-report.json
+            build/reports/dependency-check/dependency-check-report.sarif
+          if-no-files-found: error
           retention-days: 30

@@ -1,5 +1,5 @@
 # DAST con OWASP ZAP
-**Version 1.1.0** · InterWallets · 2026-12-16
+**Version 1.2.0** · InterWallets · 2026-12-22
 
 ---
 
@@ -16,7 +16,7 @@ Leé los bloques `[SPEC]` y `[BUG]` como referencia. Leé `[NOTE]` si necesitás
 | --- | --- |
 | Pendiente | M-01 de [entrega-final-pendientes](plans/entrega-final-pendientes.md) |
 | Requisitos | RNF-45 · 3.3.7 · T-13, T-14, T-17 |
-| Estado | Implementado en la rama `security/dast-zap`. Sin corrida de punta a punta: todavía no hay informes HTML. |
+| Estado | [Ejecución histórica y hallazgos](results/oe4/2026-12-22/security-evidence.md). Pendiente nueva serie con los cambios locales. |
 | Plan de origen | M-01 v1.0.0 (2026-12-13), unificado en este documento |
 
 ## 2. Contexto
@@ -41,7 +41,7 @@ Límites de la primera versión:
 - La web se escanea sin sesión. Las pantallas privadas quedan cubiertas a nivel API.
 - La API se prueba con un solo usuario (`wallet.user`), así que el escaneo no detecta accesos de un usuario a datos de otro. Eso queda para las pruebas de acceso (M-06).
 - El stack base deja las transferencias con `TRANSFER_MODE=off`. Hay que repetir el DAST con las transferencias activas.
-- Se corre con `-I`: las alertas no fallan el job, solo dejan evidencia.
+- La opción `-I` permite advertencias. Las reglas configuradas como `FAIL` siguen siendo bloqueantes.
 
 ## 4. Diseño
 
@@ -74,7 +74,7 @@ Hallazgos que definieron el diseño:
 | `deploy/scripts/compose-tests/compose.dast.yml` | `SPRINGDOC_ENABLED=true` en los 5 servicios, rate limit del gateway en 1000/2000, `caddy.ports: !reset []`. |
 | `deploy/scripts/dast.sh` | Flujo completo (ver abajo). Lo usan el workflow y la corrida local. |
 | `.github/workflows/dast.yml` | `workflow_dispatch` (con `active_minutes`) y corrida semanal, los lunes a las 06:00 UTC. `ubuntu-24.04`, timeout de 90 min, `contents: read`. |
-| `.zap/rules.tsv` | Reglas de ZAP (`IGNORE`/`INFO`/`WARN`/`FAIL`). Arranca vacío. |
+| `.zap/rules.tsv` | 10037 y 40042 bloquean. 10038 y 10202 conservan advertencias. |
 
 No se tocan `deploy/compose.yml`, `realm-interwallets.json` ni el gateway.
 
@@ -129,10 +129,10 @@ La corrida programada solo arranca cuando `dast.yml` está en la rama por defect
 | Los otros cuatro servicios compilan con springdoc 3.0.3 | `compileJava` | Pasa |
 | El compose combinado conserva el truststore y aplica el override | `docker compose config` con los tres archivos | Pasa |
 | Sintaxis del script | `bash -n` | Pasa (falta `shellcheck`) |
-| `/v3/api-docs` de cada servicio responde 200 con token en el stack | Paso 5 de `dast.sh` | Sin correr |
+| `/v3/api-docs` de cada servicio responde 200 con token en el stack | Paso 5 de `dast.sh` | Revalidar en la entrega |
 | El spec no sale por `https://app.localhost/v3/api-docs` ni por `api-gateway:8080/v3/api-docs` | Manual con `DAST_KEEP_STACK=1` | [?] Sin correr y sin automatizar |
-| Los HTML muestran requests a `http://api-gateway:8080/api/...` con respuestas autenticadas (2xx/4xx) | Informes de ZAP | Sin correr |
-| `dast.yml` termina en verde y publica `zap-reports` | `workflow_dispatch` en la rama | Sin correr |
+| Cobertura autenticada por ruta | Revisar HTML y JSON | Pendiente de desglose |
+| `dast.yml` termina en verde y publica `zap-reports` | [49960424525](https://github.com/tfe-interwallets/interwallets/actions/runs/49960424525) | Histórico sobre 1c3afd7 |
 
 ## 8. Leer los resultados
 
@@ -146,10 +146,10 @@ La corrida programada solo arranca cuando `dast.yml` está en la rama por defect
 ## 9. Pendientes
 
 **[SPEC]**
-- Primera corrida de punta a punta (local o CI) y guardar los HTML como evidencia.
+- Conservar los seis informes comparables con la revisión, las reglas y el perfil de la entrega.
 - Automatizar en `dast.sh` la comprobación de que el spec no sale por la web ni por el gateway (sección 7).
 - Repetir el DAST con las transferencias activas (`compose.transfer*.yml`).
-- Ajustar `.zap/rules.tsv` con lo que muestren los informes y pasar a `FAIL` las reglas críticas.
+- Confirmar las correcciones de 40042 y 10037. Revisar CSP y documentar la protección CSRF por formulario antes de decidir sobre las alertas de 10038 y 10202.
 
 **[NOTE]**
 Mejoras posibles, sin compromiso:
@@ -172,5 +172,6 @@ Mejoras posibles, sin compromiso:
 ## 11. Historial de cambios
 
 **[NOTE]**
+- 1.2.0 · Integración parcial de #58. Se mantiene visible 10202 y queda pendiente decidir el riesgo residual de CSP.
 - 1.1.0 · Unificación con el plan M-01: trazabilidad, contexto, hallazgos, flujo del script, verificación, pendientes y diferencias con el plan.
 - 1.0.0 · Primera versión: baseline web, API scan autenticado por servicio y workflow semanal.

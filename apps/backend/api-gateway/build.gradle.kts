@@ -5,6 +5,7 @@ plugins {
 description = "Spring Cloud Gateway (WebFlux) entry point"
 
 dependencies {
+    implementation("org.apache.kafka:kafka-clients")
     // Resource-server security (Keycloak JWT, audience, scopes and roles) as auto-configuration.
     implementation(project(":backend:common-security"))
 
@@ -17,7 +18,7 @@ dependencies {
     implementation("org.springframework.security:spring-security-oauth2-client")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     // Boot 4 ships tracing/OTel auto-configuration in a dedicated starter.
-    implementation("org.springframework.boot:spring-boot-starter-opentelemetry")
+    implementation(project(":backend:common-tracing"))
 
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
 }

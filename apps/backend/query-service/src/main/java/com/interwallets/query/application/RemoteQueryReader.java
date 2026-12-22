@@ -57,9 +57,11 @@ public class RemoteQueryReader implements QueryReader {
     private final ProviderReads providers;
     private final QueryProperties properties;
     private final Clock clock;
+    private final MovementIds movementIds;
 
     public RemoteQueryReader(
-            ConsentAccounts consent, ProviderReads providers, QueryProperties properties, Clock clock) {
+            ConsentAccounts consent, ProviderReads providers, QueryProperties properties, Clock clock, MovementIds movementIds) {
+        this.movementIds = movementIds;
         this.consent = consent;
         this.providers = providers;
         this.properties = properties;
@@ -265,12 +267,12 @@ public class RemoteQueryReader implements QueryReader {
         return new AccountBalance(account.id(), account.maskedRef(), account.currency(), null, null, null, false);
     }
 
-    private static Movement movement(LinkedAccount account, com.interwallets.common.model.Movement movement) {
+    private Movement movement(LinkedAccount account, com.interwallets.common.model.Movement movement) {
         boolean debit = movement.direction() == MovementDirection.DEBIT;
         long cents = cents(movement.amount(), movement.currency());
         String description = movement.description();
         return new Movement(
-                account.providerCode() + ":" + movement.externalMovementId(),
+                movementIds.publicId(account, movement.externalMovementId()),
                 account.id(),
                 description == null || description.isBlank() ? (debit ? "Débito" : "Crédito") : description,
                 debit ? MovementKind.DEBIT : MovementKind.CREDIT,

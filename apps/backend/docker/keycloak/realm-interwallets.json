@@ -1,6 +1,9 @@
 {
   "realm": "interwallets",
   "enabled": true,
+  "eventsEnabled": true,
+  "eventsExpiration": 2592000,
+  "enabledEventTypes": ["LOGIN", "LOGIN_ERROR", "LOGOUT", "LOGOUT_ERROR", "USER_DISABLED_BY_TEMPORARY_LOCKOUT"],
   "displayName": "InterWallets",
   "displayNameHtml": "<strong>InterWallets</strong>",
   "sslRequired": "external",
@@ -172,6 +175,7 @@
             "introspection.token.claim": "true",
             "access.token.claim": "true",
             "claim.name": "realm_access.roles",
+            "userinfo.token.claim": "true",
             "jsonType.label": "String",
             "multivalued": "true"
           }

@@ -35,7 +35,7 @@ public class TransferIntentService {
     }
 
     public TransferIntent review(RegisterTransfer command) {
-        var intent = validate(command, null);
+        var intent = validate(command, null, UUID.randomUUID());
         intents.save(intent);
         return intent;
     }
@@ -52,7 +52,7 @@ public class TransferIntentService {
                 || !forOrder(order, command.idempotencyKey()).requestHash().equals(command.requestHash())) {
             throw new IdempotencyConflictException();
         }
-        var intent = validate(command, order);
+        var intent = validate(command, order, UUID.randomUUID());
         intents.save(intent);
         return intent;
     }
@@ -69,7 +69,7 @@ public class TransferIntentService {
         if (orderId.equals(intent.consumedBy())) {
             return order;
         }
-        var current = validate(forOrder(order, intent.key()), order);
+        var current = validate(forOrder(order, intent.key()), order, intentId);
         var result = transactions.execute(status -> {
             var locked = intents.lock(intentId, subject).orElseThrow(IdempotencyConflictException::new);
             var active = orders.lockOrder(orderId);
@@ -87,7 +87,7 @@ public class TransferIntentService {
         return result.created() ? execution.advance(result.order(), false) : result.order();
     }
 
-    private TransferIntent validate(RegisterTransfer command, TransferOrder order) {
+    private TransferIntent validate(RegisterTransfer command, TransferOrder order, UUID intentId) {
         Account source = resolve(command, command.sourceAccountId(), order);
         Account destination = resolve(command, command.destinationAccountId(), order);
         boolean needsDebit = order == null || order.nextOperation() == com.interwallets.transfer.domain.LegType.DEBIT;
@@ -97,9 +97,10 @@ public class TransferIntentService {
         if (needsDebit) {
             provider.validateTransfer(source, destination, command.amount());
         }
-        return new TransferIntent(UUID.randomUUID(), command.userSub(), command.idempotencyKey(),
-                command.requestHash(), source.provider(), source.externalId(), destination.provider(),
-                destination.externalId(), command.currency(), command.cents(), clock.instant().plusSeconds(300),
+        return new TransferIntent(intentId, command.userSub(), command.idempotencyKey(),
+                command.requestHash(), source.provider(), intents.fingerprint(intentId, "source", source.externalId()),
+                destination.provider(),
+                intents.fingerprint(intentId, "destination", destination.externalId()), command.currency(), command.cents(), clock.instant().plusSeconds(300),
                 order == null ? null : order.getId(), null);
     }
 
@@ -119,7 +120,7 @@ public class TransferIntentService {
         if (replay.isPresent()) {
             return replay.get().order();
         }
-        var current = validate(command, null);
+        var current = validate(command, null, intentId);
         var result = transactions.execute(status -> {
             var locked = intents.lock(intentId, command.userSub());
             var winner = registration.existing(command);

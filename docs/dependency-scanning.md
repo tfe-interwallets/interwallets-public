@@ -1,5 +1,5 @@
 # Escaneo de dependencias (SCA)
-**Version 1.3.1** · InterWallets · 2026-12-16
+**Version 1.4.0** · InterWallets · 2026-12-22
 
 ---
 
@@ -40,7 +40,7 @@ La idea original era usar OWASP Dependency-Check para el backend y para el front
 | OSV-Scanner (front) | Cuando hay **cualquier** vulnerabilidad conocida en `pnpm-lock.yaml`, sin filtrar por severidad |
 | Dependency-Check (backend) | Cuando una dependencia tiene un CVE con **CVSS ≥ 7** (alto o crítico), según `failBuildOnCVSS = 7.0f` |
 
-El reporte de Dependency-Check (HTML, JSON y SARIF) se sube como artefacto `dependency-check-report`, aunque el job falle. OSV-Scanner muestra el resultado en el log del job.
+El flujo exige un HTML, un JSON y un SARIF de Dependency-Check con contenido. Si falta alguno, falla el trabajo. El paso de publicación intenta conservar los disponibles en el artefacto `dependency-check-report` incluso si falla el análisis. OSV-Scanner deja el resultado en el registro del trabajo.
 
 ## 4. Excepciones
 
@@ -102,7 +102,7 @@ export NVD_API_KEY=<tu clave>   # opcional, pero sin clave la primera vez tarda 
 ./gradlew --no-parallel dependencyCheckAggregate
 ```
 
-El reporte queda en `build/reports/dependency-check-report.html`.
+Los tres informes quedan en `build/reports/dependency-check/` con el nombre `dependency-check-report` y las extensiones `.html`, `.json` y `.sarif`. Comprobar el artefacto de la revisión entregada y conservar una copia saneada antes de que caduque.
 
 **[BUG]** Con `org.gradle.parallel=true` (en `gradle.properties`), Gradle 9 corta `dependencyCheckAggregate` con el error `Resolution of the configuration ':backend:annotationProcessor' was attempted without an exclusive lock`. La tarea del proyecto raíz resuelve las configuraciones de todos los subproyectos, y Gradle no lo permite en modo paralelo. Solución: correr la tarea siempre con `--no-parallel`, como hace el workflow.
 
@@ -124,6 +124,7 @@ osv-scanner --lockfile=pnpm-lock.yaml
 ## 8. Historial de cambios
 
 **[NOTE]**
+- 1.4.0 · Ruta explícita y comprobación de los tres formatos en CI.
 - 1.3.1 · Override de pnpm para `semver` (GHSA-rfgr-cjwv-66j6).
 - 1.3.0 · Subida a Spring Boot 4.2.0 y Spring Cloud 2026.0.0 (Boot 4.0 llega a fin de soporte el 2026-12-31). Constraints de Gradle para `httpclient` y `commons-jxpath`, excepción por CVE-2026-54285 y registro de hallazgos del backend.
 - 1.2.0 · Overrides de pnpm para `cross-spawn` y `minimatch`. Subida a vitest 4 para eliminar `tinypool`, `glob` y `minimatch` vulnerables.

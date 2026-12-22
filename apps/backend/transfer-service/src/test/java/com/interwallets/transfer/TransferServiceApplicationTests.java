@@ -88,6 +88,12 @@ class TransferServiceApplicationTests {
     // ⚠️ MOCK — INTEGRACIÓN 1: the endpoints below answer from the in-memory MockTransferStore.
 
     @Test
+    void transferCatalogRequiresPersistentModeEvenForAnAuthorizedUser() throws Exception {
+        assertEquals(401, get("/api/transfers/accounts", null).statusCode());
+        assertEquals(503, get("/api/transfers/accounts", token()).statusCode());
+    }
+
+    @Test
     void mockTransfersRequireJwtAndReturnSeededSnapshot() throws Exception {
         assertEquals(401, get("/api/transfers", null).statusCode());
 

@@ -71,6 +71,17 @@ class PersistentTransferApiTests {
     }
 
     @Test
+    void rejectsAccountSubstitutionAfterReview() {
+        var command = draft(100, wallet.destination);
+        var intent = intents.review(command);
+        assertThat(intent.destinationRef()).hasSize(64).isNotEqualTo(wallet.destination.toString());
+        wallet.replaceDestinationReference();
+        assertThatThrownBy(() -> intents.confirm(intent.id(), command))
+                .isInstanceOf(IdempotencyConflictException.class);
+        assertThat(wallet.calls(LegType.DEBIT)).isZero();
+    }
+
+    @Test
     void rejectsIncompleteIntentHash() {
         var intent = intents.review(draft(100, wallet.destination));
 
@@ -144,5 +155,9 @@ class PersistentTransferApiTests {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.history.length()").value(1))
                 .andExpect(jsonPath("$.history[0].status").value("completed"));
         assertThat(wallet.calls(LegType.DEBIT)).isOne();
+        assertThat(jdbc.queryForObject("""
+                SELECT consumed_by IS NOT NULL AND source_mac IS NULL AND destination_mac IS NULL
+                FROM transfer_intent WHERE id = ?
+                """, Boolean.class, intent.id())).isTrue();
     }
 }

@@ -30,6 +30,15 @@ function Select-UniqueItem($Items, [string]$Key, [string]$Name) {
 
 Assert-Fields $realm $reference @('realm','browserFlow','otpPolicyType','otpPolicyAlgorithm',
     'otpPolicyDigits','otpPolicyPeriod') 'realm'
+if ($realm.eventsEnabled -ne $true -or [long]$realm.eventsExpiration -le 0) {
+    throw 'Revisar la persistencia y retención de los eventos de acceso'
+}
+Assert-Fields $realm $reference @('bruteForceProtected','permanentLockout','failureFactor',
+    'waitIncrementSeconds','minimumQuickLoginWaitSeconds','quickLoginCheckMilliSeconds',
+    'maxFailureWaitSeconds','maxDeltaTimeSeconds') 'bloqueo temporal'
+foreach ($type in 'LOGIN','LOGIN_ERROR','LOGOUT','LOGOUT_ERROR','USER_DISABLED_BY_TEMPORARY_LOCKOUT') {
+    if ($realm.enabledEventTypes -cnotcontains $type) { throw "Falta el evento de acceso $type" }
+}
 foreach ($flow in $reference.authenticationFlows) {
     $actual = Select-UniqueItem $realm.authenticationFlows alias $flow.alias
     $steps = @($actual.authenticationExecutions | Sort-Object priority)
@@ -59,6 +68,15 @@ foreach ($client in $reference.clients) {
             $actual.implicitFlowEnabled -or $actual.authorizationServicesEnabled)) {
         throw 'Permisos adicionales del cliente técnico'
     }
+}
+$roles = Select-UniqueItem $realm.clientScopes name 'roles'
+$roleMapper = Select-UniqueItem $roles.protocolMappers name 'realm roles'
+if ($roleMapper.protocolMapper -cne 'oidc-usermodel-realm-role-mapper' -or
+    $roleMapper.config.'claim.name' -cne 'realm_access.roles' -or
+    $roleMapper.config.'multivalued' -ne 'true' -or
+    $roleMapper.config.'access.token.claim' -ne 'true' -or
+    $roleMapper.config.'userinfo.token.claim' -ne 'true') {
+    throw 'T-19 requiere roles del realm en el token y en UserInfo'
 }
 foreach ($name in 'operations:lookup','operations:resume','consent:verify') {
     $scope = Select-UniqueItem $realm.clientScopes name $name

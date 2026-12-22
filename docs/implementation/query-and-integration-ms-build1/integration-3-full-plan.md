@@ -56,7 +56,7 @@ Importes en **centavos (`long`)** para monedas de 2 decimales (ARS, USD, EUR). I
 ```json
 { "consultedAt": "…",
   "accounts": [{ "accountId": "uuid", "providerId": "sim-a", "providerName": "Simulador A", "maskedRef": "****0001", "currency": "ARS" }],
-  "movements": [{ "id": "sim-a:A-MOV-0001", "accountId": "uuid", "title": "Depósito", "kind": "credit|debit",
+  "movements": [{ "id": "xicCqRAWlTp7NSXteYOYSx8TbEj5c_EwnZwlFUdrN3c", "accountId": "uuid", "title": "Depósito", "kind": "credit|debit",
     "status": "completed", "occurredAt": "…", "cents": 50000, "currency": "ARS" }],
   "unavailableProviders": ["sim-b"] }
 ```

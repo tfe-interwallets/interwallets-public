@@ -3,6 +3,30 @@ const { createHmac, randomUUID } = require("node:crypto");
 const assert = require("node:assert/strict");
 const base = process.env.WEB_PUBLIC_URL;
 const timings = [];
+const privacyMode = process.argv[4] === "privacy";
+const auditMode = privacyMode || process.argv[4] === "audit";
+const privacy = require("./privacy-check");
+const responses = { success: privacy.counter(), error: privacy.counter() };
+const pending = [];
+let unreadable = 0;
+
+async function inspectResponse(response) {
+  const stats = response.ok() ? responses.success : responses.error;
+  const body = await response.text();
+  const area = new URL(response.url()).pathname.split("/")[3];
+  const category = ["balances", "movements", "transfers", "providers"].includes(area) ? area : "other";
+  stats[category] = (stats[category] || 0) + 1;
+  privacy.inspectResponse(stats, category, response.headers(), body);
+}
+
+function observe(page) {
+  if (!privacyMode) return;
+  page.on("response", response => {
+    if (response.url().startsWith(base + "/api/bff/")) {
+      pending.push(inspectResponse(response).catch(() => { unreadable++; }));
+    }
+  });
+}
 
 function otp(secret) {
   const counter = Buffer.alloc(8);
@@ -15,9 +39,37 @@ function otp(secret) {
   ).padStart(6, "0");
 }
 
-async function login(page, user = "wallet.user") {
+async function openLogin(page) {
   await page.goto(base + "/login");
   await page.getByRole("button", { name: /Ingresar con Keycloak/ }).click();
+}
+
+async function verifyFailedLogin(browser) {
+  const page = await browser.newPage();
+  try {
+    await openLogin(page);
+    await page.waitForURL(url => url.origin === process.env.KEYCLOAK_PUBLIC_URL);
+    assert.equal(new URL(page.url()).hostname, "keycloak");
+    await page.locator("#username").fill("wallet.user");
+    await page.locator("#password").fill(randomUUID());
+    const rejected = page.waitForResponse(
+      (response) =>
+        response.request().isNavigationRequest() &&
+        response.request().method() === "POST" &&
+        new URL(response.url()).origin === process.env.KEYCLOAK_PUBLIC_URL,
+    );
+    await page.locator("#kc-login").click();
+    assert.ok([200, 401, 403].includes((await rejected).status()));
+    // verify.ps1 checks LOGIN_ERROR in the event store independently of the realm theme.
+    console.error("Intento de autenticación fallida completado");
+  } finally {
+    await page.close();
+  }
+}
+
+async function login(page, user = "wallet.user") {
+  observe(page);
+  await openLogin(page);
   await page.locator("#username").fill(user);
   await page
     .locator("#password")
@@ -42,6 +94,7 @@ async function request(page, path, body, key) {
     data: body,
     headers: { Origin: base, ...(key ? { "Idempotency-Key": key } : {}) },
   });
+  if (privacyMode) await inspectResponse(response);
   return response;
 }
 
@@ -82,6 +135,21 @@ async function verifyConcurrency(page, account, destination) {
     assert.equal(saved?.status, order.status);
     assert.equal(saved.cents, draft.cents);
   }
+}
+
+async function verifyLogout(page) {
+  await page.getByRole("button", { name: /Menú de perfil/ }).click();
+  await page.getByRole("menuitem", { name: /Cerrar sesión/ }).click();
+  await page.waitForURL((url) =>
+    url.pathname.endsWith("/protocol/openid-connect/logout") ||
+    (url.origin === base && url.pathname === "/login"),
+  );
+  if (new URL(page.url()).hostname === "keycloak") {
+    await page.locator("#kc-logout, form[action*='logout'] input[type=submit]").first().click();
+  }
+  await page.waitForURL(base + "/login**");
+  assert.equal((await request(page, "transfers/accounts")).status(), 401);
+  console.error("Cierre de sesión y rechazo posterior del BFF verificados");
 }
 
 async function run(page) {
@@ -141,6 +209,30 @@ async function run(page) {
   const catalog = await request(page, "transfers/accounts");
   assert.equal(catalog.status(), 200);
   const accounts = await catalog.json();
+  if (privacyMode) {
+    assert.ok(accounts.length > 0 && accounts.every(item => /^\*{4}\d{4}$/.test(item.maskedRef)));
+    console.error("T-05 masked=" + accounts.length);
+    const readIds = async () => {
+      const result = await request(page, "movements?page=0&size=10");
+      assert.equal(result.status(), 200);
+      const history = await result.json();
+      assert.equal(history.unavailableProviders.length, 0);
+      const openingAccounts = accounts.filter(item => item.maskedRef.endsWith("0003"));
+      assert.equal(openingAccounts.length, 2);
+      for (const item of openingAccounts) {
+        assert.ok(history.movements.some(movement => movement.accountId === item.id));
+      }
+      const ids = history.movements.map(movement => movement.id);
+      assert.ok(ids.every(id => /^[A-Za-z0-9_-]{43}$/.test(id)));
+      assert.equal(new Set(ids).size, ids.length);
+      return ids;
+    };
+    const ids = await readIds();
+    // Keep the identifiers out of assertion output even on failure.
+    const repeated = await readIds();
+    assert.ok(ids.length === repeated.length && ids.every((id, index) => id === repeated[index]));
+    console.error("T-05 stableOpaqueIds=" + ids.length + " openingAccounts=2");
+  }
   const pick = (provider, last) =>
     accounts.find(
       (a) => a.providerCode === provider && a.maskedRef.endsWith(last),
@@ -279,15 +371,30 @@ async function run(page) {
   const browser = await chromium.launch({
     channel: "chrome",
     headless: true,
-    args: ["--host-resolver-rules=MAP keycloak 127.0.0.1", "--no-proxy-server"],
+    args: ["--host-resolver-rules=MAP keycloak 127.0.0.1", "--no-proxy-server",
+      "--ignore-certificate-errors-spki-list=" + ["web", "keycloak"].map(name => {
+        const { X509Certificate, createHash } = require("node:crypto");
+        const cert = new X509Certificate(require("node:fs").readFileSync(
+          require("node:path").join(process.env.IW_TLS_DIR, name, "cert.pem")));
+        return createHash("sha256").update(cert.publicKey.export({ type: "spki", format: "der" })).digest("base64");
+      }).join(",")],
   });
   try {
+    if (auditMode) await verifyFailedLogin(browser);
     const page = await browser.newPage();
     page.on("response", (r) => {
       if (r.status() >= 400)
         console.error("HTTP", r.status(), new URL(r.url()).pathname);
     });
     await run(page);
+    if (auditMode) await verifyLogout(page);
+    if (privacyMode) {
+      await Promise.all(pending);
+      privacy.report("responses/success", responses.success);
+      privacy.report("responses/error", responses.error);
+      console.error("T-05 unreadable=" + unreadable);
+      if (unreadable || process.exitCode) process.exitCode = 5;
+    }
     if (process.env.IW_TRANSFER_TIMINGS) {
       require("node:fs").writeFileSync(
         process.env.IW_TRANSFER_TIMINGS,

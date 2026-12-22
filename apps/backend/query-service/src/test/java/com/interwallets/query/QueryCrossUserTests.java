@@ -85,7 +85,7 @@ class QueryCrossUserTests {
             """;
     private static final String ANA_MOVEMENTS = """
             [{
-              "externalMovementId": "A-MOV-0001",
+              "externalMovementId": "OPEN-A-0001",
               "externalAccountId": "A-0001",
               "amount": 120.50,
               "currency": "ARS",
@@ -125,7 +125,9 @@ class QueryCrossUserTests {
             assertThat(response.body()).contains(ANA_LINKED_ACCOUNT_ID);
         }
         assertThat(anaResponses.get(1).body()).contains("125075");
-        assertThat(anaResponses.get(2).body()).contains("A-MOV-0001");
+        assertThat(anaResponses.get(2).body())
+                .containsPattern("\"id\"\\s*:\\s*\"[A-Za-z0-9_-]{43}\"")
+                .doesNotContain("OPEN-", "A-0001");
 
         for (HttpResponse<String> response : readEverything(bruno)) {
             assertThat(response.statusCode()).isEqualTo(200);
@@ -160,7 +162,7 @@ class QueryCrossUserTests {
                 .doesNotContain(ANA_LINKED_ACCOUNT_ID)
                 .doesNotContain("A-0001")
                 .doesNotContain("****0001")
-                .doesNotContain("A-MOV-0001")
+                .doesNotContain("OPEN-A-0001")
                 .doesNotContain("125075");
     }
 

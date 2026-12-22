@@ -29,7 +29,7 @@ Código:
 | Importe en el modelo común | `BigDecimal` positivo o cero, sin signo: la dirección va aparte (`MovementDirection`). |
 | Importe en el contrato v2 | Unidad menor de la moneda (`long`, centavos en ARS, USD y EUR), redondeada con HALF_EVEN. Los movimientos llevan signo: negativo para débito. |
 | Instantes | `Instant` UTC en el modelo; ISO-8601 en el contrato v2. |
-| Identificador de movimiento | `{providerCode}:{externalMovementId}` en el contrato v2, para que no choque entre proveedores. |
+| Identificador de movimiento | Cadena opaca en el contrato v2. Consultas genera un HMAC-SHA-256 sobre proveedor, vínculo e identificador de movimiento y lo codifica en Base64URL sin relleno. La web debe tratarlo como un valor indivisible. |
 | Cuenta | La web solo ve `accountId` (UUID de consent-service) y `maskedRef`. El número de cuenta del proveedor nunca sale de los servicios. |
 | Respuesta inválida | Se descarta entera (nunca se usa a medias). La cuenta queda como desconocida y el proveedor como no disponible. |
 

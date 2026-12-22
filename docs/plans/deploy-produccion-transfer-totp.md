@@ -19,7 +19,7 @@ cp .env ".env.bak-$(date +%Y%m%d%H%M)"
 priv=$(openssl genpkey -algorithm ed25519 -outform DER | openssl base64 -A)
 pub=$(printf '%s' "$priv" | openssl base64 -d -A | openssl pkey -inform DER -pubout -outform DER | openssl base64 -A)
 
-sed -i -E '/^#? ?(TRANSFER_MODE|TRANSFER_REALM_VERIFIED|TRANSFER_PRIMARY_SUBJECT|TRANSFER_SECONDARY_SUBJECT|TRANSFER_READER_SUBJECT|TRANSFER_CLIENT_SECRET|TRANSFER_GRANT_PRIVATE_KEY|TRANSFER_GRANT_PUBLIC_KEY|IW_BROKER_ADMIN|IW_BROKER_TRANSFER|IW_BROKER_AUDIT)=/d' .env
+sed -i -E '/^#? ?(TRANSFER_MODE|TRANSFER_REALM_VERIFIED|TRANSFER_PRIMARY_SUBJECT|TRANSFER_SECONDARY_SUBJECT|TRANSFER_READER_SUBJECT|TRANSFER_CLIENT_SECRET|TRANSFER_GRANT_PRIVATE_KEY|TRANSFER_GRANT_PUBLIC_KEY|IW_BROKER_ADMIN|IW_BROKER_TRANSFER|IW_BROKER_CONSENT|IW_BROKER_GATEWAY|IW_BROKER_AUDIT)=/d' .env
 
 cat >>.env <<EOF
 TRANSFER_MODE=prepare
@@ -32,6 +32,8 @@ TRANSFER_GRANT_PRIVATE_KEY=$priv
 TRANSFER_GRANT_PUBLIC_KEY=$pub
 IW_BROKER_ADMIN=$(openssl rand -hex 32)
 IW_BROKER_TRANSFER=$(openssl rand -hex 32)
+IW_BROKER_CONSENT=$(openssl rand -hex 32)
+IW_BROKER_GATEWAY=$(openssl rand -hex 32)
 IW_BROKER_AUDIT=$(openssl rand -hex 32)
 EOF
 unset priv pub
@@ -91,7 +93,7 @@ Después, `gh workflow run deploy.yml --ref main` y `gh run watch` como en el pa
 ```bash
 # deploy-runner, con C armado como en el paso 3 pero agregando los archivos de active:
 C=(docker compose -p "${DEPLOY_PROJECT_NAME:-interwallets}")
-for f in ${DEPLOY_COMPOSE_FILES//,/ } compose.transfer-otp.yml compose.transfer-kafka.yml compose.transfer.yml; do C+=(-f "$f"); done
+for f in ${DEPLOY_COMPOSE_FILES//,/ } compose.transfer-otp.yml compose.transfer-kafka.yml compose.transfer.yml compose.tls.yml compose.tls-health.yml; do C+=(-f "$f"); done
 "${C[@]}" ps
 "${C[@]}" logs kafka-init | tail -5
 "${C[@]}" logs audit-service 2>&1 | grep -i -m3 'audit-transfer-v1'

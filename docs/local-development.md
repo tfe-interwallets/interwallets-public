@@ -1,5 +1,5 @@
 # Desarrollo local
-**Version 1.9.0** · InterWallets · 2026-12-12
+**Version 1.10.0** · InterWallets · 2026-12-21
 
 ---
 
@@ -31,6 +31,8 @@ cp .env.template .env
 | `WEB_PORT` | Interfaz web | `3000` |
 
 Editá ese valor si el puerto está ocupado. Git ignora el archivo `.env` local.
+
+Antes del primer arranque de Consentimientos, Consultas y Transferencias, completá `CONSENT_REFERENCE_KEY`, `QUERY_MOVEMENT_KEY` y `TRANSFER_REFERENCE_KEY` con tres valores aleatorios independientes de 32 bytes en hexadecimal. Generá cada valor una sola vez con `openssl rand -hex 32` en una terminal privada. Para Gradle directo exportá la clave del servicio en su entorno. Conservá las claves mientras conserves la base. Consultá la [guía de migración de referencias](implementation/reference-protection.md) antes de actualizar una instalación existente.
 
 ## 2. Levantar el proyecto en terminales
 
@@ -203,6 +205,7 @@ Accedé a estas direcciones con los puertos predeterminados. Si los cambiaste en
 ## 6. Historial de cambios
 
 **[NOTE]**
+- 1.10.0 · Claves independientes de Consentimientos y Transferencias.
 - 1.9.0 · `/sim-admin` con `Content-Type: application/json` (sin él, 415); parámetros opcionales desde 2026-12-12. Cómo recuperar una base de simulador migrada desde otra rama (V3 en conflicto).
 - 1.8.0 · Qué reconstruir después de editar un servicio y último cambio de cada servicio de Integración 3.
 - 1.7.0 · Reinicio de los simuladores antes de una demo: semillas con fechas relativas (`resetData`, `staleData`).

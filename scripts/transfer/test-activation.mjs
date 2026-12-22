@@ -22,7 +22,7 @@ async function snapshot(api) {
 const configs = await withLab(async ({ api, clientToken }, lab) => {
   const initial = await snapshot(api);
   const bundle = credentials();
-  assert.equal(new Set(Object.values(bundle)).size, 6);
+  assert.equal(new Set(Object.values(bundle)).size, 8);
   const privateKey = createPrivateKey({
     key: Buffer.from(bundle.TRANSFER_GRANT_PRIVATE_KEY, "base64"),
     format: "der",

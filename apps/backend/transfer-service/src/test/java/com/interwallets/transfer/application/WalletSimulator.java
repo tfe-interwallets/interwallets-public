@@ -69,6 +69,10 @@ final class WalletSimulator implements TransferAccounts, TransferProvider {
         return id;
     }
 
+    void replaceDestinationReference() {
+        accounts.put(destination, new Account("B", UUID.randomUUID().toString(), "USD", owner));
+    }
+
     void unlink(UUID id) {
         accounts.remove(id);
     }

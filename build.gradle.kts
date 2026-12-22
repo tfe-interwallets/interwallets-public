@@ -17,6 +17,7 @@ dependencyCheck {
     // Fail on high or critical vulnerabilities (CVSS >= 7), the RNF-45 threshold.
     failBuildOnCVSS = 7.0f
     formats = listOf("HTML", "JSON", "SARIF")
+    outputDirectory.set(layout.buildDirectory.dir("reports/dependency-check"))
     suppressionFile = "config/dependency-check/suppressions.xml"
     // Test dependencies never reach production.
     skipTestGroups = true

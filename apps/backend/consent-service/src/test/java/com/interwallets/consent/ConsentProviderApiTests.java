@@ -7,7 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.interwallets.consent.application.ProviderLinkService;
 import com.interwallets.consent.domain.account.LinkedAccountRepository;
+import com.interwallets.consent.domain.consent.ConsentScope;
 import com.interwallets.consent.domain.consent.ConsentRepository;
 import com.interwallets.consent.domain.link.ProviderLink;
 import com.interwallets.consent.domain.link.ProviderLinkRepository;
@@ -31,13 +33,19 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -92,6 +100,30 @@ class ConsentProviderApiTests {
 
     @Autowired
     private LinkedAccountRepository linkedAccounts;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void rollbackLeavesNeitherLinkNorSuccessEvent(CapturedOutput output,
+            @Autowired ProviderLinkService service, @Autowired PlatformTransactionManager manager) {
+        String sub = newSub();
+        new TransactionTemplate(manager).executeWithoutResult(status -> {
+            service.link(sub, "sim-a", ConsentScope.READ);
+            assertEquals(1, auditCount(sub));
+            status.setRollbackOnly();
+        });
+        assertTrue(links.findByUserSubOrderByLinkedAtDesc(sub).isEmpty());
+        assertEquals(0, auditCount(sub));
+        assertFalse(output.getAll().contains("consent_audit action=link sub=" + sub));
+        service.link(sub, "sim-a", ConsentScope.READ);
+        assertEquals(1, auditCount(sub));
+    }
+
+    private int auditCount(String sub) {
+        return jdbc.queryForObject("SELECT count(*) FROM consent_audit_event WHERE actor_sub = ?", Integer.class, sub);
+    }
 
     @Test
     void rejectsRequestsWithoutJwt() throws Exception {
@@ -148,6 +180,35 @@ class ConsentProviderApiTests {
         String accounts = send("GET", INTERNAL_ACCOUNTS + "?scope=READ", token, null).body();
         assertTrue(accounts.contains("10001") && accounts.contains("10002"));
         assertEquals("[]", send("GET", INTERNAL_ACCOUNTS + "?scope=TRANSFER", token, null).body());
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void consentAuditIdentifiesTheActorAndOutcomeWithoutAccountNumbersOrBearerToken(CapturedOutput output)
+            throws Exception {
+        String sub = newSub();
+        String token = TestJwt.user(sub);
+        String path = PROVIDERS + "/sim-a/link";
+        assertEquals(201, send("POST", path, token, null).statusCode());
+        assertEquals(200, send("POST", path + "/renew", token, null).statusCode());
+        assertEquals(200, send("DELETE", path, token, null).statusCode());
+
+        var messages = output.getAll().lines()
+                .filter(line -> line.contains("consent_audit ") && line.contains("sub=" + sub + " "))
+                .map(line -> line.substring(line.indexOf("consent_audit ")))
+                .toList();
+        assertEquals(3, messages.size());
+        assertEquals(3, auditCount(sub));
+        org.junit.jupiter.api.Assertions.assertThrows(org.springframework.dao.DataAccessException.class,
+                () -> jdbc.update("DELETE FROM consent_audit_event WHERE actor_sub = ?", sub));
+        assertFalse(output.getAll().contains(token));
+        assertFalse(output.getAll().contains("A-0001"));
+        assertFalse(output.getAll().contains("A-0002"));
+        String actor = " sub=" + sub + " provider=sim-a scope=";
+        assertEquals(List.of(
+                "consent_audit action=link" + actor + "READ outcome=created",
+                "consent_audit action=renew" + actor + "READ outcome=renewed",
+                "consent_audit action=revoke" + actor + "- outcome=revoked"), messages);
     }
 
     @Test
@@ -350,6 +411,9 @@ class ConsentProviderApiTests {
         JsonNode list = JSON.readTree(send("GET", PROVIDERS, token, null).body());
         assertEquals("expired", provider(list, "sim-b").get("status").asString());
         assertEquals(ProviderLinkStatus.EXPIRED, links.findByUserSubOrderByLinkedAtDesc(sub).getFirst().getStatus());
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT count(*) FROM consent_audit_event WHERE actor_sub = ? AND outcome = 'expired'",
+                Integer.class, sub));
 
         HttpResponse<String> renewed = send("POST", PROVIDERS + "/sim-b/link/renew", token, null);
         assertEquals(200, renewed.statusCode());

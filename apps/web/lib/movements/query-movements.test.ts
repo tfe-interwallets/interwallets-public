@@ -43,7 +43,7 @@ describe("toMovementView", () => {
 
   it("keeps id, signed cents and currency of every movement", () => {
     const debit = exampleMovementView.history.movements.find(
-      ({ id }) => id === "sim-a:A-MOV-0002",
+      ({ id }) => id === "AUlvqrGA7Zoca-ZbOFoRmi8TKfwptGRUAOg_jAh-vKo",
     );
     expect(debit).toMatchObject({
       account: simA,

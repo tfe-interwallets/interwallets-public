@@ -2,7 +2,7 @@
 validate_transfer_credentials() {
   local name derived
   local -A seen=()
-  for name in IW_BROKER_ADMIN IW_BROKER_TRANSFER IW_BROKER_AUDIT TRANSFER_CLIENT_SECRET; do
+  for name in IW_BROKER_ADMIN IW_BROKER_TRANSFER IW_BROKER_CONSENT IW_BROKER_GATEWAY IW_BROKER_AUDIT TRANSFER_CLIENT_SECRET; do
     if [[ ! ${!name:-} =~ ^[a-zA-Z0-9_-]{32,128}$ ]]; then
       echo "Invalid or missing $name (32-128 base64url characters)" >&2
       return 1
@@ -48,6 +48,15 @@ validate_transfer_subjects() {
 }
 
 configure_transfers() {
+  if [[ ! ${CONSENT_REFERENCE_KEY:-} =~ ^[0-9a-fA-F]{64}$ ||
+        ! ${QUERY_MOVEMENT_KEY:-} =~ ^[0-9a-fA-F]{64}$ ||
+        ! ${TRANSFER_REFERENCE_KEY:-} =~ ^[0-9a-fA-F]{64}$ ||
+        ${QUERY_MOVEMENT_KEY,,} == "${CONSENT_REFERENCE_KEY,,}" ||
+        ${QUERY_MOVEMENT_KEY,,} == "${TRANSFER_REFERENCE_KEY,,}" ||
+        ${CONSENT_REFERENCE_KEY,,} == "${TRANSFER_REFERENCE_KEY,,}" ]]; then
+    echo "Missing, invalid or reused reference keys" >&2
+    return 1
+  fi
   case "${TRANSFER_MODE:-off}" in
     off) return 0 ;;
     prepare) compose_files+=(compose.transfer-otp.yml) ;;

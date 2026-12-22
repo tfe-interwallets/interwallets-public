@@ -21,7 +21,7 @@ const exampleResponse: QueryMovementHistory = {
   ],
   movements: [
     {
-      id: "sim-a:A-MOV-0001",
+      id: "xicCqRAWlTp7NSXteYOYSx8TbEj5c_EwnZwlFUdrN3c",
       accountId: "00000000-0000-4000-8000-00000000a001",
       title: "Depósito",
       kind: "credit",
@@ -31,7 +31,7 @@ const exampleResponse: QueryMovementHistory = {
       currency: "ARS",
     },
     {
-      id: "sim-b:B-TXN-0001",
+      id: "h0D0A6B4Aklao9PBlL6tVcSv1GwipdMsQkbPoxN1DtI",
       accountId: "00000000-0000-4000-8000-00000000b001",
       title: "Pago de servicio",
       kind: "debit",
@@ -41,7 +41,7 @@ const exampleResponse: QueryMovementHistory = {
       currency: "USD",
     },
     {
-      id: "sim-a:A-MOV-0002",
+      id: "AUlvqrGA7Zoca-ZbOFoRmi8TKfwptGRUAOg_jAh-vKo",
       accountId: "00000000-0000-4000-8000-00000000a001",
       title: "Compra en comercio",
       kind: "debit",

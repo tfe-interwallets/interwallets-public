@@ -1,10 +1,23 @@
 services:
+  caddy:
+    image: caddy:2.10-alpine
+    environment:
+      APP_DOMAIN: localhost
+      AUTH_DOMAIN: keycloak
+      IW_KEYCLOAK_TLS_PORT: ${KEYCLOAK_PORT}
+    volumes:
+      - "./deploy/Caddyfile.tunnel:/etc/caddy/Caddyfile:ro"
+      - "${IW_TLS_DIR}/caddy:/run/identity:ro"
+      - "${IW_TLS_DIR}/ca.crt:/run/ca.crt:ro"
+  web:
+    ports: !override
+      - "127.0.0.1:${WEB_PORT}:3443"
   keycloak:
+    command: ["start", "--import-realm"]
     networks:
       default:
         aliases: [keycloak.localhost]
     environment:
-      KC_HTTP_PORT: ${KEYCLOAK_PORT}
       JAVA_OPTS_APPEND: "-XX:ActiveProcessorCount=2 -Xmx384m"
     ports: !override
       - "127.0.0.1:${KEYCLOAK_PORT}:${KEYCLOAK_PORT}"

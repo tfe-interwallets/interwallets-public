@@ -1,5 +1,5 @@
 # Despliegue público
-**Version 1.9.0** · InterWallets · 2026-12-12
+**Version 1.10.0** · InterWallets · 2026-12-22
 
 ---
 
@@ -121,6 +121,8 @@ El pipeline sube `deploy/` y `apps/backend/docker/` a `~/interwallets/` en cada 
 
 ### 4.C Paso común: crear el `.env`
 
+Para la VPS y la máquina detrás del túnel, después de completar los dominios ejecutá `bash scripts/provision-tls.sh` desde `deploy/` una sola vez. Consultá la [guía de TLS interno](implementation/internal-tls.md) para la renovación y la puesta en servicio. El perfil `compose.local.yml` de desarrollo mantiene su CA de prueba.
+
 Se hace una sola vez en la máquina destino (en Windows, desde Git Bash):
 
 ```bash
@@ -143,11 +145,11 @@ Editá `~/interwallets/deploy/.env`:
 ### 4.D Acceso público con Cloudflare Tunnel
 
 **[SPEC]**
-Para publicar el stack desde una máquina sin IP pública (la PC del runner) sin abrir puertos en el router. `cloudflared` mantiene una conexión saliente con Cloudflare. Cloudflare termina el HTTPS público y manda cada pedido a `http://caddy:80`.
+Para publicar desde una máquina sin IP pública, `cloudflared` mantiene una conexión saliente con Cloudflare. Cloudflare termina el HTTPS público y el conector abre una conexión HTTPS al origen. Antes del primer despliegue prepará los [certificados internos](implementation/internal-tls.md) en la máquina destino.
 
 1. **Dominio en Cloudflare.** El dominio tiene que figurar como *Active* en la cuenta. En SSL/TLS → Overview, modo **Full (strict)**. Dejá **apagado** *Always Use HTTPS*: la redirección a HTTPS la hace Caddy con 308, como espera el smoke test.
 2. **Túnel.** Zero Trust → Networks → Tunnels → *Create a tunnel* → Cloudflared. Copiá solo el token (lo que sigue a `--token`). No ejecutes el comando que muestra: el contenedor lo levanta Compose.
-3. **Public hostnames del túnel.** Dos entradas, las dos con *Service* `HTTP` y URL `caddy:80`: `app.<dominio>` y `auth.<dominio>`. Cloudflare crea los registros DNS.
+3. Para ambos hostnames, configurá servicio HTTPS a `caddy:443`, `originServerName=caddy`, `caPool=/run/ca.crt` y `noTLSVerify=false`. Conservá el Host original. Consultá los [parámetros de origen de Cloudflare](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/origin-parameters/).
 4. **`.env` de la máquina destino:**
 
 | Variable | Valor |
@@ -161,7 +163,7 @@ Para publicar el stack desde una máquina sin IP pública (la PC del runner) sin
 
 **[SPEC]**
 Qué cambia `compose.production.yml` sobre `compose.yml`:
-- Caddy no publica puertos en el host y usa `Caddyfile.tunnel`, que sirve HTTP plano sin certificados.
+- Caddy no publica puertos en el host y usa `Caddyfile.tunnel`, con certificado del origen y verificación de web y Keycloak por HTTPS.
 - Se quita el alias de red `AUTH_DOMAIN` de Caddy. La web y los servicios resuelven `AUTH_DOMAIN` por DNS público y llegan a Keycloak a través de Cloudflare, con su certificado público.
 - La consola `/admin` se filtra por `client_ip` (la IP del visitante que informa `Cf-Connecting-IP`), porque todas las conexiones llegan desde `cloudflared`.
 - Agrega el servicio `cloudflared`, sin puertos y con el mismo endurecimiento que el resto.
@@ -302,9 +304,9 @@ Sin `compose.local.yml`, después del login todas las llamadas al BFF devuelven 
 | Logs de un servicio | `docker compose logs -f --tail 100 api-gateway` |
 | Reiniciar un servicio | `docker compose restart consent-service` |
 | Copia de las bases | `docker compose exec postgres pg_dumpall -U postgres \| gzip > backup-$(date +%F).sql.gz` |
-| Reiniciar los datos de los simuladores (antes de una demo o una sesión) | `docker compose exec sim-a curl -fsS -X POST "http://localhost:9101/sim-admin?resetData=true" -H "Content-Type: application/json"`, y lo mismo con `sim-b` y el puerto `9102`. El plano `/sim-admin` no se publica fuera de la VM (RNF-43): solo se alcanza desde el contenedor |
+| Reiniciar los datos de los simuladores con TLS interno | `docker compose exec sim-a curl --cacert /run/ca.crt -fsS -X POST "https://sim-a:9101/sim-admin?resetData=true" -H "Content-Type: application/json"`. Para Sim-B usá `sim-b` y el puerto `9102`. El plano de administración permanece en la red interna. |
 | Forzar un dato antiguo | Igual, con `staleData=true` (y `staleData=false` para volver) |
-| Abrir la consola de Keycloak | Agregá tu IP pública a `ADMIN_ALLOWED_CIDRS` (por ejemplo `181.0.0.10/32`) y ejecutá `docker compose up -d caddy`. Quitala al terminar. Con el túnel funciona igual: el filtro usa la IP del visitante. |
+| Abrir la consola de Keycloak | Agregá tu IP pública a `ADMIN_ALLOWED_CIDRS` y aplicá la configuración completa de despliegue, incluidas las capas TLS. Quitala al terminar y volvé a aplicar la configuración. |
 
 **[NOTE]**
 Las semillas de los simuladores tienen fechas relativas a la carga (Integración 3, `V3__relative_seed_dates.sql`). En el primer deploy con esa migración, Flyway fecha los datos al arrancar. Después envejecen: pasadas 24 h, Saldos los marca como «Dato antiguo» hasta que se ejecute `resetData`. Los cambios de código llegan al servidor recién cuando el workflow `Deploy` publica las imágenes nuevas (push a `main`).
@@ -338,6 +340,7 @@ Pendiente de decidir con el equipo:
 ## 12. Historial de cambios
 
 **[NOTE]**
+- 1.10.0 · HTTPS en origen y en la red interna, certificados por servicio y operación del túnel.
 - 1.9.0 · El job del runner toma el entorno de GitHub de `DEPLOY_ENVIRONMENT` (`Production-cloudflare` por defecto o `staging`), con sus propios `APP_DOMAIN` y `AUTH_DOMAIN`.
 - 1.8.0 · Acceso público con Cloudflare Tunnel (`compose.production.yml`, `Caddyfile.tunnel`, sección 4.D), sin abrir puertos en la PC del runner. `compose.yml` solo sigue publicando 80/443 con Let's Encrypt.
 - 1.7.0 · `Deploy` comprueba la máquina destino antes de desplegar (`preflight-runner` con `runner-watchdog`, o `preflight-ssh`).

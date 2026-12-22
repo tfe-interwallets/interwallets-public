@@ -1,5 +1,5 @@
 # InterWallets
-**Version 1.6.0** · InterWallets · 2026-11-28
+**Version 1.8.0** · InterWallets · 2026-12-22
 
 ---
 
@@ -13,6 +13,8 @@ Leé los bloques `[SPEC]` y `[BUG]` como referencia. Leé `[NOTE]` si necesitás
 
 **[SPEC]**
 InterWallets es el monorepo del prototipo académico de integración de billeteras virtuales. Los ejecutables viven en `apps/` y Nx los descubre desde la configuración raíz.
+
+Las evidencias de seguridad de OE4 están en [docs/results/oe4](docs/results/oe4/).
 
 | Aplicación | Base inicial |
 | --- | --- |
@@ -64,6 +66,7 @@ revócala y rótala; quitarla del último commit no la elimina del historial.
 ## 6. Historial de cambios
 
 **[NOTE]**
+- 1.8.0 · Guía de continuidad de OE4.
 - 1.7.0 · Escaneo de secretos del repositorio e historial en GitHub Actions.
 - 1.6.0 · Backend Gradle integrado en `apps/backend`, registrado en el build raíz y descubierto por Nx.
 - 1.5.0 · Guía de extensiones y configuración de VS Code.

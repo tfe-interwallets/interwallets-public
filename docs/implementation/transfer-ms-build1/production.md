@@ -25,7 +25,7 @@ Leé [SPEC] como procedimiento, [NOTE] como contexto y [?] como comprobación pe
 1. Identificá la imagen anterior y guardá una copia recuperable de PostgreSQL, del realm y de la configuración privada. Probá la restauración fuera del servidor.
 2. Verificá el historial de Flyway frente a main. La PR incorpora Transfer V6–V8, Audit V2 y simuladores A/B V4–V5. Si una instalación de ensayo ya aplicó otra V6, compará el esquema y el checksum. Detené el avance si difieren. No ejecutes repair ni borres volúmenes automáticamente.
 3. Verificá que los identificadores nuevos de las semillas y sus movimientos de apertura estén libres antes de aplicar V4. En A son A-0003, A-1001 y A-2001. En B son B10003, B11001 y B12001. Conservá B10001 en USD.
-4. Confirmá que el servidor puede descargar la imagen `interwallets-keycloak-otp` de GHCR y dispone de memoria y disco para un broker adicional. El broker privado usa un volumen persistente, una réplica y SASL/PLAIN sin TLS en una red Docker interna de una sola máquina. No publica puertos. No extender ese transporte a varias máquinas sin cifrado.
+4. Confirmá que el servidor puede descargar la imagen `interwallets-keycloak-otp` de GHCR y dispone de memoria y disco para un broker adicional. El broker privado usa volumen persistente, una réplica y SASL_SSL en una red interna sin publicar puertos. Prepará los [certificados internos](../internal-tls.md) y las [claves de referencias](../reference-protection.md) antes de iniciar la actualización.
 
 ## 3. Preparación de la identidad
 
@@ -49,7 +49,8 @@ Los permisos dependen del token y de los consentimientos. El mapeo identifica al
 
 **[SPEC]** Cargá los valores privados en el servidor con acceso restringido. No imprimas la salida expandida de Compose ni copies secretos a GitHub, al historial o a los registros.
 
-- Usá valores independientes de 32 a 128 caracteres alfanuméricos, guion o guion bajo para `TRANSFER_CLIENT_SECRET`, `IW_BROKER_ADMIN`, `IW_BROKER_TRANSFER` e `IW_BROKER_AUDIT`. Usá aleatoriedad criptográfica y sincronizá el primero con Keycloak.
+- Usá valores independientes de 32 a 128 caracteres alfanuméricos, guion o guion bajo para `TRANSFER_CLIENT_SECRET`, `IW_BROKER_ADMIN`, `IW_BROKER_TRANSFER`, `IW_BROKER_CONSENT`, `IW_BROKER_GATEWAY` e `IW_BROKER_AUDIT`. Usá aleatoriedad criptográfica y sincronizá el primero con Keycloak.
+- Antes de activar o actualizar el perfil integrado, configurá la nueva identidad de Consentimientos en el broker y verificá los eventos del realm existente. Seguí la [guía de auditoría](../consent-access-audit.md).
 - Generá un único par Ed25519. Usá DER en Base64 de una línea, PKCS#8 para `TRANSFER_GRANT_PRIVATE_KEY` y SPKI para `TRANSFER_GRANT_PUBLIC_KEY`. Solo Transfer recibe la clave privada. Integration recibe la pública. El control previo requiere Bash 4+ y OpenSSL con Ed25519.
 - Confirmá `TRANSFER_REALM_VERIFIED=true` solo tras revisar el paso 3. Es una declaración del operador. Establecé `TRANSFER_MODE=active`. No agregues manualmente las capas de pruebas ni cambies `KAFKA_FUNCTIONS` global.
 - Tras el despliegue autorizado, verificá la salud de los servicios y el rechazo HTTP 401 de la consulta anónima de cuentas. Revisá el registro por nombre en Eureka, el topic `transfer.events`, el grupo `audit-transfer-v1` y el consumo de Audit. El smoke automático no envía dinero. Reservá las operaciones sintéticas para un entorno aislado.

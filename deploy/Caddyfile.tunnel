@@ -1,7 +1,6 @@
 # Edge for InterWallets behind a Cloudflare Tunnel (compose.production.yml).
 # Cloudflare terminates the public HTTPS and cloudflared forwards each request
-# to http://caddy:80 with the original Host. Caddy publishes no ports and asks
-# for no certificates: the only way in is the tunnel.
+# to https://caddy:443 with CA verification and the original Host.
 # Domains come from deploy/.env through the Compose environment.
 
 {
@@ -16,6 +15,7 @@
 }
 
 (common) {
+	tls /run/identity/cert.pem /run/identity/key.pem
 	encode zstd gzip
 	header {
 		Strict-Transport-Security "max-age=31536000"
@@ -38,11 +38,14 @@
 }
 
 # Web app and BFF. The API gateway is never published (see Caddyfile).
-http://{$APP_DOMAIN} {
+https://{$APP_DOMAIN} {
 	import common
 	import https_only
 	header X-Frame-Options "DENY"
-	reverse_proxy web:3000 {
+	reverse_proxy https://web:3443 {
+		transport http {
+			tls_trust_pool file /run/ca.crt
+		}
 		header_up X-Forwarded-Proto https
 	}
 }
@@ -50,7 +53,7 @@ http://{$APP_DOMAIN} {
 # Keycloak. The admin console is only reachable from ADMIN_ALLOWED_CIDRS
 # (default: nobody from outside). Behind the tunnel every connection comes from
 # cloudflared, so the check uses client_ip (the visitor), not remote_ip.
-http://{$AUTH_DOMAIN} {
+https://{$AUTH_DOMAIN} {
 	import common
 	import https_only
 
@@ -60,7 +63,10 @@ http://{$AUTH_DOMAIN} {
 	}
 	respond @admin 404
 
-	reverse_proxy keycloak:8080 {
+	reverse_proxy https://keycloak:{$IW_KEYCLOAK_TLS_PORT:8443} {
+		transport http {
+			tls_trust_pool file /run/ca.crt
+		}
 		header_up X-Forwarded-Proto https
 	}
 }

@@ -6,8 +6,10 @@ import com.interwallets.consent.application.model.LinkResult;
 import com.interwallets.consent.application.model.LinkState;
 import com.interwallets.consent.application.model.ProviderInfo;
 import com.interwallets.consent.application.model.ProviderState;
+import com.interwallets.consent.application.port.out.ConsentAudit;
 import com.interwallets.consent.application.port.out.ProviderAccountsPort;
 import com.interwallets.consent.application.port.out.ProviderDirectory;
+import com.interwallets.consent.application.port.out.AccountReferences;
 import com.interwallets.consent.domain.account.LinkedAccount;
 import com.interwallets.consent.domain.account.LinkedAccountRepository;
 import com.interwallets.consent.domain.consent.Consent;
@@ -29,8 +31,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -54,8 +54,8 @@ public class ProviderLinkService {
 
     private static final ProviderLinkStatus REVOKED = ProviderLinkStatus.REVOKED;
 
-    /** Separate logger so the audit lines can be filtered or routed on their own. */
-    private static final Logger AUDIT = LoggerFactory.getLogger("interwallets.audit.consent");
+    private final AccountReferences references;
+    private final ConsentAudit audit;
 
     private final ProviderLinkRepository links;
     private final ConsentRepository consents;
@@ -74,7 +74,11 @@ public class ProviderLinkService {
             ProviderAccountsPort accountsPort,
             Clock clock,
             ConsentProperties properties,
+            AccountReferences references,
+            ConsentAudit audit,
             PlatformTransactionManager transactionManager) {
+        this.references = references;
+        this.audit = audit;
         this.links = links;
         this.consents = consents;
         this.linkedAccounts = linkedAccounts;
@@ -133,12 +137,12 @@ public class ProviderLinkService {
             return tx.execute(status -> doLink(userSub, provider, scope));
         } catch (DataIntegrityViolationException race) {
             // A concurrent request created the current link first: answer that one.
-            ProviderState existing = tx.execute(status -> currentLink(userSub, providerCode)
-                    .map(link -> state(provider, link, now()))
-                    .orElseThrow(() -> race));
-            // [AUDITORIA-PENDIENTE] RNF-08/T-06: vinculación concurrente resuelta con el vínculo existente.
-            audit("link", userSub, providerCode, scope, "concurrent_existing");
-            return new LinkResult(existing, false);
+            return tx.execute(status -> {
+                ProviderLink link = currentLink(userSub, providerCode).orElseThrow(() -> race);
+                ProviderState existing = state(provider, link, now());
+                audit.record(link, "link", scope, "concurrent_existing");
+                return new LinkResult(existing, false);
+            });
         }
     }
 
@@ -152,17 +156,13 @@ public class ProviderLinkService {
                 ProviderLink link = current.get();
                 consents.findByLinkId(link.getId()).forEach(consent -> consent.revoke(now));
                 link.revoke(now);
-                // [AUDITORIA-PENDIENTE] RNF-08/T-06: revocación de vínculo y consentimientos (RF-06).
-                audit("revoke", userSub, providerCode, null, "revoked");
+                audit.record(link, "revoke", null, "revoked");
                 return state(provider, link, now);
             }
-            ProviderState alreadyRevoked = links
-                    .findFirstByUserSubAndProviderCodeOrderByLinkedAtDesc(userSub, providerCode)
-                    .map(link -> state(provider, link, now))
+            ProviderLink previous = links.findFirstByUserSubAndProviderCodeOrderByLinkedAtDesc(userSub, providerCode)
                     .orElseThrow(() -> new LinkNotFoundException(providerCode));
-            // [AUDITORIA-PENDIENTE] RNF-08/T-06: revocación repetida (idempotente, sin cambios).
-            audit("revoke", userSub, providerCode, null, "already_revoked");
-            return alreadyRevoked;
+            audit.record(previous, "revoke", null, "already_revoked");
+            return state(provider, previous, now);
         });
     }
 
@@ -183,8 +183,7 @@ public class ProviderLinkService {
                     .orElse(ConsentScope.READ);
             replaceConsent(link, provider.supportsTransfers() ? scope : ConsentScope.READ, now);
             syncAccounts(link);
-            // [AUDITORIA-PENDIENTE] RNF-08/T-06: renovación del consentimiento (RF-48).
-            audit("renew", userSub, providerCode, scope, "renewed");
+            audit.record(link, "renew", scope, "renewed");
             return state(provider, link, now);
         });
     }
@@ -212,7 +211,7 @@ public class ProviderLinkService {
                 if (covered) {
                     owned(link, linkedAccounts.findByLinkId(link.getId())).forEach(account -> result.add(new ActiveAccount(
                             account.getId(),
-                            account.getExternalAccountId(),
+                            references.reveal(account),
                             provider.code(),
                             provider.name(),
                             account.getCurrency(),
@@ -230,7 +229,7 @@ public class ProviderLinkService {
                         .filter(link -> link.getUserSub().equals(subject))
                         .flatMap(link -> activeAccounts(subject, ConsentScope.TRANSFER).stream()
                                 .filter(active -> active.providerCode().equals(link.getProviderCode()))
-                                .filter(active -> active.externalAccountId().equals(original.getExternalAccountId()))
+                                .filter(active -> active.externalAccountId().equals(references.reveal(original)))
                                 .filter(active -> active.currency().equals(original.getCurrency()))
                                 .findFirst())));
     }
@@ -248,9 +247,7 @@ public class ProviderLinkService {
                 replaceConsent(link, scope, now);
             }
             syncAccounts(link);
-            // [AUDITORIA-PENDIENTE] RNF-08/T-06: nuevo consentimiento sobre un vínculo existente (vencido o
-            // cambio de alcance) o vinculación repetida sin cambios.
-            audit("link", userSub, provider.code(), scope, coveredAndActive ? "unchanged" : "consent_replaced");
+            audit.record(link, "link", scope, coveredAndActive ? "unchanged" : "consent_replaced");
             return new LinkResult(state(provider, link, now), false);
         }
 
@@ -258,26 +255,34 @@ public class ProviderLinkService {
         ProviderLink link = links.saveAndFlush(ProviderLink.create(userSub, provider.code(), now));
         consents.save(Consent.grant(link.getId(), scope, now, ttl));
         accountsPort.accountsFor(provider.code(), userSub)
-                .forEach(account -> linkedAccounts.save(LinkedAccount.of(link.getId(), account)));
-        // [AUDITORIA-PENDIENTE] RNF-08/T-06: vinculación nueva con su consentimiento (RF-04, RF-05).
-        audit("link", userSub, provider.code(), scope, "created");
+                .forEach(account -> linkedAccounts.save(references.protect(link.getId(), account)));
+        audit.record(link, "link", scope, "created");
         return new LinkResult(state(provider, link, now), true);
     }
 
     private void syncAccounts(ProviderLink link) {
         var existing = linkedAccounts.findByLinkId(link.getId()).stream()
-                .map(LinkedAccount::getExternalAccountId).collect(Collectors.toSet());
+                .map(references::reveal).collect(Collectors.toSet());
         accountsPort.accountsFor(link.getProviderCode(), link.getUserSub()).stream()
                 .filter(account -> existing.add(account.externalAccountId()))
-                .forEach(account -> linkedAccounts.save(LinkedAccount.of(link.getId(), account)));
+                .forEach(account -> linkedAccounts.save(references.protect(link.getId(), account)));
     }
 
     // Hide old demo associations when switching to isolated subjects.
     private List<LinkedAccount> owned(ProviderLink link, List<LinkedAccount> candidates) {
         var allowed = accountsPort.accountsFor(link.getProviderCode(), link.getUserSub());
-        return candidates.stream().filter(account -> allowed.stream().anyMatch(current ->
-                current.externalAccountId().equals(account.getExternalAccountId())
-                        && current.currency().equals(account.getCurrency()))).toList();
+        // The per-link blind index has no meaningful ordering. Preserve the provider's order.
+        Map<String, LinkedAccount> byReference = new HashMap<>();
+        candidates.forEach(account -> byReference.put(references.reveal(account), account));
+        List<LinkedAccount> result = new ArrayList<>();
+        for (var current : allowed) {
+            var account = byReference.get(current.externalAccountId());
+            if (account != null && current.currency().equals(account.getCurrency())) {
+                result.add(account);
+                byReference.remove(current.externalAccountId());
+            }
+        }
+        return result;
     }
 
     /** The previous consent is superseded (revoked) and a new one starts now. */
@@ -295,8 +300,7 @@ public class ProviderLinkService {
         Optional<Consent> current = currentConsent(link);
         boolean consentActive = current.filter(consent -> consent.isActiveAt(now)).isPresent();
         if (link.expireIfLapsed(consentActive, now)) {
-            // [AUDITORIA-PENDIENTE] RNF-08/T-18: vencimiento detectado al consultar (no en el instante exacto).
-            audit("expire", link.getUserSub(), provider.code(), null, "expired");
+            audit.record(link, "expire", null, "expired");
         }
         Consent shown = current.or(() -> consents.findFirstByLinkIdOrderByGrantedAtDesc(link.getId())).orElse(null);
         return new ProviderState(
@@ -315,18 +319,6 @@ public class ProviderLinkService {
         return consents.findFirstByLinkIdAndRevokedAtIsNullOrderByGrantedAtDesc(link.getId());
     }
 
-    /**
-     * [AUDITORIA-PENDIENTE] RNF-08, T-06: provisional audit record as a structured log line (who, provider,
-     * action, scope, outcome; the correlation id comes from the log MDC). It is NOT immutable (RNF-42) and is
-     * written before the transaction commits. Replace with an outbox event in the same transaction, consumed by
-     * audit-service, when that service consumes events. Denied requests (403/404) are not recorded yet.
-     */
-    private static void audit(String action, String userSub, String providerCode, ConsentScope scope, String outcome) {
-        AUDIT.info("consent_audit action={} sub={} provider={} scope={} outcome={}",
-                action, userSub, providerCode, scope == null ? "-" : scope.name(), outcome);
-    }
-
-    /** Postgres keeps microseconds: truncating avoids comparing values that change after a round trip. */
     private Instant now() {
         return clock.instant().truncatedTo(ChronoUnit.MICROS);
     }

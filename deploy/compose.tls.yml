@@ -1,0 +1,187 @@
+# Apply last, after any functional overlays. Server keys are mounted per service.
+x-server: &server
+  SERVER_SSL_ENABLED: "true"
+  SERVER_SSL_CERTIFICATE: file:/run/identity/cert.pem
+  SERVER_SSL_CERTIFICATEPRIVATEKEY: file:/run/identity/key.pem
+  SERVER_SSL_ENABLEDPROTOCOLS: TLSv1.3,TLSv1.2
+  JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError -Djavax.net.ssl.trustStore=/run/trust.jks -Djavax.net.ssl.trustStorePassword=changeit"
+
+x-client: &client
+  <<: *server
+  EUREKA_URL: https://eureka-server:8761/eureka/
+  EUREKA_INSTANCE_PREFERIPADDRESS: "false"
+  EUREKA_INSTANCE_SECUREPORTENABLED: "true"
+  EUREKA_INSTANCE_NONSECUREPORTENABLED: "false"
+  SPRING_KAFKA_SECURITY_PROTOCOL: SSL
+
+services:
+  postgres:
+    volumes:
+      - "${IW_TLS_DIR:-./tls}/postgres:/run/identity:ro"
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        umask 077
+        cat /run/identity/key.pem > /tmp/iw-postgres.key
+        chown postgres /tmp/iw-postgres.key
+        exec docker-entrypoint.sh postgres -c ssl=on -c ssl_min_protocol_version=TLSv1.2 \
+          -c ssl_cert_file=/run/identity/cert.pem -c ssl_key_file=/tmp/iw-postgres.key \
+          -c hba_file=/run/identity/pg_hba.conf
+    tmpfs: [/tmp]
+  redis:
+    volumes:
+      - "${IW_TLS_DIR:-./tls}/redis:/run/identity:ro"
+      - "${IW_TLS_DIR:-./tls}/ca.crt:/run/ca.crt:ro"
+    command: [redis-server, --save, "", --appendonly, "no", --maxmemory, 96mb, --port, "0",
+              --tls-port, "6379", --tls-cert-file, /run/identity/cert.pem, --tls-key-file, /run/identity/key.pem,
+              --tls-ca-cert-file, /run/ca.crt, --tls-auth-clients, "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "--tls", "--cacert", "/run/ca.crt", "-h", "redis", "ping"]
+  kafka:
+    volumes:
+      - "${IW_TLS_DIR:-./tls}/kafka:/run/identity:ro"
+      - "${IW_TLS_DIR:-./tls}/ca.crt:/run/ca.crt:ro"
+      - "${IW_TLS_DIR:-./tls}/trust.jks:/run/trust.jks:ro"
+    environment:
+      KAFKA_SSL_KEYSTORE_TYPE: PEM
+      KAFKA_SSL_KEYSTORE_LOCATION: /run/identity/broker.pem
+      KAFKA_SSL_TRUSTSTORE_TYPE: PEM
+      KAFKA_SSL_TRUSTSTORE_LOCATION: /run/ca.crt
+      JAVA_TOOL_OPTIONS: "-Djavax.net.ssl.trustStore=/run/trust.jks -Djavax.net.ssl.trustStorePassword=changeit"
+      KAFKA_LISTENERS: CONTROLLER://:9093,CLIENT://:9092
+      KAFKA_ADVERTISED_LISTENERS: CLIENT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:SSL,CLIENT:SSL
+      KAFKA_INTER_BROKER_LISTENER_NAME: CLIENT
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --command-config /run/identity/client.properties --list >/dev/null"]
+      timeout: 25s
+  web:
+    volumes:
+      - "${IW_TLS_DIR:-./tls}/web:/run/identity:ro"
+      - "${IW_TLS_DIR:-./tls}/ca.crt:/run/ca.crt:ro"
+      - "${IW_TLS_WEB_MODULE:-./scripts/web-tls.cjs}:/run/web-tls.cjs:ro"
+    command: ["/usr/local/bin/node", "--require", "/run/web-tls.cjs", "apps/web/server.js"]
+    environment:
+      HOSTNAME: 127.0.0.1
+      NODE_EXTRA_CA_CERTS: /run/ca.crt
+      BACKEND_GATEWAY_URL: https://api-gateway:8080
+  keycloak:
+    volumes:
+      - "${IW_TLS_DIR:-./tls}/keycloak:/run/identity:ro"
+      - "${IW_TLS_DIR:-./tls}/ca.crt:/run/ca.crt:ro"
+    environment:
+      KC_HTTP_ENABLED: "false"
+      KC_HTTPS_PORT: "${IW_KEYCLOAK_TLS_PORT:-8443}"
+      KC_HTTPS_CERTIFICATE_FILE: /run/identity/cert.pem
+      KC_HTTPS_CERTIFICATE_KEY_FILE: /run/identity/key.pem
+      KC_DB_URL: "jdbc:postgresql://postgres:5432/interwallets_keycloak?sslmode=verify-full&sslrootcert=/run/ca.crt"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "</dev/tcp/127.0.0.1/9000"]
+      interval: 5s
+      retries: 40
+  eureka-server:
+    volumes:
+      - "${IW_TLS_DIR:-./tls}/eureka-server:/run/identity:ro"
+      - "${IW_TLS_DIR:-./tls}/ca.crt:/run/ca.crt:ro"
+      - "${IW_TLS_DIR:-./tls}/trust.jks:/run/trust.jks:ro"
+    environment:
+      <<: *server
+  api-gateway:
+    volumes:
+      - "${IW_TLS_DIR:-./tls}/api-gateway:/run/identity:ro"
+      - "${IW_TLS_DIR:-./tls}/ca.crt:/run/ca.crt:ro"
+      - "${IW_TLS_DIR:-./tls}/trust.jks:/run/trust.jks:ro"
+    environment:
+      <<: *client
+      EUREKA_INSTANCE_HOSTNAME: api-gateway
+      EUREKA_INSTANCE_SECUREPORT: "8080"
+      SPRING_DATA_REDIS_SSL_ENABLED: "true"
+  consent-service:
+    volumes:
+      - "${IW_TLS_DIR:-./tls}/consent-service:/run/identity:ro"
+      - "${IW_TLS_DIR:-./tls}/ca.crt:/run/ca.crt:ro"
+      - "${IW_TLS_DIR:-./tls}/trust.jks:/run/trust.jks:ro"
+    environment:
+      <<: *client
+      EUREKA_INSTANCE_HOSTNAME: consent-service
+      EUREKA_INSTANCE_SECUREPORT: "8082"
+      CONSENT_DB_URL: "jdbc:postgresql://postgres:5432/interwallets_consent?sslmode=verify-full&sslrootcert=/run/ca.crt"
+  transfer-service:
+    volumes:
+      - "${IW_TLS_DIR:-./tls}/transfer-service:/run/identity:ro"
+      - "${IW_TLS_DIR:-./tls}/ca.crt:/run/ca.crt:ro"
+      - "${IW_TLS_DIR:-./tls}/trust.jks:/run/trust.jks:ro"
+    environment:
+      <<: *client
+      EUREKA_INSTANCE_HOSTNAME: transfer-service
+      EUREKA_INSTANCE_SECUREPORT: "8083"
+      TRANSFER_DB_URL: "jdbc:postgresql://postgres:5432/interwallets_transfer?sslmode=verify-full&sslrootcert=/run/ca.crt"
+      CONSENT_SERVICE_URL: https://consent-service:8082
+      INTEGRATION_SERVICE_URL: https://integration-service:8084
+  integration-service:
+    volumes:
+      - "${IW_TLS_DIR:-./tls}/integration-service:/run/identity:ro"
+      - "${IW_TLS_DIR:-./tls}/ca.crt:/run/ca.crt:ro"
+      - "${IW_TLS_DIR:-./tls}/trust.jks:/run/trust.jks:ro"
+    environment:
+      <<: *client
+      EUREKA_INSTANCE_HOSTNAME: integration-service
+      EUREKA_INSTANCE_SECUREPORT: "8084"
+      INTEGRATION_DB_URL: "jdbc:postgresql://postgres:5432/interwallets_integration?sslmode=verify-full&sslrootcert=/run/ca.crt"
+      SIM_A_URL: https://sim-a:9001
+      SIM_B_URL: https://sim-b:9002
+      SIM_C_URL: https://sim-c:9003
+  query-service:
+    volumes:
+      - "${IW_TLS_DIR:-./tls}/query-service:/run/identity:ro"
+      - "${IW_TLS_DIR:-./tls}/ca.crt:/run/ca.crt:ro"
+      - "${IW_TLS_DIR:-./tls}/trust.jks:/run/trust.jks:ro"
+    environment:
+      <<: *client
+      EUREKA_INSTANCE_HOSTNAME: query-service
+      EUREKA_INSTANCE_SECUREPORT: "8085"
+      CONSENT_SERVICE_URL: https://consent-service
+      INTEGRATION_SERVICE_URL: https://integration-service
+  audit-service:
+    volumes:
+      - "${IW_TLS_DIR:-./tls}/audit-service:/run/identity:ro"
+      - "${IW_TLS_DIR:-./tls}/ca.crt:/run/ca.crt:ro"
+      - "${IW_TLS_DIR:-./tls}/trust.jks:/run/trust.jks:ro"
+    environment:
+      <<: *client
+      EUREKA_INSTANCE_HOSTNAME: audit-service
+      EUREKA_INSTANCE_SECUREPORT: "8086"
+      AUDIT_DB_URL: "jdbc:postgresql://postgres:5432/interwallets_audit?sslmode=verify-full&sslrootcert=/run/ca.crt"
+  sim-a:
+    volumes:
+      - "${IW_TLS_DIR:-./tls}/sim-a:/run/identity:ro"
+      - "${IW_TLS_DIR:-./tls}/ca.crt:/run/ca.crt:ro"
+      - "${IW_TLS_DIR:-./tls}/trust.jks:/run/trust.jks:ro"
+    environment:
+      <<: *server
+      SIM_A_DB_URL: "jdbc:postgresql://postgres:5432/interwallets_sim_a?sslmode=verify-full&sslrootcert=/run/ca.crt"
+      MANAGEMENT_SERVER_SSL_ENABLED: "true"
+      MANAGEMENT_SERVER_SSL_CERTIFICATE: file:/run/identity/cert.pem
+      MANAGEMENT_SERVER_SSL_CERTIFICATEPRIVATEKEY: file:/run/identity/key.pem
+  sim-b:
+    volumes:
+      - "${IW_TLS_DIR:-./tls}/sim-b:/run/identity:ro"
+      - "${IW_TLS_DIR:-./tls}/ca.crt:/run/ca.crt:ro"
+      - "${IW_TLS_DIR:-./tls}/trust.jks:/run/trust.jks:ro"
+    environment:
+      <<: *server
+      SIM_B_DB_URL: "jdbc:postgresql://postgres:5432/interwallets_sim_b?sslmode=verify-full&sslrootcert=/run/ca.crt"
+      MANAGEMENT_SERVER_SSL_ENABLED: "true"
+      MANAGEMENT_SERVER_SSL_CERTIFICATE: file:/run/identity/cert.pem
+      MANAGEMENT_SERVER_SSL_CERTIFICATEPRIVATEKEY: file:/run/identity/key.pem
+  sim-c:
+    volumes:
+      - "${IW_TLS_DIR:-./tls}/sim-c:/run/identity:ro"
+      - "${IW_TLS_DIR:-./tls}/ca.crt:/run/ca.crt:ro"
+      - "${IW_TLS_DIR:-./tls}/trust.jks:/run/trust.jks:ro"
+    environment:
+      <<: *server
+      SIM_C_DB_URL: "jdbc:postgresql://postgres:5432/interwallets_sim_c?sslmode=verify-full&sslrootcert=/run/ca.crt"
+      MANAGEMENT_SERVER_SSL_ENABLED: "true"
+      MANAGEMENT_SERVER_SSL_CERTIFICATE: file:/run/identity/cert.pem
+      MANAGEMENT_SERVER_SSL_CERTIFICATEPRIVATEKEY: file:/run/identity/key.pem

@@ -197,6 +197,7 @@ services:
     environment:
       <<: *spring-env
       CONSENT_DB_URL: jdbc:postgresql://postgres:5432/interwallets_consent
+      CONSENT_REFERENCE_KEY: ${CONSENT_REFERENCE_KEY:?set evaluation key}
       CONSENT_DB_USER: consent
       CONSENT_DB_PASSWORD: ${CONSENT_DB_PASSWORD:?set evaluation secret}
       CONSENT_MOCK_ENABLED: "false"
@@ -258,6 +259,7 @@ services:
     environment:
       <<: *spring-env
       QUERY_MOCK_ENABLED: "false"
+      QUERY_MOVEMENT_KEY: ${QUERY_MOVEMENT_KEY:?set evaluation key}
     ports:
       - "127.0.0.1:${QUERY_PORT:-8085}:8085"
     depends_on:

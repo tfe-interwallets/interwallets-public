@@ -20,7 +20,7 @@ dependencies {
     implementation("org.springframework.cloud:spring-cloud-starter-netflix-eureka-client")
     implementation("org.springframework.cloud:spring-cloud-starter-stream-kafka")
     // Boot 4 ships tracing/OTel auto-configuration in a dedicated starter.
-    implementation("org.springframework.boot:spring-boot-starter-opentelemetry")
+    implementation(project(":backend:common-tracing"))
 
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
     testImplementation("org.testcontainers:testcontainers-postgresql")

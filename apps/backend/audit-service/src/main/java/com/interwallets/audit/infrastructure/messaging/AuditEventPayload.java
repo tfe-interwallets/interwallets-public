@@ -10,5 +10,11 @@ public record AuditEventPayload(
         UUID userId,
         String action,
         String resourceRef,
-        String outcome) {
+        String outcome,
+        UUID eventId,
+        String actorSub) {
+    public AuditEventPayload(Instant occurredAt, String traceId, UUID userId, String action,
+            String resourceRef, String outcome) {
+        this(occurredAt, traceId, userId, action, resourceRef, outcome, null, null);
+    }
 }

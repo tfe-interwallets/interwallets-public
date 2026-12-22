@@ -14,6 +14,8 @@ export function credentials() {
     TRANSFER_CLIENT_SECRET: randomSecret(),
     IW_BROKER_ADMIN: randomSecret(),
     IW_BROKER_TRANSFER: randomSecret(),
+    IW_BROKER_CONSENT: randomSecret(),
+    IW_BROKER_GATEWAY: randomSecret(),
     IW_BROKER_AUDIT: randomSecret(),
     TRANSFER_GRANT_PRIVATE_KEY: pair.privateKey
       .export({ format: "der", type: "pkcs8" })
