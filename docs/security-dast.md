@@ -1,5 +1,5 @@
 # DAST con OWASP ZAP
-**Version 1.5.0** · InterWallets · 2026-12-23
+**Version 1.6.0** · InterWallets · 2026-12-24
 
 ---
 
@@ -16,7 +16,7 @@ Leé los bloques `[SPEC]` y `[BUG]` como referencia. Leé `[NOTE]` si necesitás
 | --- | --- |
 | Pendiente | M-01 de [entrega-final-pendientes](plans/entrega-final-pendientes.md) |
 | Requisitos | RNF-45 · 3.3.7 · T-13, T-14, T-17 |
-| Estado | [Ejecución histórica y hallazgos](results/oe4/2026-12-22/security-evidence.md). Pendiente nueva serie con los cambios locales. |
+| Estado | [Ejecución histórica y hallazgos](results/oe4/2026-12-22/security-evidence.md). [Serie sobre la revisión integrada](results/oe4/2026-12-22-merged-ci/README.md), anterior a #65. Pendiente repetirla con las correcciones de #65. |
 | Plan de origen | M-01 v1.0.0 (2026-12-13), unificado en este documento |
 
 ## 2. Contexto
@@ -149,7 +149,7 @@ La corrida programada solo arranca cuando `dast.yml` está en la rama por defect
 - Conservar los seis informes comparables con la revisión, las reglas y el perfil de la entrega.
 - Automatizar en `dast.sh` la comprobación de que el spec no sale por la web ni por el gateway (sección 7).
 - Repetir el DAST con las transferencias activas (`compose.transfer*.yml`).
-- Confirmar las correcciones de 40042 y 10037.
+- Confirmar la corrección de 40042 en una nueva corrida. La de 10037 ya consta en la [comparación de informes](results/oe4/2026-12-22-merged-ci/zap-comparison.md).
 - Confirmar sobre la revisión integrada la [CSP con nonce](implementation/content-security-policy.md) que corrige 10038, incluidas las páginas privadas con sesión.
 - Confirmar en una nueva corrida que 90004 y 100001 desaparecen de los API scans (ver la corrección de abajo). Después se puede pasar 90004 a `FAIL`: en la web ya queda cubierta con COEP `require-corp` (entrada 1.4.0 del historial).
 - Aplicar los errores en `application/problem+json` a query, transfer, integration y audit (`spring.mvc.problemdetails.enabled`). Cambia el formato de sus errores de validación, así que hay que revisarlo servicio por servicio.
@@ -164,7 +164,7 @@ Corrección del 23/12/2026 de 90004 y 100001 en la API (corrida `zap-reports`, `
 Decisión del 23/12/2026: ZAP 10202 (*Absence of Anti-CSRF Tokens*) pasa a `IGNORE` en `.zap/rules.tsv`.
 - **Motivo:** la regla solo busca un campo de token en el HTML. Todos los formularios de la web son Server Actions, y Next.js las protege comprobando que `Origin` coincida con `Host` o `X-Forwarded-Host`, no con tokens. OWASP y ASVS 5 (3.5.1) aceptan esa comprobación. Las tres instancias son el formulario de acceso, cuya acción solo redirige a Keycloak; Auth.js valida `state` y PKCE al volver.
 - **Cuándo revisarla:** si se agrega un formulario que no sea Server Action, o si cambia la comprobación de origen de Next.js, 10202 vuelve a `WARN`.
-- La revisión por superficie y las pruebas del build real se publican con la evidencia de E3 (`docs/results/oe4/2026-12-22-merged-ci/csrf-review.md`, rama `test/e3-verification`).
+- **Evidencia:** la [protección CSRF por superficie](results/oe4/2026-12-22-merged-ci/csrf-review.md) incluye las pruebas del build real y el control de origen del BFF.
 
 **[NOTE]**
 Mejoras posibles, sin compromiso:
@@ -187,6 +187,7 @@ Mejoras posibles, sin compromiso:
 ## 11. Historial de cambios
 
 **[NOTE]**
+- 1.6.0 · Serie de DAST sobre la revisión integrada y protección CSRF documentada por superficie, con control de origen en el BFF.
 - 1.5.0 · CORP en las respuestas de la API (90004) y errores en `application/problem+json` en el gateway y consent-service (100001).
 - 1.4.0 · Caddy añade `Cross-Origin-Embedder-Policy: require-corp` en el sitio de la app (90004 en el baseline web). La CSP solo permite subrecursos del mismo origen, así que COEP no bloquea nada, y la navegación a Keycloak no se ve afectada.
 - 1.3.0 · CSP con nonce en la web. 10038 pasa a bloquear. Caddy añade `Permissions-Policy`, COOP y CORP en la app (10063 y 90004). 10202 pasa a `IGNORE` con motivo y condición de revisión.

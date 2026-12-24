@@ -4,6 +4,7 @@ import {
   AuthenticationRequiredError,
 } from "@/lib/server/auth-token";
 import { resolveBffRoute } from "@/lib/server/bff-routes";
+import { isSameOriginRequest } from "@/lib/server/same-origin";
 import { isTransferValidationCode } from "@/lib/transfers/validation-errors";
 
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -22,7 +23,9 @@ const FORWARDED_POST_HEADERS = ["Idempotency-Key"] as const;
  *   400        │ allowlisted reason      │ Transfer review and confirmation only.
  *   401        │ authentication_required │ No valid Keycloak session in Next, or the gateway/service
  *              │                         │ rejected the token. Sends `WWW-Authenticate: Bearer`.
- *   403        │ request_failed          │ Token valid but lacks the scope/role the service requires.
+ *   403        │ request_failed          │ Token valid but lacks the scope/role the service requires,
+ *              │                         │ or a POST/DELETE came from another origin (CSRF, before
+ *              │                         │ the token lookup and without calling the gateway).
  *   404        │ not_found               │ Route not in the allowlist (lib/server/bff-routes.ts), or
  *              │                         │ the service did not find the resource (account, transfer).
  *   409        │ conflict                │ The service refused a state transition (e.g. revoking a
@@ -68,6 +71,8 @@ function upstreamError(status: number) {
 }
 
 async function handle(request: Request, path: string[]) {
+  // CSRF (ZAP 10202): route handlers get no origin check from Next; see lib/server/same-origin.ts.
+  if (!isSameOriginRequest(request)) return errorResponse(403);
   const gatewayPath = resolveBffRoute(request.method, path);
   if (!gatewayPath) return errorResponse(404);
 

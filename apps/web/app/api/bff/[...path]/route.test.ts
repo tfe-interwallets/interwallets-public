@@ -282,3 +282,59 @@ describe("BFF route", () => {
     expect(await errorOf(response)).toBe("request_failed");
   });
 });
+
+describe("BFF route · CSRF (ZAP 10202)", () => {
+  const crossSite = {
+    origin: "https://evil.example",
+    "x-forwarded-host": "app.example.test",
+    "sec-fetch-site": "cross-site",
+  };
+
+  it.each([
+    ["POST", "transfers", POST],
+    ["DELETE", "providers/sim-a/link", DELETE],
+  ] as const)(
+    "rejects a cross-site %s before reading the session or calling the gateway",
+    async (method, path, handler) => {
+      const response = await handler(
+        new Request("http://web/api/bff/" + path, {
+          method,
+          headers: crossSite,
+          body: method === "POST" ? '{"amount":1}' : undefined,
+        }),
+        context(...path.split("/")),
+      );
+      expect(response.status).toBe(403);
+      expect(await errorOf(response)).toBe("request_failed");
+      expect(getServerAccessToken).not.toHaveBeenCalled();
+      expect(fetchMock).not.toHaveBeenCalled();
+    },
+  );
+
+  it("forwards a same-origin POST behind the proxy", async () => {
+    fetchMock.mockResolvedValue(Response.json({ id: "IW-1" }, { status: 201 }));
+    const response = await POST(
+      new Request("http://web/api/bff/transfers", {
+        method: "POST",
+        headers: {
+          origin: "https://app.example.test",
+          "x-forwarded-host": "app.example.test",
+          "sec-fetch-site": "same-origin",
+        },
+        body: "{}",
+      }),
+      context("transfers"),
+    );
+    expect(response.status).toBe(201);
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it("keeps GET available to cross-site navigation", async () => {
+    fetchMock.mockResolvedValue(Response.json([]));
+    const response = await GET(
+      new Request("http://web/api/bff/accounts", { headers: crossSite }),
+      context("accounts"),
+    );
+    expect(response.status).toBe(200);
+  });
+});
