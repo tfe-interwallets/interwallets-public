@@ -3,8 +3,9 @@ services:
     healthcheck:
       test: ["CMD", "curl", "--cacert", "/run/ca.crt", "-fsS", "--max-time", "4", "-o", "/dev/null", "https://eureka-server:8761/actuator/health"]
   api-gateway:
+    # gitleaks false positive: an internal health URL, not a credential (see .gitleaks.toml).
     healthcheck:
-      test: ["CMD", "curl", "--cacert", "/run/ca.crt", "-fsS", "--max-time", "4", "-o", "/dev/null", "https://api-gateway:8080/actuator/health"]
+      test: ["CMD", "curl", "--cacert", "/run/ca.crt", "-fsS", "--max-time", "4", "-o", "/dev/null", "https://api-gateway:8081/actuator/health"]
   consent-service:
     healthcheck:
       test: ["CMD", "curl", "--cacert", "/run/ca.crt", "-fsS", "--max-time", "4", "-o", "/dev/null", "https://consent-service:8082/actuator/health"]

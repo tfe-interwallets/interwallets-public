@@ -17,6 +17,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoders;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.SupplierJwtDecoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.header.writers.CrossOriginResourcePolicyHeaderWriter.CrossOriginResourcePolicy;
 
 /**
  * Stateless resource-server security for the servlet services.
@@ -45,6 +46,9 @@ public class ServletSecurityAutoConfiguration {
         http
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                // ZAP 90004, defense in depth: the gateway sends it too, but internal calls bypass the gateway.
+                .headers(headers -> headers.crossOriginResourcePolicy(
+                        corp -> corp.policy(CrossOriginResourcePolicy.SAME_ORIGIN)))
                 .authorizeHttpRequests(authorize -> {
                     authorize.requestMatchers(properties.allPublicPaths()).permitAll();
                     if (!properties.deniedPaths().isEmpty()) {

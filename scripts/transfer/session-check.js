@@ -57,8 +57,9 @@ async function verify() {
     }, expected);
   }
   // The archive test restarts the gateway immediately before this check.
+  // gitleaks false positive: an internal health URL, not a credential (see .gitleaks.toml).
   for (let i = 0; i < 60; i++) {
-    const ready = await fetch("https://api-gateway:8080/actuator/health",
+    const ready = await fetch("https://api-gateway:8081/actuator/health",
       { signal: AbortSignal.timeout(2000) }).catch(() => null);
     if (ready?.ok) break;
     await new Promise(resolve => setTimeout(resolve, 1000));

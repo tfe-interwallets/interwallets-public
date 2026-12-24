@@ -16,6 +16,7 @@ import org.springframework.security.oauth2.jwt.ReactiveJwtDecoder;
 import org.springframework.security.oauth2.jwt.SupplierReactiveJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.ReactiveJwtAuthenticationConverterAdapter;
 import org.springframework.security.web.server.SecurityWebFilterChain;
+import org.springframework.security.web.server.header.CrossOriginResourcePolicyServerHttpHeadersWriter.CrossOriginResourcePolicy;
 import reactor.core.publisher.Mono;
 
 /**
@@ -43,6 +44,10 @@ public class ReactiveSecurityAutoConfiguration {
                 .csrf(ServerHttpSecurity.CsrfSpec::disable)
                 .httpBasic(ServerHttpSecurity.HttpBasicSpec::disable)
                 .formLogin(ServerHttpSecurity.FormLoginSpec::disable)
+                // ZAP 90004: every API response (proxied ones included) is same-origin only. The BFF calls the
+                // gateway server-side, so the header never blocks it.
+                .headers(headers -> headers.crossOriginResourcePolicy(
+                        corp -> corp.policy(CrossOriginResourcePolicy.SAME_ORIGIN)))
                 .authorizeExchange(exchange -> {
                     exchange.pathMatchers(properties.allPublicPaths()).permitAll();
                     if (!properties.deniedPaths().isEmpty()) {

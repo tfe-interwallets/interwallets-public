@@ -16,7 +16,11 @@ export default defineConfig({
       provider: "v8",
       reporter: ["text-summary", "lcov"],
       reportsDirectory: "apps/web/coverage",
-      include: ["apps/web/{app,components,lib}/**/*.{ts,tsx}"],
+      // proxy.ts sits at the app root (Next requires it there), outside app/components/lib.
+      include: [
+        "apps/web/{app,components,lib}/**/*.{ts,tsx}",
+        "apps/web/proxy.ts",
+      ],
       exclude: ["**/*.test.{ts,tsx}"],
     },
   },

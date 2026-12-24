@@ -20,7 +20,16 @@
 # internal network, so the browser only sees same-origin requests (no CORS).
 {$APP_DOMAIN} {
 	import common
-	header X-Frame-Options "DENY"
+	# Browser isolation (ZAP 10063 and 90004). The app uses no camera, location, payments or popups and
+	# loads only same-origin resources: the CSP allows no cross-origin subresource, so COEP require-corp
+	# blocks nothing, and navigation to Keycloak is not affected.
+	header {
+		X-Frame-Options "DENY"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		Cross-Origin-Resource-Policy "same-origin"
+		Cross-Origin-Embedder-Policy "require-corp"
+	}
 	reverse_proxy web:3000
 }
 

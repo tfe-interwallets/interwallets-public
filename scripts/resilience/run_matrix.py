@@ -215,6 +215,7 @@ def main():
     ap.add_argument("--out-dir", default="docs/results/oe6/2026-12-18")
     ap.add_argument("--commit-sha", default=os.environ.get("COMMIT_SHA", "unknown"))
     ap.add_argument("--gateway-url", default="http://127.0.0.1:8080")
+    ap.add_argument("--gateway-actuator-url", default="http://127.0.0.1:8081")
     ap.add_argument("--keycloak-url", default="http://127.0.0.1:8180")
     ap.add_argument("--realm", default="interwallets")
     ap.add_argument("--client-id", default=os.environ.get("KEYCLOAK_CLIENT_ID", "interwallets-eval"))
@@ -288,7 +289,7 @@ def main():
             # clean state per cell
             restart_services(env)
         # wait healthy
-        wait_healthy("gateway", args.gateway_url + "/actuator/health", 180)
+        wait_healthy("gateway", args.gateway_actuator_url + "/actuator/health", 180)
         wait_healthy("query", "http://127.0.0.1:8085/actuator/health", 180)
         wait_healthy("integration", "http://127.0.0.1:8084/actuator/health", 180)
         wait_healthy("consent", "http://127.0.0.1:8082/actuator/health", 180)

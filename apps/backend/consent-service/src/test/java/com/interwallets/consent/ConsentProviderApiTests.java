@@ -285,6 +285,29 @@ class ConsentProviderApiTests {
         assertEquals("link_not_found", JSON.readTree(renew.body()).get("title").asString());
     }
 
+    /** ZAP 100001: a wrong path or method answers problem+json, never the whitelabel HTML page. */
+    @Test
+    void wrongPathOrMethodAnswersProblemJsonEvenWhenTheClientAsksForHtml() throws Exception {
+        String token = TestJwt.user(newSub());
+        String[][] cases = {
+                {"/api/consent", "404"},
+                {"/api/consent?name=abc", "404"},
+                {PROVIDERS + "/providerId", "404"},
+                {PROVIDERS + "/providerId/link", "405"},
+                {PROVIDERS + "/providerId/link/renew", "405"},
+        };
+        for (String[] c : cases) {
+            HttpResponse<String> response = sendAccepting("GET", c[0], token, "text/html,application/xhtml+xml");
+
+            assertEquals(Integer.parseInt(c[1]), response.statusCode(), c[0]);
+            assertEquals("application/problem+json",
+                    response.headers().firstValue("Content-Type").orElse(""), c[0]);
+            assertFalse(response.body().contains("<html"), c[0]);
+            assertEquals("same-origin",
+                    response.headers().firstValue("Cross-Origin-Resource-Policy").orElse(""), c[0]);
+        }
+    }
+
     @Test
     void aUserNeverSeesOrChangesAnotherUsersLink() throws Exception {
         String ana = TestJwt.user(newSub());
@@ -485,6 +508,18 @@ class ConsentProviderApiTests {
             }
         }
         throw new AssertionError("provider " + code + " not listed");
+    }
+
+    private HttpResponse<String> sendAccepting(String method, String path, String token, String accept)
+            throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                .method(method, HttpRequest.BodyPublishers.noBody())
+                .header("Authorization", "Bearer " + token)
+                .header("Accept", accept)
+                .build();
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            return client.send(request, HttpResponse.BodyHandlers.ofString());
+        }
     }
 
     private HttpResponse<String> send(String method, String path, String token, String json) throws Exception {

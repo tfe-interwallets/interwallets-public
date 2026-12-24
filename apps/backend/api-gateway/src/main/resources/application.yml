@@ -87,6 +87,10 @@ resilience4j:
         base-config: gateway-default
 
 management:
+  # Actuator on its own port: it is never published nor routed, so http://api-gateway:8080/actuator/**
+  # answers 404 (ZAP 40042, Spring Actuator Information Leak). Only the container healthchecks use it.
+  server:
+    port: ${GATEWAY_MANAGEMENT_PORT:8081}
   endpoints:
     web:
       exposure:

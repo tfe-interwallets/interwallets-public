@@ -1,5 +1,5 @@
 # Despliegue público
-**Version 1.10.0** · InterWallets · 2026-12-22
+**Version 1.11.0** · InterWallets · 2026-12-23
 
 ---
 
@@ -58,7 +58,7 @@ Como el navegador no llama nunca al gateway, no hace falta configurar CORS: toda
 | Una sola imagen genérica para los servicios Spring | Un Dockerfile por servicio | `apps/backend/Dockerfile` recibe `SERVICE` y evita duplicar diez archivos. Compila todos los módulos en una etapa compartida, por eso el pipeline construye todas las imágenes en una sola ejecución de `docker buildx bake` y Gradle corre una vez. |
 | Desplegar el backend real desde ya | Servidor de mocks (Prism, WireMock) | El esqueleto del backend arranca, responde a `/actuator/health` y valida JWT. Cada avance del backend se publica sin cambiar la infraestructura. |
 
-**Endurecimiento aplicado en `deploy/compose.yml`:** contenedores sin capacidades (`cap_drop: ALL`, solo se agregan las imprescindibles), `no-new-privileges`, sistema de archivos de solo lectura en los servicios Spring, límites de memoria, rotación de logs, usuarios no root en las imágenes propias, cabeceras HSTS, `nosniff` y `X-Frame-Options`, y firewall con `ufw` que solo abre SSH, 80 y 443.
+**Endurecimiento aplicado en `deploy/compose.yml`:** contenedores sin capacidades (`cap_drop: ALL`, solo se agregan las imprescindibles), `no-new-privileges`, sistema de archivos de solo lectura en los servicios Spring, límites de memoria, rotación de logs, usuarios no root en las imágenes propias, cabeceras HSTS, `nosniff` y `X-Frame-Options`, y en el sitio de la app `Permissions-Policy`, COOP y CORP `same-origin`, COEP `require-corp`, y firewall con `ufw` que solo abre SSH, 80 y 443.
 
 ## 3. Requisitos del servidor
 
@@ -340,6 +340,7 @@ Pendiente de decidir con el equipo:
 ## 12. Historial de cambios
 
 **[NOTE]**
+- 1.11.0 · COEP `require-corp` en el sitio de la app.
 - 1.10.0 · HTTPS en origen y en la red interna, certificados por servicio y operación del túnel.
 - 1.9.0 · El job del runner toma el entorno de GitHub de `DEPLOY_ENVIRONMENT` (`Production-cloudflare` por defecto o `staging`), con sus propios `APP_DOMAIN` y `AUTH_DOMAIN`.
 - 1.8.0 · Acceso público con Cloudflare Tunnel (`compose.production.yml`, `Caddyfile.tunnel`, sección 4.D), sin abrir puertos en la PC del runner. `compose.yml` solo sigue publicando 80/443 con Let's Encrypt.

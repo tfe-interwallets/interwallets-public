@@ -9,6 +9,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -24,14 +25,18 @@ import org.springframework.context.annotation.Import;
  */
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = {"eureka.client.enabled=false"})
+        properties = {"eureka.client.enabled=false", "management.server.port=0"})
 @Import(GatewayTestTokens.JwtTestConfig.class)
 class GatewaySecurityTests {
 
     private static final String USER_ID = UUID.randomUUID().toString();
+    private static final String BROWSER_ACCEPT = "text/html,application/xhtml+xml";
 
     @Value("${local.server.port}")
     private int port;
+
+    @Value("${local.management.port}")
+    private int managementPort;
 
     @Test
     @ExtendWith(OutputCaptureExtension.class)
@@ -71,8 +76,14 @@ class GatewaySecurityTests {
     }
 
     @Test
+    void actuatorIsNotServedOnTheApiPort() throws Exception {
+        assertEquals(404, get("/actuator/health", null).statusCode());
+        assertEquals(404, get("/actuator/info", token()).statusCode());
+    }
+
+    @Test
     void healthHidesDetailsEvenWithValidJwt() throws Exception {
-        HttpResponse<String> response = get("/actuator/health", token());
+        HttpResponse<String> response = get(managementPort, "/actuator/health", token());
         assertTrue(response.statusCode() == 200 || response.statusCode() == 503);
         assertTrue(response.body().contains("\"status\""));
         assertFalse(response.body().contains("\"components\""));
@@ -80,8 +91,46 @@ class GatewaySecurityTests {
         assertFalse(response.body().contains("discoveryClient"));
     }
 
+    /** ZAP 100001: a browser-like Accept never gets an HTML error page from the gateway. */
+    @Test
+    void errorsAreProblemJsonEvenWhenTheClientAsksForHtml() throws Exception {
+        for (String path : new String[] {"/", "/api", "/api?name=abc"}) {
+            HttpResponse<String> response = get(port, path, token(), BROWSER_ACCEPT);
+
+            assertEquals(404, response.statusCode(), path);
+            assertEquals("application/problem+json",
+                    response.headers().firstValue("Content-Type").orElse(""), path);
+            assertTrue(response.body().contains("\"status\":404"), path);
+            assertFalse(response.body().contains("<html"), path);
+            assertEquals("same-origin",
+                    response.headers().firstValue("Cross-Origin-Resource-Policy").orElse(""), path);
+        }
+    }
+
+    /** ZAP 90004: success and rejection responses are same-origin only. */
+    @Test
+    void responsesCarryCrossOriginResourcePolicy() throws Exception {
+        for (HttpResponse<String> response : List.of(
+                get("/health-secured", token()), get("/health-secured", null))) {
+            assertEquals("same-origin",
+                    response.headers().firstValue("Cross-Origin-Resource-Policy").orElse(""),
+                    "status " + response.statusCode());
+        }
+    }
+
     private HttpResponse<String> get(String path, String token) throws Exception {
-        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).GET();
+        return get(port, path, token);
+    }
+
+    private HttpResponse<String> get(int targetPort, String path, String token) throws Exception {
+        return get(targetPort, path, token, null);
+    }
+
+    private HttpResponse<String> get(int targetPort, String path, String token, String accept) throws Exception {
+        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://localhost:" + targetPort + path)).GET();
+        if (accept != null) {
+            builder.header("Accept", accept);
+        }
         if (token != null) {
             builder.header("Authorization", "Bearer " + token);
         }

@@ -2,5 +2,5 @@
 # One rule per line, separated by TABS: <plugin id>	<IGNORE|INFO|WARN|FAIL>	<name / reason>
 10037	FAIL	Unexpected X-Powered-By header
 40042	FAIL	Spring Actuator Information Leak
-10202	WARN	Review CSRF protection per form before excluding any alert
-10038	WARN	Content Security Policy Header Not Set
+10202	IGNORE	All forms are Server Actions protected by the Next.js Origin check, not tokens (see docs/security-dast.md, section 9)
+10038	FAIL	Content Security Policy Header Not Set (apps/web/proxy.ts; see docs/implementation/content-security-policy.md)
