@@ -171,25 +171,29 @@ export function IntegratedTransfers({ owner }: { owner: string }) {
     const request = new AbortController();
     refresh.current = request;
     setDetails(null);
+    const transfer = result.transfer;
+    const message = [
+      transferStates[transfer.status],
+      money(transfer.cents, transfer.currency),
+      transfer.id,
+      transferGuidance(transfer),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    setNotice(message);
     void refreshTransferData(result, request.signal)
       .then((read) => {
         if (!request.signal.aborted) setDetails(read);
       })
       .catch(() => {
         if (!request.signal.aborted)
-          setNotice("El estado se guardó. No pudimos actualizar los saldos.");
+          // Conserva el resultado (y su color) y no pisa un aviso más nuevo.
+          setNotice((current) =>
+            current === message
+              ? message + " · No pudimos actualizar los saldos."
+              : current,
+          );
       });
-    const transfer = result.transfer;
-    setNotice(
-      [
-        transferStates[transfer.status],
-        money(transfer.cents, transfer.currency),
-        transfer.id,
-        transferGuidance(transfer),
-      ]
-        .filter(Boolean)
-        .join(" · "),
-    );
   }
 
   function confirm(saved: Pending) {
@@ -205,12 +209,20 @@ export function IntegratedTransfers({ owner }: { owner: string }) {
     const account = accounts.find((a) => a.id === id);
     return account ? accountName(account) : "Cuenta · " + id.slice(-6);
   };
+  const noticeColor = notice.startsWith(transferStates.completed)
+    ? "bg-success text-success-foreground"
+    : notice.includes("No vuelvas a enviar")
+      ? "bg-warning text-warning-foreground"
+      : "bg-destructive-surface text-error-text";
   const panel =
     "grid content-start gap-5 rounded-2xl border bg-card p-5 md:p-7";
   return (
     <div className="mx-auto grid w-full max-w-5xl gap-6 px-4 py-6 md:px-8">
       <h1 className="text-3xl font-semibold tracking-tight">Transferencias</h1>
-      <p role="status" className="text-sm break-words empty:hidden">
+      <p
+        role="status"
+        className={`rounded-xl px-4 py-3 text-sm break-words empty:hidden ${noticeColor}`}
+      >
         {notice}
       </p>
       {details && (

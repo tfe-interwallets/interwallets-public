@@ -167,6 +167,31 @@ describe("integrated transfers", () => {
     );
   });
 
+  it.each([
+    ["completed", "Completada", "bg-success"],
+    ["pending", "No vuelvas a enviar", "bg-warning"],
+    ["rejected", "Rechazada", "bg-destructive-surface"],
+  ])(
+    "keeps the %s result and its color when balances cannot be refreshed",
+    async (status, text, color) => {
+      restore();
+      await render();
+      const settled = { ...transfer, status };
+      const respond = api.getMockImplementation()!;
+      api.mockImplementation(async (path, options) => {
+        if (path === "balances") return {};
+        if (path === "transfers" && options?.method)
+          return { transfer: settled, snapshot: { history: [settled] } };
+        return respond(path, options);
+      });
+      await click("Confirmar transferencia");
+      const notice = host.querySelector('[role="status"]')!;
+      expect(notice.textContent).toContain(text);
+      expect(notice.textContent).toContain("No pudimos actualizar los saldos");
+      expect(notice.classList.contains(color)).toBe(true);
+    },
+  );
+
   it("filters destinations, validates cents and sends the reviewed intent once", async () => {
     await render();
     const [source, target] = host.querySelectorAll("select");
