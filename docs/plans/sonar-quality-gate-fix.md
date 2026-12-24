@@ -1,5 +1,5 @@
 # Plan: Quality Gate de SonarQube en `main`
-**Version 1.0.0** · InterWallets · 2026-12-14
+**Version 1.1.0** · InterWallets · 2026-12-24
 
 **Estado:** cambios aplicados en `chore/sonar-quality-gate`, pendientes de commit y PR.
 **Trazabilidad:** M-05 (`m05-sonar-coverage.md`, punto 10).
@@ -73,7 +73,26 @@ Cálculo propio con el criterio de Sonar (líneas cambiadas desde el 2026-12-09,
 2. En la PR, el workflow pasa.
 3. Después del merge, `workflow_dispatch` sobre `main`: el gate pasa y el aviso de vulnerabilidad de la action ya no aparece.
 
-## 7. Historial de cambios
+## 7. Issues abiertos corregidos después del gate
+
+**[SPEC]**
+Corregidos en `fix/sonar-open-issues` (2026-12-24):
+
+| Issue | Severidad | Archivo | Corrección |
+| --- | --- | --- | --- |
+| Varios beans `QueryReader` para la misma dependencia | Reliability · High | `QueryController.java` | `@Primary` en `remoteQueryReader` (`QueryReaderConfiguration.java`). |
+| El endpoint no declara los métodos HTTP que acepta | Security · Low | `FallbackController.java` | Métodos explícitos, con un handler de lectura (GET, HEAD, OPTIONS) y otro de escritura (POST, PUT, PATCH, DELETE). |
+| Test sin aserciones | Maintainability · Blocker | `TransferExecutionTests.java` | `verifiesRepeatedLocalTransfers` comprueba los saldos finales de origen y destino en cada escenario. |
 
 **[NOTE]**
+- **`@Primary` y no `@Qualifier`.** El bean real y `MockQueryFixtures` nunca conviven: dependen de valores opuestos de `app.query.mock-enabled`. Nombrar el bean real en el controller rompería el modo mock.
+- **El fallback necesita todos los métodos de la API.** El circuit breaker reenvía a `/fallback` con el método de la petición original. Si falta uno, el cliente recibe 405 en lugar de 503. Lo cubre `fallbackAnswers503ForEveryApiMethod` en `GatewaySecurityTests`.
+- El test de transferencias ya tenía aserciones, pero dentro de `TransferPilot`, donde Sonar no las detecta.
+
+[?] Falta confirmar en el análisis de `main` posterior al merge que los tres issues figuran como cerrados.
+
+## 8. Historial de cambios
+
+**[NOTE]**
+- 1.1.0 · Corrección de tres issues abiertos en el backend (sección 7).
 - 1.0.0 · Diagnóstico, cambios del workflow y tests para cubrir el código nuevo.

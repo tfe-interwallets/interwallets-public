@@ -25,7 +25,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -120,9 +119,18 @@ class TransferExecutionTests {
     }
 
     @ParameterizedTest
-    @EnumSource(TransferPilot.Scenario.class)
-    void verifiesRepeatedLocalTransfers(TransferPilot.Scenario scenario) {
+    @CsvSource({
+            "SUCCESS,            380.00, 9976.54",
+            "INSUFFICIENT_FUNDS, 480.00, 9876.54",
+            "COMPENSATION,       480.00, 9876.54",
+            "CREDIT_RECOVERY,    380.00, 9976.54"
+    })
+    void verifiesRepeatedLocalTransfers(TransferPilot.Scenario scenario, String source, String destination) {
         TransferPilot.measure(scenario, wallet, service);
+
+        // The pilot checks each run; this pins where the money ended up after the last one.
+        assertThat(wallet.balance(wallet.source)).isEqualByComparingTo(source);
+        assertThat(wallet.balance(wallet.destination)).isEqualByComparingTo(destination);
     }
 
     @Test

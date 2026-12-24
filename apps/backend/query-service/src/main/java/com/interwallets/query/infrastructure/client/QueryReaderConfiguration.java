@@ -61,7 +61,12 @@ public class QueryReaderConfiguration {
                 client(loadBalancedRestClientBuilder, properties.integrationUrl().toString(), properties));
     }
 
+    /**
+     * Never coexists with {@code MockQueryFixtures} (opposite conditions on the same switch). {@code @Primary} makes
+     * the choice explicit without naming a bean in the controller, which would break the mock mode.
+     */
     @Bean
+    @Primary
     QueryReader remoteQueryReader(
             ConsentServiceClient consent, IntegrationServiceClient integration, QueryProperties properties,
             @Value("${QUERY_MOVEMENT_KEY:}") String movementKey) {

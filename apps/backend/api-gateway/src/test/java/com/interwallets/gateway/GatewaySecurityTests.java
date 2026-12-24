@@ -13,6 +13,8 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.beans.factory.annotation.Value;
@@ -116,6 +118,19 @@ class GatewaySecurityTests {
                     response.headers().firstValue("Cross-Origin-Resource-Policy").orElse(""),
                     "status " + response.statusCode());
         }
+    }
+
+    /** The circuit breaker forwards with the original method: every one the API uses must get the 503, not a 405. */
+    @ParameterizedTest
+    @ValueSource(strings = {"GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE"})
+    void fallbackAnswers503ForEveryApiMethod(String method) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/fallback"))
+                .header("Authorization", "Bearer " + token())
+                .method(method, HttpRequest.BodyPublishers.noBody())
+                .build();
+
+        assertEquals(503, HttpClient.newHttpClient()
+                .send(request, HttpResponse.BodyHandlers.ofString()).statusCode());
     }
 
     private HttpResponse<String> get(String path, String token) throws Exception {
