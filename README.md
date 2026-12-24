@@ -51,6 +51,7 @@ pnpm build
 - Consultá la [guía de VS Code](docs/vscode-configurations.md) para configurar el editor e instalar las extensiones recomendadas.
 - Consultá la [guía de agentes y skills](docs/ai/README.md) para preparar Codex y Claude Code.
 - Consultá el [flujo de Git](docs/git-workflow.md) para integrar y promover funcionalidades.
+- Consultá [cómo se publica el código](docs/public-mirror.md) para leer la copia pública del repositorio.
 
 ## 5. Escaneo de secretos
 
