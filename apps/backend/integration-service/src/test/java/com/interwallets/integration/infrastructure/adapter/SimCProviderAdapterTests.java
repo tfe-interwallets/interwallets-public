@@ -18,6 +18,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -145,6 +146,36 @@ class SimCProviderAdapterTests {
                 .isInstanceOf(MalformedProviderResponse.class).hasMessageContaining("missing saldoDisponible");
         assertThatThrownBy(() -> adapter.movements("10001", null, null))
                 .isInstanceOf(MalformedProviderResponse.class).hasMessageContaining("invalid tipo");
+    }
+
+    /** RF-39: the bodies sim-c answers with {@code POST /sim-admin?incomplete=true}. */
+    @Test
+    void theIncompleteModeOfTheSimulatorIsAnIncompleteResponse() {
+        server.expect(requestTo(BASE + "/api/cuentas")).andRespond(json("""
+                {"total":2,"cuentas":[
+                  {"titular":"cliente-3","moneda":"EUR"},
+                  {"numero":"10002","titular":"cliente-3","moneda":"ARS"}]}
+                """));
+        server.expect(requestTo(BASE + "/api/cuentas/10001/saldo")).andRespond(json("""
+                {"numero":"10001","moneda":"EUR","actualizado":"01/02/2026"}
+                """));
+        server.expect(requestTo(MOVEMENTS + "?desdeIndice=0&tamano=50")).andRespond(json("""
+                {"numero":"10001","movimientos":[
+                  {"movimiento":"C-MOV-0002","moneda":"EUR","tipo":"DEBITO","fecha":"20/01/2026"}]}
+                """));
+
+        assertIncomplete(() -> adapter.accounts("cliente-3"), "missing numero");
+        assertIncomplete(() -> adapter.balances("10001"), "missing saldoDisponible");
+        assertIncomplete(() -> adapter.movements("10001", null, null), "missing importe");
+        server.verify();
+    }
+
+    private static void assertIncomplete(ThrowingCallable call, String message) {
+        assertThatThrownBy(call)
+                .isInstanceOf(MalformedProviderResponse.class)
+                .hasMessageContaining(message)
+                .extracting(error -> ((MalformedProviderResponse) error).code())
+                .isEqualTo("incomplete_response");
     }
 
     @Test

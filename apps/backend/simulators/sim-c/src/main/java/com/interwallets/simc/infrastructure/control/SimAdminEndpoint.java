@@ -13,7 +13,13 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.stereotype.Component;
 
-/** Control plane mounted on the management port under {@code /sim-admin}. */
+/**
+ * Control plane mounted on the management port under {@code /sim-admin}.
+ *
+ * <p>Examples: {@code GET /sim-admin}, {@code POST /sim-admin?latencyMs=500&failureRate=0.3},
+ * {@code POST /sim-admin?down=true}, {@code POST /sim-admin?staleData=true},
+ * {@code POST /sim-admin?incomplete=true}, {@code POST /sim-admin?resetData=true}.</p>
+ */
 @Component
 @Endpoint(id = "sim-admin")
 public class SimAdminEndpoint {
@@ -35,6 +41,7 @@ public class SimAdminEndpoint {
         body.put("failureRate", state.getFailureRate());
         body.put("down", state.isDown());
         body.put("staleData", state.isStaleData());
+        body.put("incomplete", state.isIncomplete());
         return body;
     }
 
@@ -46,6 +53,7 @@ public class SimAdminEndpoint {
             @Nullable Double failureRate,
             @Nullable Boolean down,
             @Nullable Boolean staleData,
+            @Nullable Boolean incomplete,
             @Nullable Boolean resetData) {
         if (latencyMs != null) {
             state.setLatencyMs(latencyMs);
@@ -58,6 +66,9 @@ public class SimAdminEndpoint {
         }
         if (staleData != null) {
             state.setStaleData(staleData);
+        }
+        if (incomplete != null) {
+            state.setIncomplete(incomplete);
         }
         if (Boolean.TRUE.equals(resetData)) {
             state.reset();

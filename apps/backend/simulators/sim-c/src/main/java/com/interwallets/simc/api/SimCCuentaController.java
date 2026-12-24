@@ -51,6 +51,9 @@ public class SimCCuentaController {
                     item.put("moneda", rs.getString("moneda"));
                     return item;
                 });
+        if (controlState.isIncomplete() && !cuentas.isEmpty()) {
+            cuentas.get(0).remove("numero");
+        }
         return Map.of("cuentas", cuentas, "total", cuentas.size());
     }
 
@@ -67,11 +70,14 @@ public class SimCCuentaController {
         LocalDate updated = controlState.isStaleData()
                 ? STALE_DATE
                 : ((java.sql.Date) row.get("actualizado_en")).toLocalDate();
-        return Map.of(
-                "numero", numero,
-                "saldoDisponible", String.valueOf(((Number) row.get("saldo_centavos")).longValue()),
-                "moneda", row.get("moneda"),
-                "actualizado", DATE_FORMAT.format(updated));
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("numero", numero);
+        if (!controlState.isIncomplete()) {
+            body.put("saldoDisponible", String.valueOf(((Number) row.get("saldo_centavos")).longValue()));
+        }
+        body.put("moneda", row.get("moneda"));
+        body.put("actualizado", DATE_FORMAT.format(updated));
+        return body;
     }
 
     @GetMapping("/{numero}/movimientos")
@@ -104,6 +110,10 @@ public class SimCCuentaController {
                     return item;
                 },
                 numero, desdeSql, desdeSql, hastaSql, hastaSql, desdeIndice, tamano);
+        if (controlState.isIncomplete() && !movimientos.isEmpty()) {
+            // RF-39/RNF-13 probe: omit a required field so the consumer must not present it as complete.
+            movimientos.get(0).remove("importe");
+        }
         Long total = jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM movimiento_cuenta WHERE numero = ?", Long.class, numero);
         return Map.of(

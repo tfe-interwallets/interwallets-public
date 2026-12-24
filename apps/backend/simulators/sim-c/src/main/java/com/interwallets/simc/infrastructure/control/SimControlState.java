@@ -14,6 +14,7 @@ public class SimControlState {
     private final AtomicReference<Double> failureRate = new AtomicReference<>(0.0);
     private final AtomicBoolean down = new AtomicBoolean(false);
     private final AtomicBoolean staleData = new AtomicBoolean(false);
+    private final AtomicBoolean incomplete = new AtomicBoolean(false);
 
     public long getLatencyMs() {
         return latencyMs.get();
@@ -47,6 +48,14 @@ public class SimControlState {
         this.staleData.set(staleData);
     }
 
+    public boolean isIncomplete() {
+        return incomplete.get();
+    }
+
+    public void setIncomplete(boolean incomplete) {
+        this.incomplete.set(incomplete);
+    }
+
     public boolean shouldFail() {
         return ThreadLocalRandom.current().nextDouble() < failureRate.get();
     }
@@ -56,5 +65,6 @@ public class SimControlState {
         failureRate.set(0.0);
         down.set(false);
         staleData.set(false);
+        incomplete.set(false);
     }
 }
