@@ -7,7 +7,6 @@ import com.interwallets.common.model.Balance;
 import com.interwallets.common.model.BalanceType;
 import com.interwallets.common.model.Movement;
 import com.interwallets.common.model.MovementDirection;
-import com.interwallets.common.model.ProviderError;
 import com.interwallets.integration.domain.port.OperationOutcome;
 import com.interwallets.integration.domain.port.ProviderAdapter;
 import com.interwallets.integration.domain.port.ProviderCapabilityDescriptor;
@@ -181,17 +180,15 @@ public class SimBProviderAdapter implements ProviderAdapter {
     @Override
     public ProviderOperationResult debit(
             String externalAccountId, BigDecimal amount, String currency, String reference) {
-        // TODO: POST /v1/wallets/{acct}/debit.
-        return new ProviderOperationResult(null, false, new ProviderError(
-                PROVIDER_CODE, "NOT_IMPLEMENTED", "sim-b debit adapter is a skeleton", false, Instant.now()));
+        // [LEGADO] Integración 1, sin uso: el camino real es execute()/lookup(). Se conserva por el puerto.
+        return ProviderOperationResult.notImplemented(PROVIDER_CODE, "sim-b debit adapter is a skeleton");
     }
 
     @Override
     public ProviderOperationResult credit(
             String externalAccountId, BigDecimal amount, String currency, String reference) {
-        // TODO: POST /v1/wallets/{acct}/credit.
-        return new ProviderOperationResult(null, false, new ProviderError(
-                PROVIDER_CODE, "NOT_IMPLEMENTED", "sim-b credit adapter is a skeleton", false, Instant.now()));
+        // [LEGADO] Integración 1, sin uso: el camino real es execute()/lookup(). Se conserva por el puerto.
+        return ProviderOperationResult.notImplemented(PROVIDER_CODE, "sim-b credit adapter is a skeleton");
     }
 
     @Override

@@ -1,11 +1,14 @@
 import Image from "next/image";
 import { cn } from "@/lib/utils";
 import { PrimaryNavigation } from "./primary-navigation";
-import { NotificationMenu } from "./notification-menu";
+// [MOCK-DEMO-INACTIVO] Notificaciones de demo (Hard Front): datos fijos que no salen de la API.
+// 4.1.4.6 del TFM deja las notificaciones fuera del alcance. Para volver a mostrarlas, descomentá
+// este import y el <NotificationMenu> del encabezado.
+// import { NotificationMenu } from "./notification-menu";
 import { ProfileMenu, ProfilePreview } from "./profile-menu";
 
 export function PrivateHeader({
-  notificationRead,
+  // notificationRead: lo usa el <NotificationMenu> inactivo; la prop se conserva para reactivarlo.
   examplePath,
   userName,
   userEmail,
@@ -32,7 +35,7 @@ export function PrivateHeader({
       />
       <PrimaryNavigation examplePath={examplePath} />
       <div className="col-start-2 row-start-1 me-0.5 flex h-12 items-center gap-1 md:gap-1.75 lg:me-0">
-        <NotificationMenu initiallyRead={notificationRead} />
+        {/* [MOCK-DEMO-INACTIVO] <NotificationMenu initiallyRead={notificationRead} /> */}
         {examplePath ? (
           <ProfilePreview />
         ) : (

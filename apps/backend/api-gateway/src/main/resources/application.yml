@@ -49,14 +49,17 @@ spring:
               uri: lb://transfer-service
               predicates:
                 - Path=/api/transfers/**
-            - id: integration-service
-              uri: lb://integration-service
-              predicates:
-                - Path=/api/integrations/**
-            - id: audit-service
-              uri: lb://audit-service
-              predicates:
-                - Path=/api/audit/**
+            # [RUTA-RESERVADA-INACTIVA] Inventario de rutas (API9, RNF-44): integration-service solo expone
+            # /internal/** y audit-service no tiene API HTTP, así que estas rutas no llevaban a ningún endpoint.
+            # Se conservan comentadas por si alguno de los dos publica una API.
+            # - id: integration-service
+            #   uri: lb://integration-service
+            #   predicates:
+            #     - Path=/api/integrations/**
+            # - id: audit-service
+            #   uri: lb://audit-service
+            #   predicates:
+            #     - Path=/api/audit/**
 
 eureka:
   client:
